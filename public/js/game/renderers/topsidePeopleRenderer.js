@@ -1915,10 +1915,10 @@ function drawSideBouncingBust(
     ctx.beginPath();
     // Front shoulder strap sweeping cleanly down into curved side-bust armhole -> low scooped back!
     ctx.moveTo(strapBackX, shoulderY - 0.03 * s);
-    ctx.lineTo(strapFrontX + 0.04 * s, shoulderY - 0.03 * s);
-    ctx.lineTo(apexX + 0.10 * s, topY);
-    ctx.lineTo(apexX + 0.10 * s, waistY + 0.12 * s);
-    ctx.lineTo(backFarX, waistY + 0.12 * s);
+    ctx.lineTo(strapFrontX + 0.06 * s, shoulderY - 0.03 * s);
+    ctx.lineTo(apexX + 0.24 * s, topY - 0.04 * s);
+    ctx.lineTo(apexX + 0.24 * s, waistY + 0.14 * s);
+    ctx.lineTo(backFarX, waistY + 0.14 * s);
     ctx.lineTo(backFarX, scoopBackY);
     // Low scooped open-back curves smoothly forward under the arm, rising gently to cradle the outer breast!
     ctx.quadraticCurveTo((baseBackX + armLowX) * 0.5, scoopBackY + 0.012 * s, armLowX, armLowY);
@@ -1961,9 +1961,11 @@ function drawSideBouncingBust(
     ctx.fillStyle = fillCol;
     ctx.beginPath();
     ctx.moveTo(neckBackX, shoulderY - 0.03 * s);
-    ctx.lineTo(rSh.frontX + 0.04 * s, shoulderY - 0.03 * s);
-    ctx.lineTo(apexX + 0.10 * s, topY);
-    ctx.lineTo(apexX + 0.10 * s, baseY + 0.025 * s);
+    ctx.lineTo(rSh.frontX + 0.06 * s, shoulderY - 0.03 * s);
+    ctx.lineTo(apexX + 0.24 * s, topY - 0.04 * s);
+    ctx.lineTo(apexX + 0.24 * s, baseY + 0.026 * s);
+    ctx.lineTo(baseFrontX + 0.006 * s, baseY + 0.022 * s);
+    ctx.lineTo(baseX, baseY + 0.002 * s);
     ctx.lineTo(backFarX, baseY + 0.016 * s);
     // Clean curved racerback armhole tapering inward toward the upper back shoulder!
     ctx.lineTo(backFarX, cutY + 0.016 * s);
@@ -2008,10 +2010,11 @@ function drawSideBouncingBust(
     ctx.fillStyle = fillCol;
     ctx.beginPath();
     ctx.moveTo(backFarX, topBackY);
-    ctx.bezierCurveTo(ribMidX, topBackY + 0.004 * s, cutFrontX + cupSpan * 0.14, topSwellY, apexX + 0.08 * s, topFrontY);
-    ctx.lineTo(apexX + 0.08 * s, baseY + 0.03 * s);
-    ctx.lineTo(baseFrontX + cupSpan * 0.25, baseY + 0.020 * s);
-    ctx.quadraticCurveTo((baseBackX + baseFrontX) * 0.5, baseY + 0.008 * s, backFarX, baseY - 0.002 * s);
+    ctx.bezierCurveTo(ribMidX, topBackY + 0.004 * s, cutFrontX + cupSpan * 0.14, topSwellY, apexX + 0.24 * s, topFrontY);
+    ctx.lineTo(apexX + 0.24 * s, baseY + 0.026 * s);
+    ctx.lineTo(baseFrontX + 0.006 * s, baseY + 0.022 * s);
+    ctx.lineTo(baseX, baseY + 0.001 * s);
+    ctx.quadraticCurveTo((baseBackX + baseFrontX) * 0.5, baseY + 0.006 * s, backFarX, baseY - 0.002 * s);
     ctx.closePath();
     ctx.fill();
     if (swimPattern && swimPattern !== 'solid') {
@@ -2056,10 +2059,11 @@ function drawSideBouncingBust(
     ctx.beginPath();
     ctx.moveTo(backFarX, bandBackTop);
     ctx.quadraticCurveTo(ribMidX, bandBackTop + 0.004 * s, wingX, strapAttachY + 0.012 * s);
-    ctx.quadraticCurveTo(midFrontX + cupSpan * 0.44, cutY - 0.018 * s, apexX + 0.08 * s, apexY - dropH * 0.16);
-    ctx.lineTo(apexX + 0.08 * s, baseY + 0.03 * s);
-    ctx.lineTo(baseFrontX + cupSpan * 0.28, baseY + 0.022 * s);
-    ctx.quadraticCurveTo(ribMidX, bandBackBot + 0.006 * s, backFarX, bandBackBot);
+    ctx.quadraticCurveTo(midFrontX + cupSpan * 0.44, cutY - 0.018 * s, apexX + 0.24 * s, apexY - dropH * 0.16);
+    ctx.lineTo(apexX + 0.24 * s, baseY + 0.026 * s);
+    ctx.lineTo(baseFrontX + 0.006 * s, baseY + 0.022 * s);
+    ctx.lineTo(baseX, baseY + 0.001 * s);
+    ctx.quadraticCurveTo(ribMidX, bandBackBot + 0.004 * s, backFarX, bandBackBot);
     ctx.closePath();
     ctx.fill();
     if (swimPattern && swimPattern !== 'solid') {
@@ -2126,7 +2130,10 @@ function drawSideBouncingBust(
 
     ctx.save();
     clipSideBodyAndBust();
-    // Single unbroken silhouette: taut back string/band curving smoothly UP into the outer breast cup (ZERO vertical kink!)
+    // Single unbroken silhouette: taut back band sweeping up into the outer cup wing, then enclosing 100%
+    // of the front & lower teardrop breast outside the clip path while returning strictly along the underbust
+    // crease so ZERO bare boob pokes in front AND ZERO fabric bleeds onto the stomach (v315)!
+    const frontFarX = apexX + 0.26 * s;
     ctx.fillStyle = fillCol;
     ctx.beginPath();
     ctx.moveTo(backFarX, bandBackTop);
@@ -2136,10 +2143,11 @@ function drawSideBouncingBust(
       cupSweepMidX, cupSweepMidY,
       peakX, peakY
     );
-    ctx.quadraticCurveTo(apexX - cupSpan * 0.16, (peakY + apexY) * 0.44, apexX + 0.08 * s, apexY - dropH * 0.20);
-    ctx.lineTo(apexX + 0.08 * s, baseY + 0.03 * s);
-    ctx.lineTo(baseFrontX + cupSpan * 0.30, baseY + 0.022 * s);
-    ctx.quadraticCurveTo(ribMidX, bandBackBot + 0.005 * s, backFarX, bandBackBot);
+    ctx.lineTo(frontFarX, peakY);
+    ctx.lineTo(frontFarX, baseY + 0.026 * s);
+    ctx.lineTo(baseFrontX + 0.006 * s, baseY + 0.022 * s);
+    ctx.lineTo(baseX, baseY + 0.001 * s);
+    ctx.quadraticCurveTo(ribMidX, bandBackBot + 0.004 * s, backFarX, bandBackBot);
     ctx.closePath();
     ctx.fill();
     if (swimPattern && swimPattern !== 'solid') {

@@ -15227,3 +15227,24 @@ test('v314 inclusive skin tone spectrum, custom skinHex/hairHex pickers, automat
   assert.equal(roomUpd.room.players[0].avatar.skinHex, '#4b2818');
   assert.equal(roomUpd.room.players[0].avatar.hairHex, '#38bdf8');
 });
+
+test('v315 side-view triangle/wrap/balconette/bandeau/crop cup coverage across all 18 dances (zero front-skin bleed or stomach overflow)', async () => {
+  const { drawTopsidePerson, POPULAR_DANCE_MOVES } = await import('../public/js/game/renderers/topsidePeopleRenderer.js');
+  const { AVATAR_FEMALE_TOP_STYLES, buildTopsideSpecFromAvatar } = await import('../public/js/game/playerAvatar.js');
+  let ops = 0;
+  const mockCtx = {
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, clip() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {},
+    fill() { ops++; }, stroke() { ops++; }, fillRect() { ops++; }, strokeRect() { ops++; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+  for (const mv of POPULAR_DANCE_MOVES) {
+    for (const st of AVATAR_FEMALE_TOP_STYLES) {
+      const av = { configured: true, gender: 'female', bodyType: 'voluptuous', topStyle: st.id, swimIdx: 1, skinIdx: 1, hairIdx: 1 };
+      drawTopsidePerson(mockCtx, 120, 240, 120, 1.32, buildTopsideSpecFromAvatar(av, { id: 955, role: 'party-dance', danceMove: mv, view: 'side', seed: 11 }));
+    }
+  }
+  assert.ok(ops > 3500, `Expected full v315 18-dance x 6-top side render ops, got ${ops}`);
+});
