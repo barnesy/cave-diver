@@ -16652,6 +16652,103 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   transform: scale(1.16);
   box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35);
 }
+.av-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.av-color-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 23, 42, 0.78);
+  color: #cbd5e1;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.av-color-picker-btn.active {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.16);
+  color: #fef08a;
+}
+.av-color-input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.av-color-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.av-color-input::-webkit-color-swatch {
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+}
+.av-skin-spectrum-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.av-undertone-row {
+  display: inline-flex;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+.av-ut-pill {
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.7);
+  color: #94a3b8;
+  font-size: 0.65rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.av-ut-pill.active {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.24);
+  color: #e0f2fe;
+}
+.av-skin-slider {
+  flex: 1 1 auto;
+  height: 10px;
+  border-radius: 999px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: linear-gradient(90deg, #fae0c8 0%, #ecc19c 22%, #cf9668 46%, #9f643c 68%, #6b3b22 86%, #432215 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  outline: none;
+  cursor: pointer;
+}
+.av-skin-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f8fafc;
+  border: 2px solid #0f172a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.av-skin-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f8fafc;
+  border: 2px solid #0f172a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
 .av-swim-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

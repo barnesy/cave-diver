@@ -28,6 +28,10 @@ const SKIN_TONES = Object.freeze([
   '#8b5228',
   '#f0bf95',
   '#a96a40',
+  '#f8d5c2',
+  '#d9b082',
+  '#6b3b22',
+  '#4b2818',
 ]);
 
 // Precomputed warm depth-shading & sunlit-highlight pairs for zero-allocation 3D anatomical shading
@@ -38,6 +42,10 @@ const SKIN_SHADES = Object.freeze([
   '#6e3d1b',
   '#d49b6e',
   '#8c502a',
+  '#d7a48c',
+  '#b18757',
+  '#492311',
+  '#2f160b',
 ]);
 
 const SKIN_HIGHLIGHTS = Object.freeze([
@@ -47,6 +55,10 @@ const SKIN_HIGHLIGHTS = Object.freeze([
   '#a86c42',
   '#fad5b4',
   '#c4865c',
+  '#ffe9dc',
+  '#ecc79c',
+  '#8b5438',
+  '#6c3f2a',
 ]);
 
 const HAIR_COLORS = Object.freeze([
@@ -56,6 +68,10 @@ const HAIR_COLORS = Object.freeze([
   '#eab308',
   '#7c2d12',
   '#0f172a',
+  '#c2410c',
+  '#94a3b8',
+  '#be185d',
+  '#0891b2',
 ]);
 
 const SWIM_PALETTES = Object.freeze([

@@ -16,6 +16,10 @@ export const AVATAR_SKIN_PRESETS = Object.freeze([
   { id: 'ebony', label: 'Rich Espresso', skin: '#8b5228', shade: '#653516' },
   { id: 'ivory', label: 'Porcelain Glow', skin: '#fae0c8', shade: '#ddb592' },
   { id: 'caramel', label: 'Warm Caramel', skin: '#b87242', shade: '#8d5128' },
+  { id: 'rosy', label: 'Rosy Peach', skin: '#f8d5c2', shade: '#d7a48c' },
+  { id: 'olive', label: 'Mediterranean Olive', skin: '#d9b082', shade: '#b18757' },
+  { id: 'mahogany', label: 'Deep Mahogany', skin: '#6b3b22', shade: '#492311' },
+  { id: 'obsidian', label: 'Deep Ebony', skin: '#4b2818', shade: '#2f160b' },
 ]);
 
 export const AVATAR_HAIR_PRESETS = Object.freeze([
@@ -27,7 +31,67 @@ export const AVATAR_HAIR_PRESETS = Object.freeze([
   { id: 'coral', label: 'Coral Wave', color: '#be185d' },
   { id: 'platinum', label: 'Platinum', color: '#e2e8f0' },
   { id: 'ocean', label: 'Reef Teal', color: '#0891b2' },
+  { id: 'jet', label: 'Jet Black', color: '#0d0b0c' },
+  { id: 'ginger', label: 'Copper Ginger', color: '#c2410c' },
+  { id: 'silver', label: 'Silver Mist', color: '#94a3b8' },
+  { id: 'violet', label: 'Reef Violet', color: '#a855f7' },
 ]);
+
+export const AVATAR_SKIN_UNDERTONES = Object.freeze([
+  { id: 'cool', label: 'Cool', stops: ['#fde4dc', '#f2c1b0', '#d5957b', '#a3654e', '#6c3a2b', '#411f19'] },
+  { id: 'neutral', label: 'Neutral', stops: ['#fae0c8', '#ecc19c', '#cf9668', '#9f643c', '#6b3b22', '#432215'] },
+  { id: 'warm', label: 'Warm', stops: ['#f9e2b8', '#e6b87c', '#c98e4d', '#9e5f2c', '#6f3d18', '#4a260f'] },
+]);
+
+export function sanitizeHexColor(raw) {
+  if (typeof raw !== 'string') return '';
+  const m = raw.trim().match(/^#([0-9a-f]{6})$/i);
+  return m ? `#${m[1].toLowerCase()}` : '';
+}
+
+function _hexToRgb(hex) {
+  const clean = sanitizeHexColor(hex);
+  if (!clean) return [224, 168, 120];
+  return [
+    parseInt(clean.slice(1, 3), 16),
+    parseInt(clean.slice(3, 5), 16),
+    parseInt(clean.slice(5, 7), 16),
+  ];
+}
+
+function _rgbToHex(r, g, b) {
+  const ch = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return `#${ch(r)}${ch(g)}${ch(b)}`;
+}
+
+/**
+ * Derive a natural, warm anatomical shadow hex from ANY custom skin tone hex (v314)
+ * so limb depth, chin shadows, and contours stay realistic across every complexion.
+ */
+export function deriveSkinShadeHex(skinHex) {
+  const [r, g, b] = _hexToRgb(skinHex);
+  return _rgbToHex(r * 0.81, g * 0.75, b * 0.70);
+}
+
+/**
+ * Sample a realistic human skin hex along a continuous 0..1 lightness-to-depth spectrum
+ * for 'cool', 'neutral', or 'warm' undertones (v314).
+ */
+export function sampleSkinToneSpectrum(depth01 = 0.35, undertone = 'neutral') {
+  const t = Math.max(0, Math.min(1, Number.isFinite(Number(depth01)) ? Number(depth01) : 0.35));
+  const ut = AVATAR_SKIN_UNDERTONES.find((u) => u.id === undertone) || AVATAR_SKIN_UNDERTONES[1];
+  const stops = ut.stops;
+  const scaled = t * (stops.length - 1);
+  const idx = Math.min(stops.length - 2, Math.floor(scaled));
+  const frac = scaled - idx;
+  const a = _hexToRgb(stops[idx]);
+  const b = _hexToRgb(stops[idx + 1]);
+  return _rgbToHex(
+    a[0] + (b[0] - a[0]) * frac,
+    a[1] + (b[1] - a[1]) * frac,
+    a[2] + (b[2] - a[2]) * frac
+  );
+}
 
 export const AVATAR_ACCESSORIES = Object.freeze([
   { id: 'none', label: 'Natural' },
@@ -129,7 +193,9 @@ export const DEFAULT_PLAYER_AVATAR = Object.freeze({
   gender: 'female',
   bodyType: 'hourglass',
   skinIdx: 1,
+  skinHex: '',
   hairIdx: 1,
+  hairHex: '',
   hairStyle: 'waves',
   topStyle: 'triangle-halter',
   swimIdx: 0,
@@ -191,13 +257,31 @@ export function normalizePlayerAvatar(raw = {}) {
     gender,
     bodyType,
     skinIdx: _clampInt(raw?.skinIdx, 0, AVATAR_SKIN_PRESETS.length - 1, DEFAULT_PLAYER_AVATAR.skinIdx),
+    skinHex: sanitizeHexColor(raw?.skinHex),
     hairIdx: _clampInt(raw?.hairIdx, 0, AVATAR_HAIR_PRESETS.length - 1, DEFAULT_PLAYER_AVATAR.hairIdx),
+    hairHex: sanitizeHexColor(raw?.hairHex),
     hairStyle,
     topStyle,
     swimIdx: _clampInt(raw?.swimIdx, 0, swimList.length - 1, 0),
     swimPattern,
     accessory,
   };
+}
+
+export function resolveAvatarSkinColors(avatar = null) {
+  const av = normalizePlayerAvatar(avatar || getActivePlayerAvatar());
+  if (av.skinHex) {
+    return { skin: av.skinHex, shade: deriveSkinShadeHex(av.skinHex) };
+  }
+  const preset = AVATAR_SKIN_PRESETS[av.skinIdx] || AVATAR_SKIN_PRESETS[1];
+  return { skin: preset.skin, shade: preset.shade };
+}
+
+export function resolveAvatarHairColor(avatar = null) {
+  const av = normalizePlayerAvatar(avatar || getActivePlayerAvatar());
+  if (av.hairHex) return av.hairHex;
+  const preset = AVATAR_HAIR_PRESETS[av.hairIdx] || AVATAR_HAIR_PRESETS[1];
+  return preset.color;
 }
 
 export function loadPlayerAvatar() {
@@ -240,8 +324,8 @@ export function resetPlayerAvatarCache() {
  */
 export function buildTopsideSpecFromAvatar(avatar = null, overrides = {}) {
   const av = normalizePlayerAvatar(avatar || getActivePlayerAvatar());
-  const skinPreset = AVATAR_SKIN_PRESETS[av.skinIdx] || AVATAR_SKIN_PRESETS[1];
-  const hairPreset = AVATAR_HAIR_PRESETS[av.hairIdx] || AVATAR_HAIR_PRESETS[1];
+  const skinCols = resolveAvatarSkinColors(av);
+  const hairCol = resolveAvatarHairColor(av);
   const swimList = av.gender === 'male' ? AVATAR_MALE_SWIMS : AVATAR_FEMALE_SWIMS;
   const swimPreset = swimList[av.swimIdx] || swimList[0];
   const isOnePiece = av.gender === 'female' && av.topStyle === 'plunge-onepiece';
@@ -252,8 +336,8 @@ export function buildTopsideSpecFromAvatar(avatar = null, overrides = {}) {
     hairStyle: av.hairStyle,
     accessory: av.accessory || 'none',
     topStyle: av.gender === 'female' ? av.topStyle : undefined,
-    customSkin: { skin: skinPreset.skin, shade: skinPreset.shade },
-    customHair: hairPreset.color,
+    customSkin: { skin: skinCols.skin, shade: skinCols.shade },
+    customHair: hairCol,
     customSwim: {
       primary: swimPreset.primary,
       accent: swimPreset.accent,
@@ -265,18 +349,18 @@ export function buildTopsideSpecFromAvatar(avatar = null, overrides = {}) {
 }
 
 /**
- * Resolve skin tone, hair color & hairstyle for underwater diver rendering continuity (v308).
+ * Resolve skin tone, hair color & hairstyle for underwater diver rendering continuity (v308/v314).
  */
 export function getDiverAvatarAppearance(avatar = null) {
   const av = normalizePlayerAvatar(avatar || getActivePlayerAvatar());
-  const skinPreset = AVATAR_SKIN_PRESETS[av.skinIdx] || AVATAR_SKIN_PRESETS[1];
-  const hairPreset = AVATAR_HAIR_PRESETS[av.hairIdx] || AVATAR_HAIR_PRESETS[1];
+  const skinCols = resolveAvatarSkinColors(av);
+  const hairCol = resolveAvatarHairColor(av);
   return {
     gender: av.gender,
     bodyType: av.bodyType,
-    skin: skinPreset.skin,
-    skinShade: skinPreset.shade,
-    hair: hairPreset.color,
+    skin: skinCols.skin,
+    skinShade: skinCols.shade,
+    hair: hairCol,
     hairStyle: av.hairStyle,
     accessory: av.accessory || 'none',
   };

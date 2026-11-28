@@ -346,6 +346,11 @@ function sanitizePlayerState(raw) {
 function sanitizeAvatar(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const cleanId = (v) => (typeof v === 'string' ? v.replace(/[^a-z0-9_-]/gi, '').slice(0, 24) : '');
+  const cleanHex = (v) => {
+    if (typeof v !== 'string') return '';
+    const m = v.trim().match(/^#([0-9a-f]{6})$/i);
+    return m ? `#${m[1].toLowerCase()}` : '';
+  };
   const clampInt = (v, lo, hi, fb) => {
     const n = Number(v);
     return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : fb;
@@ -354,8 +359,10 @@ function sanitizeAvatar(raw) {
     configured: Boolean(raw.configured),
     gender: raw.gender === 'male' ? 'male' : 'female',
     bodyType: cleanId(raw.bodyType) || (raw.gender === 'male' ? 'athletic-m' : 'hourglass'),
-    skinIdx: clampInt(raw.skinIdx, 0, 12, 1),
-    hairIdx: clampInt(raw.hairIdx, 0, 12, 1),
+    skinIdx: clampInt(raw.skinIdx, 0, 16, 1),
+    skinHex: cleanHex(raw.skinHex),
+    hairIdx: clampInt(raw.hairIdx, 0, 16, 1),
+    hairHex: cleanHex(raw.hairHex),
     hairStyle: cleanId(raw.hairStyle) || (raw.gender === 'male' ? 'fade' : 'waves'),
     topStyle: cleanId(raw.topStyle) || 'triangle-halter',
     swimIdx: clampInt(raw.swimIdx, 0, 12, 0),

@@ -15154,3 +15154,76 @@ test('v313 side bust teardrop stability (hips-forward & hips-back), outside neck
   }
   assert.ok(ops > 1200, `Expected full v313 all-6-tops stress render ops, got ${ops}`);
 });
+
+test('v314 inclusive skin tone spectrum, custom skinHex/hairHex pickers, automatic skin shading & P2P sync', async () => {
+  const {
+    AVATAR_SKIN_PRESETS,
+    AVATAR_HAIR_PRESETS,
+    AVATAR_SKIN_UNDERTONES,
+    sanitizeHexColor,
+    deriveSkinShadeHex,
+    sampleSkinToneSpectrum,
+    normalizePlayerAvatar,
+    resolveAvatarSkinColors,
+    resolveAvatarHairColor,
+    buildTopsideSpecFromAvatar,
+    getDiverAvatarAppearance,
+  } = await import('../public/js/game/playerAvatar.js');
+  const { P2pRoomCoordinator } = await import('../public/js/net/p2pRoomHost.js');
+
+  assert.ok(AVATAR_SKIN_PRESETS.length >= 10, 'Expected >=10 diverse skin presets');
+  assert.ok(AVATAR_HAIR_PRESETS.length >= 12, 'Expected >=12 diverse hair presets');
+  assert.equal(AVATAR_SKIN_UNDERTONES.length, 3);
+
+  assert.equal(sanitizeHexColor('#A1B2C3'), '#a1b2c3');
+  assert.equal(sanitizeHexColor('javascript:alert(1)'), '');
+  assert.equal(sanitizeHexColor('#fff'), '');
+
+  // Continuous spectrum across cool, neutral, and warm undertones produces valid hexes & darker anatomical shade
+  for (const ut of ['cool', 'neutral', 'warm']) {
+    const light = sampleSkinToneSpectrum(0, ut);
+    const mid = sampleSkinToneSpectrum(0.5, ut);
+    const deep = sampleSkinToneSpectrum(1, ut);
+    assert.match(light, /^#[0-9a-f]{6}$/);
+    assert.match(mid, /^#[0-9a-f]{6}$/);
+    assert.match(deep, /^#[0-9a-f]{6}$/);
+    assert.notEqual(light, deep);
+    const shade = deriveSkinShadeHex(mid);
+    assert.match(shade, /^#[0-9a-f]{6}$/);
+    assert.notEqual(shade, mid);
+  }
+
+  // Custom skinHex & hairHex flow into topside spec AND underwater diver appearance
+  const customAv = normalizePlayerAvatar({
+    configured: true,
+    gender: 'female',
+    skinHex: '#6B3B22',
+    hairHex: '#FF4FD8',
+    hairStyle: 'twin-braids',
+  });
+  assert.equal(customAv.skinHex, '#6b3b22');
+  assert.equal(customAv.hairHex, '#ff4fd8');
+  assert.equal(resolveAvatarSkinColors(customAv).skin, '#6b3b22');
+  assert.equal(resolveAvatarHairColor(customAv), '#ff4fd8');
+
+  const spec = buildTopsideSpecFromAvatar(customAv);
+  assert.equal(spec.customSkin.skin, '#6b3b22');
+  assert.equal(spec.customSkin.shade, deriveSkinShadeHex('#6b3b22'));
+  assert.equal(spec.customHair, '#ff4fd8');
+
+  const uw = getDiverAvatarAppearance(customAv);
+  assert.equal(uw.skin, '#6b3b22');
+  assert.equal(uw.hair, '#ff4fd8');
+
+  // P2P room coordinator sanitizes and relays custom skinHex & hairHex
+  const coord = new P2pRoomCoordinator({ code: 'SKIN', hostId: 'h1', hostName: 'Host' });
+  const received = [];
+  coord.bindPlayerSender('h1', (m) => received.push(m));
+  coord.handleMessage('h1', {
+    type: 'set_player_status',
+    avatar: { configured: true, gender: 'male', skinHex: '#4b2818', hairHex: '#38bdf8' },
+  });
+  const roomUpd = received.find((m) => m.type === 'room_update');
+  assert.equal(roomUpd.room.players[0].avatar.skinHex, '#4b2818');
+  assert.equal(roomUpd.room.players[0].avatar.hairHex, '#38bdf8');
+});

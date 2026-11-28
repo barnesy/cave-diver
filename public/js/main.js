@@ -578,7 +578,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=313',
+  mapRasterUrl: './assets/map-expedition.jpg?v=314',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -2392,7 +2392,7 @@ const {
   applyProceduralLevelToMenu,
 } = sandboxCtrl;
 
-// === Multi-Dive Expedition Campaigns & Repetitive Surface Intervals (v160 / modularized v313) ===
+// === Multi-Dive Expedition Campaigns & Repetitive Surface Intervals (v160 / modularized v314) ===
 const debriefHighlightPillsEl = document.getElementById('debrief-highlight-pills');
 const debriefCampaignBoxEl = document.getElementById('debrief-campaign-box');
 let activeCampaignRun = null;
@@ -4052,7 +4052,7 @@ async function selectAndLoadLevel(chosenId, { focusMap = true } = {}) {
   if (leaderboardPanel && !leaderboardPanel.hidden && lbFilterLevelId !== 'overall') {
     refreshMenuLeaderboard();
   }
-  // v313 Live Biome Preview behind Borderless Home Screen: instant swap if cached, or debounced silent bake after 380ms
+  // v314 Live Biome Preview behind Borderless Home Screen: instant swap if cached, or debounced silent bake after 380ms
   const triggerBiomeSwapPulse = () => {
     if (!canvas) return;
     canvas.classList.remove('biome-swap');
@@ -5623,7 +5623,7 @@ lan.on('room_update', async (room) => {
   lanRoomBox.hidden = false;
   if (lanSetupControls) lanSetupControls.hidden = true;
   if (lanRoomsSection) lanRoomsSection.hidden = true;
-  // Sync custom rig livery, avatar & Crew Specialty Role into Co-op Lobby immediately (v213/v214/v313)
+  // Sync custom rig livery, avatar & Crew Specialty Role into Co-op Lobby immediately (v213/v214/v314)
   const myLiv = liveryWorkshop.getActiveRigLivery();
   const myAv = getActivePlayerAvatar();
   const myLivJson = JSON.stringify({ l: myLiv || {}, r: activeCrewRoleId, a: myAv || {} });
@@ -6848,7 +6848,7 @@ function stepSimulation(dt) {
     dt,
   });
 
-  // v313 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
+  // v314 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
   const isCalmNominalCruise =
     !compactHudEnabled &&
     !session.endedState &&
@@ -7410,7 +7410,7 @@ async function bootGame() {
   initGitHubAuth();
   requestAnimationFrame(frame);
 
-  // v313 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
+  // v314 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
   try {
     const qs = new URLSearchParams(location.search || '');
     if (qs.get('codexTrial') === '1' && !INITIAL_ROOM_CODE) {

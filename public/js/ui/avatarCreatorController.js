@@ -9,6 +9,7 @@
 
 import {
   AVATAR_SKIN_PRESETS,
+  AVATAR_SKIN_UNDERTONES,
   AVATAR_HAIR_PRESETS,
   AVATAR_ACCESSORIES,
   AVATAR_SWIM_PATTERNS,
@@ -22,6 +23,9 @@ import {
   loadPlayerAvatar,
   savePlayerAvatar,
   normalizePlayerAvatar,
+  resolveAvatarSkinColors,
+  resolveAvatarHairColor,
+  sampleSkinToneSpectrum,
   buildTopsideSpecFromAvatar,
   triggerAvatarSiteJump,
 } from '../game/playerAvatar.js';
@@ -48,7 +52,11 @@ export function createAvatarCreatorController({
   const genderBtns = Array.from(document.querySelectorAll('[data-avatar-gender]'));
   const bodyHost = document.getElementById('avatar-body-pills');
   const skinHost = document.getElementById('avatar-skin-swatches');
+  const skinPicker = document.getElementById('avatar-skin-picker');
+  const skinSlider = document.getElementById('avatar-skin-slider');
+  const skinUndertoneHost = document.getElementById('avatar-skin-undertones');
   const hairHost = document.getElementById('avatar-hair-swatches');
+  const hairPicker = document.getElementById('avatar-hair-picker');
   const hairStyleHost = document.getElementById('avatar-hairstyle-pills');
   const accessoryHost = document.getElementById('avatar-accessory-pills');
   const topSection = document.getElementById('avatar-top-section');
@@ -72,6 +80,7 @@ export function createAvatarCreatorController({
   ];
 
   let draft = loadPlayerAvatar();
+  let skinUndertone = 'neutral';
   let previewView = 'front';
   let previewDanceIdx = 0;
   let previewJumpStartedAt = -99;
@@ -126,18 +135,39 @@ export function createAvatarCreatorController({
         .join('');
     }
 
-    // Skin swatches
+    // Skin swatches + custom picker + continuous undertone spectrum slider (v314)
+    const activeSkinCol = resolveAvatarSkinColors(draft).skin;
+    const isCustomSkin = Boolean(draft.skinHex);
     if (skinHost) {
       skinHost.innerHTML = AVATAR_SKIN_PRESETS
-        .map((sk, idx) => `<button type="button" class="av-swatch${draft.skinIdx === idx ? ' active' : ''}" data-av-skin="${idx}" title="${sk.label}" aria-label="${sk.label}" style="background:${sk.skin}"></button>`)
+        .map((sk, idx) => `<button type="button" class="av-swatch${!isCustomSkin && draft.skinIdx === idx ? ' active' : ''}" data-av-skin="${idx}" title="${sk.label}" aria-label="${sk.label}" style="background:${sk.skin}"></button>`)
         .join('');
     }
+    if (skinPicker) {
+      skinPicker.value = activeSkinCol;
+      skinPicker.closest?.('.av-color-picker-btn')?.classList.toggle('active', isCustomSkin);
+    }
+    if (skinUndertoneHost) {
+      for (const btn of skinUndertoneHost.querySelectorAll('[data-av-undertone]')) {
+        btn.classList.toggle('active', btn.getAttribute('data-av-undertone') === skinUndertone);
+      }
+    }
+    if (skinSlider) {
+      const ut = AVATAR_SKIN_UNDERTONES.find((u) => u.id === skinUndertone) || AVATAR_SKIN_UNDERTONES[1];
+      skinSlider.style.background = `linear-gradient(90deg, ${ut.stops.join(', ')})`;
+    }
 
-    // Hair swatches
+    // Hair swatches + custom color picker (v314)
+    const activeHairCol = resolveAvatarHairColor(draft);
+    const isCustomHair = Boolean(draft.hairHex);
     if (hairHost) {
       hairHost.innerHTML = AVATAR_HAIR_PRESETS
-        .map((hr, idx) => `<button type="button" class="av-swatch${draft.hairIdx === idx ? ' active' : ''}" data-av-hair="${idx}" title="${hr.label}" aria-label="${hr.label}" style="background:${hr.color}"></button>`)
+        .map((hr, idx) => `<button type="button" class="av-swatch${!isCustomHair && draft.hairIdx === idx ? ' active' : ''}" data-av-hair="${idx}" title="${hr.label}" aria-label="${hr.label}" style="background:${hr.color}"></button>`)
         .join('');
+    }
+    if (hairPicker) {
+      hairPicker.value = activeHairCol;
+      hairPicker.closest?.('.av-color-picker-btn')?.classList.toggle('active', isCustomHair);
     }
 
     // Hairstyle pills (6 Female OR 6 Male styles!)
@@ -341,14 +371,43 @@ export function createAvatarCreatorController({
   skinHost?.addEventListener('click', (e) => {
     const b = e.target?.closest?.('[data-av-skin]');
     if (!b) return;
-    draft = normalizePlayerAvatar({ ...draft, skinIdx: Number(b.getAttribute('data-av-skin')) });
+    draft = normalizePlayerAvatar({ ...draft, skinIdx: Number(b.getAttribute('data-av-skin')), skinHex: '' });
+    renderControls();
+  });
+
+  skinPicker?.addEventListener('input', (e) => {
+    const hex = e.target?.value || '';
+    draft = normalizePlayerAvatar({ ...draft, skinHex: hex });
+    renderControls();
+  });
+
+  skinSlider?.addEventListener('input', (e) => {
+    const depth01 = Number(e.target?.value || 0) / 100;
+    const hex = sampleSkinToneSpectrum(depth01, skinUndertone);
+    draft = normalizePlayerAvatar({ ...draft, skinHex: hex });
+    renderControls();
+  });
+
+  skinUndertoneHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-undertone]');
+    if (!b) return;
+    skinUndertone = b.getAttribute('data-av-undertone') || 'neutral';
+    const depth01 = Number(skinSlider?.value || 35) / 100;
+    const hex = sampleSkinToneSpectrum(depth01, skinUndertone);
+    draft = normalizePlayerAvatar({ ...draft, skinHex: hex });
     renderControls();
   });
 
   hairHost?.addEventListener('click', (e) => {
     const b = e.target?.closest?.('[data-av-hair]');
     if (!b) return;
-    draft = normalizePlayerAvatar({ ...draft, hairIdx: Number(b.getAttribute('data-av-hair')) });
+    draft = normalizePlayerAvatar({ ...draft, hairIdx: Number(b.getAttribute('data-av-hair')), hairHex: '' });
+    renderControls();
+  });
+
+  hairPicker?.addEventListener('input', (e) => {
+    const hex = e.target?.value || '';
+    draft = normalizePlayerAvatar({ ...draft, hairHex: hex });
     renderControls();
   });
 

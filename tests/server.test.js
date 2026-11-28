@@ -1764,8 +1764,10 @@ test('LAN server sanitizes and relays custom player avatar in room_update and pe
         configured: true,
         gender: 'female',
         bodyType: 'voluptuous',
-        skinIdx: 2,
-        hairIdx: 4,
+        skinIdx: 9,
+        skinHex: '#6b3b22',
+        hairIdx: 11,
+        hairHex: '#ff4fd8',
         hairStyle: 'ponytail',
         topStyle: 'balconette',
         swimIdx: 1,
@@ -1778,6 +1780,8 @@ test('LAN server sanitizes and relays custom player avatar in room_update and pe
     assert.ok(hostEntry?.avatar, 'Host avatar should be relayed in room_update');
     assert.equal(hostEntry.avatar.swimPattern, 'sunset');
     assert.equal(hostEntry.avatar.accessory, 'flower-lei');
+    assert.equal(hostEntry.avatar.skinHex, '#6b3b22');
+    assert.equal(hostEntry.avatar.hairHex, '#ff4fd8');
 
     const peerP = nextMsg(guest, (m) => m.type === 'peer_state' && m.state?.avatar?.swimPattern === 'metallic');
     host.send(JSON.stringify({
