@@ -2009,26 +2009,29 @@ function getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby,
   const rawLy = indep ? indep.bLy : (bby - bTilt);
   const rawRx = indep ? indep.bRx : bbx;
   const rawRy = indep ? indep.bRy : (bby + bTilt);
-  const vBounceL = clamp(rawLy * 0.42, -0.024 * s, 0.028 * s);
-  const vBounceR = clamp(rawRy * 0.42, -0.024 * s, 0.028 * s);
+  // Gravity-weighted downward bounce travel so boobs hang & bounce naturally lower on the mid-lower ribcage (v309)!
+  const vBounceL = clamp(rawLy * 0.54, -0.024 * s, 0.044 * s);
+  const vBounceR = clamp(rawRy * 0.54, -0.024 * s, 0.044 * s);
   const hLagL = clamp(rawLx * 0.22, -0.015 * s, 0.015 * s);
   const hLagR = clamp(rawRx * 0.22, -0.015 * s, 0.015 * s);
   const torsoH = Math.max(0.18 * s, waistY - shoulderY);
-  const baseRibCx = chestX + (hipX - chestX) * 0.18;
+  const baseRibCx = chestX + (hipX - chestX) * 0.22;
   const ribCx = baseRibCx + (hLagL + hLagR) * 0.5;
-  const buYBase = shoulderY + torsoH * 0.49;
-  const buY = buYBase + (vBounceL + vBounceR) * 0.5;
-  // Project gently past the tapered lateral ribcage wall (`~0.88 * prof.bust`) so the rounded outer breast
-  // + fitted swimsuit cup cradle silhouette is unmistakably visible when viewed from the back (v304)!
+  // Natural anatomical lower-chest height matching Front View bust drop (no longer perched high near armpits!)
+  const buYBase = shoulderY + torsoH * 0.61;
+  // Project cleanly past the tapered mid-lower ribcage wall so rounded outer breast + cup cradle silhouette reads naturally!
   const baseSideRx = prof.bust * (0.195 + 0.085 * cs) * s;
-  const baseSideRy = torsoH * (0.185 + 0.048 * cs);
-  const stL = clamp((vBounceL / Math.max(1, s)) * 2.2, -0.11, 0.13);
-  const stR = clamp((vBounceR / Math.max(1, s)) * 2.2, -0.11, 0.13);
+  const baseSideRy = torsoH * (0.215 + 0.056 * cs);
+  const stL = clamp((vBounceL / Math.max(1, s)) * 2.5, -0.11, 0.17);
+  const stR = clamp((vBounceR / Math.max(1, s)) * 2.5, -0.11, 0.17);
   const sideRxL = baseSideRx * (1 - stL * 0.16);
   const sideRyL = baseSideRy * (1 + stL);
   const sideRxR = baseSideRx * (1 - stR * 0.16);
   const sideRyR = baseSideRy * (1 + stR);
-  const outOff = prof.bust * (0.76 + 0.068 * cs) * s;
+  const outOff = prof.bust * (0.73 + 0.068 * cs) * s;
+  const ly = Math.min(waistY - sideRyL * 0.34, buYBase + vBounceL);
+  const ry = Math.min(waistY - sideRyR * 0.34, buYBase + vBounceR);
+  const buY = (ly + ry) * 0.5;
   _backBoobGeom.ribCx = ribCx;
   _backBoobGeom.buY = buY;
   _backBoobGeom.sideRx = (sideRxL + sideRxR) * 0.5;
@@ -2039,9 +2042,9 @@ function getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby,
   _backBoobGeom.sideRyR = sideRyR;
   _backBoobGeom.outOff = outOff;
   _backBoobGeom.lx = baseRibCx - outOff + hLagL;
-  _backBoobGeom.ly = buYBase + vBounceL;
+  _backBoobGeom.ly = ly;
   _backBoobGeom.rx = baseRibCx + outOff + hLagR;
-  _backBoobGeom.ry = buYBase + vBounceR;
+  _backBoobGeom.ry = ry;
   return _backBoobGeom;
 }
 
@@ -2156,9 +2159,9 @@ function drawFittedFemaleBackTop(
   const { ribCx, buY, sideRx, sideRy, sideRxL, sideRyL, sideRxR, sideRyR, lx, ly, rx, ry } = g;
   const outerL = lx - sideRxL - 0.06 * s;
   const outerR = rx + sideRxR + 0.06 * s;
-  const cradleY_L = ly + sideRyL * 0.24;
-  const cradleY_R = ry + sideRyR * 0.24;
-  const bandCenterY = buY + sideRy * 0.44;
+  const cradleY_L = ly + sideRyL * 0.18;
+  const cradleY_R = ry + sideRyR * 0.18;
+  const bandCenterY = buY + sideRy * 0.24;
 
   // Clip strictly to the back torso so forward-reaching Pass-1 arms stay cleanly in front of the side-boobs!
   const clipBackBodyAndBust = () => {
@@ -2223,7 +2226,7 @@ function drawFittedFemaleBackTop(
 
   if (topStyle === 'sporty-crop') {
     // Sculpted racerback athletic crop hugging shoulders, ribcage & full outer side-boob cradles (zero cutout glitches!)
-    const botY = Math.max(buY + sideRy * 1.06, shoulderY + 0.29 * s);
+    const botY = Math.min(waistY - 0.012 * s, Math.max(buY + sideRy * 0.96, shoulderY + 0.29 * s));
     const neckHalf = prof.sh * 0.46 * s;
     ctx.fillStyle = swim.primary;
     ctx.beginPath();
@@ -2250,10 +2253,10 @@ function drawFittedFemaleBackTop(
     // Contoured supportive bikini back band: sweeps UP around lower-outer curve of BOTH side-boobs (holding them up!),
     // tapers sleekly inward around the ribcage, and dips gently into a cinched center-back clasp/tie!
     const isBandeau = topStyle === 'bandeau';
-    const wingTopY_L = ly - sideRyL * (isBandeau ? 0.32 : 0.14);
-    const wingTopY_R = ry - sideRyR * (isBandeau ? 0.32 : 0.14);
-    const wingBotY_L = ly + sideRyL * 1.14;
-    const wingBotY_R = ry + sideRyR * 1.14;
+    const wingTopY_L = ly - sideRyL * (isBandeau ? 0.30 : 0.12);
+    const wingTopY_R = ry - sideRyR * (isBandeau ? 0.30 : 0.12);
+    const wingBotY_L = ly + sideRyL * 1.04;
+    const wingBotY_R = ry + sideRyR * 1.04;
     const centerTopY = bandCenterY - (isBandeau ? 0.046 : 0.015) * s;
     const centerBotY = bandCenterY + (isBandeau ? 0.046 : 0.024) * s;
 
