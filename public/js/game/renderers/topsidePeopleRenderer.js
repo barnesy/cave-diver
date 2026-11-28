@@ -734,6 +734,37 @@ function evalUnifiedBustStretch(dy, s) {
  * Every swimsuit cup clips/locks directly onto the exact breast silhouette and stretches elastically
  * with the moving ribcage (`chestX -> hipX`, `shTilt`) so fabric holds breasts in with ZERO independent drift!
  */
+// Zero-allocation scratch result for exact neck silhouette edge evaluation matching `drawTopsideNeck` (v313)
+const _neckEdge = { leftX: 0, rightX: 0, centerX: 0, y: 0 };
+
+/**
+ * Evaluate exact (leftX, rightX, centerX, y) along `drawTopsideNeck`'s quadratic Bezier silhouette
+ * for t in [0..1] (0 = upper neck under jaw, 1 = lower trapezius base). Guarantees every halter,
+ * wrap, and nape string attaches 100% flush to the exact OUTSIDE edge of the neck on every dance tilt!
+ */
+function evalNeckEdgesAtT(t, neckX, chestX, headY, shoulderY, s, isMale = false) {
+  const tc = clamp(t, 0, 1);
+  const mt = 1 - tc;
+  const hRy = isMale ? 0.158 * s : 0.150 * s;
+  const neckTopW = isMale ? 0.102 * s : 0.076 * s;
+  const neckBaseW = isMale ? 0.152 * s : 0.118 * s;
+  const ny0 = headY + hRy * 0.55;
+  const ny1 = Math.max(ny0 + 0.06 * s, shoulderY + 0.058 * s);
+  const midX = (neckX + chestX) * 0.5;
+  const midY = (ny0 + ny1) * 0.54;
+  const l0 = neckX - neckTopW * 0.5;
+  const l1 = midX - neckTopW * 0.56;
+  const l2 = chestX - neckBaseW * 0.68;
+  const r0 = neckX + neckTopW * 0.5;
+  const r1 = midX + neckTopW * 0.56;
+  const r2 = chestX + neckBaseW * 0.68;
+  _neckEdge.leftX = mt * mt * l0 + 2 * mt * tc * l1 + tc * tc * l2;
+  _neckEdge.rightX = mt * mt * r0 + 2 * mt * tc * r1 + tc * tc * r2;
+  _neckEdge.centerX = (_neckEdge.leftX + _neckEdge.rightX) * 0.5;
+  _neckEdge.y = mt * mt * ny0 + 2 * mt * tc * midY + tc * tc * ny1;
+  return _neckEdge;
+}
+
 /**
  * Zero-allocation clipped swimwear print / pattern overlay (v312).
  * Call ONLY while the Canvas2D clip region is already constrained to the swimsuit fabric silhouette!
@@ -998,9 +1029,12 @@ function drawBouncingBust(
     ctx.ellipse(ax, ay - 0.014 * s, rx * 0.28, ry * 0.11, ax < cx ? -0.22 : 0.22, 0, Math.PI * 2);
     ctx.fill();
   };
-  const napeX = chestX + (neckX - chestX) * 0.78;
-  const napeY = Math.min(shoulderY + 0.004 * s, headY + 0.124 * s);
-  const neckHalf = 0.036 * s;
+  // Exact outside edges of the bare neck at lower-mid halter height (matching `drawTopsideNeck` 1:1!)
+  const neckEdge = evalNeckEdgesAtT(0.54, neckX, chestX, headY, shoulderY, s, false);
+  const neckOutL = neckEdge.leftX - 0.002 * s;
+  const neckOutR = neckEdge.rightX + 0.002 * s;
+  const napeY = neckEdge.y;
+  const napeX = neckEdge.centerX;
 
   if (topStyle === 'plunge-onepiece') {
     // Tight-fitting sculpted one-piece bust volume clamped cleanly inside the ribcage contour!
@@ -1047,26 +1081,7 @@ function drawBouncingBust(
       ctx.stroke();
     }
   } else if (topStyle === 'balconette') {
-    // Taut elastic shoulder straps curving cleanly UP & OVER the shoulder crest (locked strictly inside shoulder contour!)
-    const shStrapL = chestX - prof.sh * 0.58 * s;
-    const shStrapR = chestX + prof.sh * 0.58 * s;
-    const shCrestYL = shoulderY + 0.008 * s - shTilt * 0.56;
-    const shCrestYR = shoulderY + 0.008 * s + shTilt * 0.56;
-    const drawBalcStraps = (col, lw) => {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = lw;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(shStrapL, shCrestYL);
-      ctx.quadraticCurveTo(shStrapL - 0.004 * s, (shCrestYL + ly) * 0.5, lx - rxL * 0.32, ly - ryL * 0.16);
-      ctx.moveTo(shStrapR, shCrestYR);
-      ctx.quadraticCurveTo(shStrapR + 0.004 * s, (shCrestYR + ryPos) * 0.5, rxPos + rxR * 0.32, ryPos - ryR * 0.16);
-      ctx.stroke();
-    };
-    if (s >= 18) drawBalcStraps('rgba(72, 28, 14, 0.20)', Math.max(1.25, 0.032 * s));
-    drawBalcStraps(fillCol, Math.max(0.95, 0.023 * s));
-
-    // Exact twin skin breast domes + cleavage
+    // Exact twin skin breast domes + cleavage FIRST, then cups, then straps ON TOP so straps NEVER tuck under boobs (v313)!
     ctx.fillStyle = skinCol;
     traceTwinBreasts(rx, ry);
     ctx.fill();
@@ -1101,6 +1116,29 @@ function drawBouncingBust(
       ctx.stroke();
     }
     ctx.restore();
+
+    // Taut elastic shoulder straps drawn OVER upper breast slope right onto the cup rim (never under the boob!)
+    const shStrapL = chestX - prof.sh * 0.56 * s;
+    const shStrapR = chestX + prof.sh * 0.56 * s;
+    const shCrestYL = shoulderY + 0.010 * s - shTilt * 0.54;
+    const shCrestYR = shoulderY + 0.010 * s + shTilt * 0.54;
+    const cupRimLx = lx - rxL * 0.42;
+    const cupRimLy = ly - ryL * 0.22;
+    const cupRimRx = rxPos + rxR * 0.42;
+    const cupRimRy = ryPos - ryR * 0.22;
+    const drawBalcStraps = (col, lw) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(shStrapL, shCrestYL);
+      ctx.quadraticCurveTo((shStrapL + cupRimLx) * 0.5 - 0.005 * s, (shCrestYL + cupRimLy) * 0.5, cupRimLx, cupRimLy);
+      ctx.moveTo(shStrapR, shCrestYR);
+      ctx.quadraticCurveTo((shStrapR + cupRimRx) * 0.5 + 0.005 * s, (shCrestYR + cupRimRy) * 0.5, cupRimRx, cupRimRy);
+      ctx.stroke();
+    };
+    if (s >= 18) drawBalcStraps('rgba(72, 28, 14, 0.20)', Math.max(1.25, 0.032 * s));
+    drawBalcStraps(fillCol, Math.max(0.95, 0.023 * s));
 
     // Slim, tight-conforming contoured underwire hugging directly beneath BOTH balconette cups (v300/v307)!
     ctx.strokeStyle = rimCol || fillCol;
@@ -1233,23 +1271,7 @@ function drawBouncingBust(
       ctx.stroke();
     }
   } else if (topStyle === 'wrap-crisscross') {
-    // Sleek criss-cross halter neck straps locked strictly to curved neck-spine `napeX` & sloping collarbone (v312)!
-    const cbMidX = chestX * 0.55 + napeX * 0.45;
-    const drawWrapStraps = (col, lw) => {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = lw;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(lx + rxL * 0.14, ly - ryL * 0.56);
-      ctx.quadraticCurveTo(cbMidX + 0.012 * s, shoulderY + 0.022 * s + shTilt * 0.22, napeX + neckHalf * 0.80, napeY);
-      ctx.moveTo(rxPos - rxR * 0.14, ryPos - ryR * 0.56);
-      ctx.quadraticCurveTo(cbMidX - 0.012 * s, shoulderY + 0.022 * s - shTilt * 0.22, napeX - neckHalf * 0.80, napeY);
-      ctx.stroke();
-    };
-    if (s >= 18) drawWrapStraps('rgba(72, 28, 14, 0.22)', Math.max(1.2, 0.028 * s));
-    drawWrapStraps(fillCol, Math.max(1.0, 0.021 * s));
-
-    // Exact twin skin breast domes + keyhole cleavage
+    // Exact twin skin breast domes + keyhole cleavage FIRST, then wrap cups, then crisscrossed straps ON TOP (v313)!
     ctx.fillStyle = skinCol;
     traceTwinBreasts(rx, ry);
     ctx.fill();
@@ -1292,6 +1314,22 @@ function drawBouncingBust(
     }
     ctx.restore();
 
+    // Crisscrossed wrap straps drawn OVER cups -> crossing above sternum -> gripping EXACT outside neck edges!
+    const cbMidX = chestX * 0.55 + napeX * 0.45;
+    const drawWrapStraps = (col, lw) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(lx + rxL * 0.08, ly - ryL * 0.72);
+      ctx.quadraticCurveTo(cbMidX + 0.008 * s, shoulderY + 0.022 * s + shTilt * 0.22, neckOutR, napeY);
+      ctx.moveTo(rxPos - rxR * 0.08, ryPos - ryR * 0.72);
+      ctx.quadraticCurveTo(cbMidX - 0.008 * s, shoulderY + 0.022 * s - shTilt * 0.22, neckOutL, napeY);
+      ctx.stroke();
+    };
+    if (s >= 18) drawWrapStraps('rgba(72, 28, 14, 0.22)', Math.max(1.2, 0.028 * s));
+    drawWrapStraps(fillCol, Math.max(1.0, 0.021 * s));
+
     drawUnderbustArc('#0f172a', 0.22);
     drawFabricApex(lx - rxL * 0.16, ly + ryL * 0.14);
     drawFabricApex(rxPos + rxR * 0.16, ryPos + ryR * 0.14);
@@ -1326,23 +1364,7 @@ function drawBouncingBust(
       ctx.stroke();
     }
   } else {
-    // 'triangle-halter': Curved halter strings locked strictly to sloping collarbone & curved neck-spine `napeX` (v312)!
-    const cbMidX = chestX * 0.62 + napeX * 0.38;
-    const drawHalterStraps = (col, lw) => {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = lw;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(lx + rxL * 0.02, ly - ryL * 0.80);
-      ctx.quadraticCurveTo(cbMidX - 0.068 * s, shoulderY + 0.022 * s - shTilt * 0.38, napeX - neckHalf * 0.80, napeY);
-      ctx.moveTo(rxPos - rxR * 0.02, ryPos - ryR * 0.80);
-      ctx.quadraticCurveTo(cbMidX + 0.068 * s, shoulderY + 0.022 * s + shTilt * 0.38, napeX + neckHalf * 0.80, napeY);
-      ctx.stroke();
-    };
-    if (s >= 18) drawHalterStraps('rgba(72, 28, 14, 0.20)', Math.max(1.15, 0.027 * s));
-    drawHalterStraps(rimCol || fillCol, Math.max(0.9, 0.020 * s));
-
-    // Exact twin skin breast domes + lush V cleavage
+    // 'triangle-halter': Exact twin skin breast domes + lush V cleavage FIRST, then cups, then halter strings ON TOP (v313)!
     ctx.fillStyle = skinCol;
     traceTwinBreasts(rx, ry);
     ctx.fill();
@@ -1384,6 +1406,21 @@ function drawBouncingBust(
       ctx.restore();
     }
     ctx.restore();
+
+    // Curved halter strings drawn OVER triangle cup peaks -> symmetric sloping collarbone -> EXACT outside neck edges!
+    const drawHalterStraps = (col, lw) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(lx + rxL * 0.04, ly - ryL * 0.88);
+      ctx.quadraticCurveTo((lx + neckOutL) * 0.5 - 0.014 * s, shoulderY + 0.020 * s - shTilt * 0.36, neckOutL, napeY);
+      ctx.moveTo(rxPos - rxR * 0.04, ryPos - ryR * 0.88);
+      ctx.quadraticCurveTo((rxPos + neckOutR) * 0.5 + 0.014 * s, shoulderY + 0.020 * s + shTilt * 0.36, neckOutR, napeY);
+      ctx.stroke();
+    };
+    if (s >= 18) drawHalterStraps('rgba(72, 28, 14, 0.20)', Math.max(1.15, 0.027 * s));
+    drawHalterStraps(rimCol || fillCol, Math.max(0.9, 0.020 * s));
 
     drawUnderbustArc('#0f172a', 0.20);
     drawFabricApex(lx - rxL * 0.10, ly + ryL * 0.14);
@@ -1747,29 +1784,46 @@ function drawSideBouncingBust(
   const baseY = rBase.y + vBounce * 0.28;
 
   const dropH = Math.max(0.08 * s, baseY - topY);
-  // Natural forward projection measured smoothly FROM the moving front chest wall (`midFrontX`)!
-  const proj = prof.bust * (0.04 + 0.24 * Math.pow(cs, 1.08)) * (1 - stretch * 0.16) * s;
-  const topX = topFrontX - 0.018 * s;
-  const baseX = baseFrontX - 0.022 * s;
-  const apexX = midFrontX + proj + hLag;
-  const cupSpan = Math.max(0.05 * s, apexX - midFrontX);
+  // Rigid-ribcage-stabilized forward breast projection so the teardrop keeps lush, rounded proportions
+  // even at peak hips-forward K-pop sway where `baseFrontX > topFrontX` (v313)!
+  const proj = prof.bust * (0.10 + 0.25 * Math.pow(cs, 1.08)) * (1 - stretch * 0.16) * s;
+  const chestRefX = Math.max(midFrontX, baseFrontX + 0.012 * s);
+  const apexX = chestRefX + proj + hLag;
+  const cupSpan = Math.max(0.075 * s, apexX - chestRefX);
+  const topX = Math.max(topFrontX - 0.018 * s, chestRefX - 0.048 * s);
+  const baseX = Math.min(baseFrontX - 0.022 * s, apexX - cupSpan * 0.94);
   const backFarX = Math.min(baseBackX, cutBackX, topBackX) - 0.14 * s;
   const hipYEst = waistY + (waistY - shoulderY) * 0.92;
+
+  // Upper teardrop slope control points (shared with `evalUpperSlope` so triangle/wrap cup peaks sit 100% ON the skin!)
+  // Smooth rounded teardrop apex (zero flat vertical front wall even when hips push forward in K-pop sway, v313!)
+  const uCp1x = topX + (apexX - topX) * 0.22;
+  const uCp1y = topY + dropH * 0.28;
+  const uCp2x = apexX - cupSpan * 0.14;
+  const uCp2y = apexY - dropH * 0.22;
+  const evalUpperSlopeX = (u) => {
+    const m = 1 - u;
+    return m * m * m * topX + 3 * m * m * u * uCp1x + 3 * m * u * u * uCp2x + u * u * u * apexX;
+  };
+  const evalUpperSlopeY = (u) => {
+    const m = 1 - u;
+    return m * m * m * topY + 3 * m * m * u * uCp1y + 3 * m * u * u * uCp2y + u * u * u * apexY;
+  };
 
   // Trace C1-continuous anatomical teardrop breast welded smoothly into the sloping chest wall!
   const addTeardropSubpath = () => {
     ctx.moveTo(topX, topY);
     ctx.bezierCurveTo(
-      topFrontX + cupSpan * 0.22, topY + dropH * 0.22,
-      apexX, apexY - dropH * 0.26,
+      uCp1x, uCp1y,
+      uCp2x, uCp2y,
       apexX, apexY
     );
     ctx.bezierCurveTo(
-      apexX, apexY + dropH * 0.36,
-      baseFrontX + cupSpan * 0.44, baseY + 0.020 * s,
+      apexX - cupSpan * 0.03, apexY + dropH * 0.28,
+      baseX + (apexX - baseX) * 0.50, baseY + 0.020 * s,
       baseX, baseY
     );
-    ctx.quadraticCurveTo(midFrontX - 0.055 * s, (topY + baseY) * 0.5, topX, topY);
+    ctx.quadraticCurveTo(Math.min(midFrontX, baseX) - 0.045 * s, (topY + baseY) * 0.5, topX, topY);
     ctx.closePath();
   };
   const traceTeardrop = () => {
@@ -1826,7 +1880,10 @@ function drawSideBouncingBust(
 
   // 2. Render each of the 6 Side-View Bathing Suit Tops cleanly inside the UNIFIED `torso ∪ breast` silhouette
   //    (eliminating glued-on bubble seams while sculpting true anatomical armholes, curved necklines & cradles!)
-  const napeY = headY + 0.118 * s;
+  const sideNeckEdge = evalNeckEdgesAtT(0.32, neckX, chestX, headY, shoulderY, s, false);
+  const sideNeckBackX = sideNeckEdge.leftX - 0.002 * s;
+  const sideNeckFrontX = sideNeckEdge.rightX;
+  const napeY = sideNeckEdge.y;
   const rSh = evalSideTorsoAtT(0.02, chestX, hipX, shoulderY, waistY, prof, s);
 
   if (topStyle === 'plunge-onepiece') {
@@ -2035,31 +2092,35 @@ function drawSideBouncingBust(
       ctx.fill();
     }
   } else {
-    // 'triangle-halter' vs 'wrap-crisscross': distinct, tailored side cup geometry + smooth C1 blend into underbust band!
+    // 'triangle-halter' vs 'wrap-crisscross': cup peak sits 100% ON the exact upper breast teardrop curve (v313)!
+    // Diagonal outer cup edge sweeps cleanly backward & downward from peak regardless of hips-forward/hips-back sway!
     const isWrap = topStyle === 'wrap-crisscross';
-    const peakX = topFrontX + cupSpan * (isWrap ? 0.06 : 0.16);
-    const peakY = topY + dropH * (isWrap ? 0.14 : 0.18);
+    const uPeak = isWrap ? 0.30 : 0.24;
+    const peakX = evalUpperSlopeX(uPeak);
+    const peakY = evalUpperSlopeY(uPeak);
     const bandBackTop = baseY - (isWrap ? 0.032 : 0.024) * s;
     const bandBackBot = baseY - 0.003 * s;
     const ribMidX = (baseBackX + baseFrontX) * 0.5;
-    // Outer cup curve sweeps gracefully BACK around the lower-outer breast (leaving natural curved upper side-boob!)
-    const outerWingX = isWrap ? (midFrontX - 0.018 * s) : (midFrontX + cupSpan * 0.04);
-    const outerWingY = (peakY + baseY) * (isWrap ? 0.54 : 0.58);
-    const bandJoinX = isWrap ? (baseFrontX - 0.032 * s) : (baseFrontX - 0.014 * s);
+    // Guarantee backward-sweeping diagonal wing even when hips push forward (`baseFrontX > topFrontX`)!
+    const bandJoinX = Math.min(baseFrontX - (isWrap ? 0.036 : 0.018) * s, peakX - (isWrap ? 0.030 : 0.018) * s);
+    const outerWingX = (peakX + bandJoinX) * 0.5 - (isWrap ? 0.016 : 0.004) * s;
+    const outerWingY = (peakY + bandBackTop) * 0.56;
+    const cupSweepMidX = (peakX + outerWingX) * 0.5 + (isWrap ? 0.004 : 0.010) * s;
+    const cupSweepMidY = (peakY + outerWingY) * 0.52;
 
     ctx.save();
     clipSideBodyAndBust();
-    // Single unbroken silhouette: taut back string/band curving smoothly UP into the outer breast cup (ZERO T-junction notch!)
+    // Single unbroken silhouette: taut back string/band curving smoothly UP into the outer breast cup (ZERO vertical kink!)
     ctx.fillStyle = fillCol;
     ctx.beginPath();
     ctx.moveTo(backFarX, bandBackTop);
-    ctx.quadraticCurveTo(ribMidX, bandBackTop + 0.004 * s, bandJoinX, bandBackTop - 0.006 * s);
+    ctx.quadraticCurveTo(ribMidX, bandBackTop + 0.004 * s, bandJoinX, bandBackTop - 0.004 * s);
     ctx.bezierCurveTo(
-      outerWingX, outerWingY + 0.012 * s,
-      outerWingX + cupSpan * (isWrap ? 0.06 : 0.14), (peakY + outerWingY) * 0.52,
+      outerWingX, outerWingY + 0.010 * s,
+      cupSweepMidX, cupSweepMidY,
       peakX, peakY
     );
-    ctx.quadraticCurveTo(apexX - cupSpan * 0.22, (peakY + apexY) * 0.44, apexX + 0.08 * s, apexY - dropH * 0.24);
+    ctx.quadraticCurveTo(apexX - cupSpan * 0.16, (peakY + apexY) * 0.44, apexX + 0.08 * s, apexY - dropH * 0.20);
     ctx.lineTo(apexX + 0.08 * s, baseY + 0.03 * s);
     ctx.lineTo(baseFrontX + cupSpan * 0.30, baseY + 0.022 * s);
     ctx.quadraticCurveTo(ribMidX, bandBackBot + 0.005 * s, backFarX, bandBackBot);
@@ -2068,7 +2129,7 @@ function drawSideBouncingBust(
     if (swimPattern && swimPattern !== 'solid') {
       ctx.save();
       ctx.clip?.();
-      drawSwimPatternOverlay(ctx, backFarX, shoulderY, (apexX + 0.08 * s) - backFarX, (waistY - shoulderY) + 0.12 * s, swimPattern, fillCol, rimCol, s);
+      drawSwimPatternOverlay(ctx, backFarX, peakY - 0.02 * s, (apexX + 0.08 * s) - backFarX, (baseY - peakY) + 0.06 * s, swimPattern, fillCol, rimCol, s);
       ctx.restore();
     }
     drawSoftCupShading();
@@ -2078,11 +2139,11 @@ function drawSideBouncingBust(
       ctx.strokeStyle = 'rgba(72, 28, 14, 0.22)';
       ctx.lineWidth = Math.max(0.7, 0.014 * s);
       ctx.beginPath();
-      ctx.moveTo(peakX - 0.006 * s, peakY + 0.006 * s);
+      ctx.moveTo(peakX - 0.005 * s, peakY + 0.005 * s);
       ctx.bezierCurveTo(
-        outerWingX + cupSpan * (isWrap ? 0.06 : 0.14) - 0.008 * s, (peakY + outerWingY) * 0.52,
-        outerWingX - 0.008 * s, outerWingY + 0.012 * s,
-        bandJoinX - 0.005 * s, bandBackTop - 0.006 * s
+        cupSweepMidX - 0.007 * s, cupSweepMidY,
+        outerWingX - 0.007 * s, outerWingY + 0.010 * s,
+        bandJoinX - 0.005 * s, bandBackTop - 0.004 * s
       );
       ctx.stroke();
     }
@@ -2095,37 +2156,47 @@ function drawSideBouncingBust(
         ctx.beginPath();
         ctx.moveTo(peakX, peakY);
         ctx.bezierCurveTo(
-          outerWingX + cupSpan * 0.14, (peakY + outerWingY) * 0.52,
-          outerWingX, outerWingY + 0.012 * s,
-          bandJoinX, bandBackTop - 0.006 * s
+          cupSweepMidX, cupSweepMidY,
+          outerWingX, outerWingY + 0.010 * s,
+          bandJoinX, bandBackTop - 0.004 * s
         );
         ctx.stroke();
       }
       ctx.lineWidth = Math.max(0.7, (isWrap ? 0.014 : 0.011) * s);
       ctx.beginPath();
       ctx.moveTo(backFarX, bandBackBot - 0.002 * s);
-      ctx.quadraticCurveTo(ribMidX, bandBackBot + 0.003 * s, baseFrontX + cupSpan * 0.34, baseY + 0.010 * s);
+      ctx.quadraticCurveTo(ribMidX, bandBackBot + 0.003 * s, baseX + (apexX - baseX) * 0.44, baseY + 0.010 * s);
       ctx.quadraticCurveTo(apexX - cupSpan * 0.08, apexY + dropH * 0.30, apexX + 0.04 * s, apexY + dropH * 0.12);
       ctx.stroke();
     }
     ctx.restore();
 
-    // Curved halter / crisscross neck strap anchored strictly to collarbone & curved neck-spine contour (v312)!
+    // Curved halter / crisscross neck strap hugging strictly inside chest/collarbone contour -> EXACT outside back edge of neck (v313)!
     const strapCol = isWrap ? fillCol : (rimCol || fillCol);
-    const sideNapeX = chestX + (neckX - chestX) * 0.76 - 0.030 * s;
-    const sideNapeY = Math.min(shoulderY - 0.010 * s, napeY);
-    const cbX = topFrontX * 0.58 + chestX * 0.42;
+    const strapStartX = peakX - 0.012 * s;
+    const strapStartY = peakY + 0.008 * s;
+    const cp1x = Math.min(strapStartX, rSh.frontX - 0.010 * s);
+    const cp1y = (strapStartY + shoulderY) * 0.50;
+    const cp2x = sideNeckEdge.centerX + 0.006 * s;
+    const cp2y = shoulderY - 0.004 * s;
     const drawSideHalter = (col, lw) => {
       ctx.strokeStyle = col;
       ctx.lineWidth = lw;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(peakX, peakY + 0.004 * s);
-      ctx.quadraticCurveTo(cbX, shoulderY + 0.012 * s, sideNapeX, sideNapeY);
+      ctx.moveTo(strapStartX, strapStartY);
+      ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, sideNeckBackX, napeY);
       ctx.stroke();
     };
     if (s >= 18) drawSideHalter('rgba(72, 28, 14, 0.20)', Math.max(1.1, 0.025 * s));
     drawSideHalter(strapCol, Math.max(0.85, 0.018 * s));
+    // Crisp tiny nape tie knot seated right ON the outside back edge of the neck!
+    if (s >= 18) {
+      ctx.fillStyle = strapCol;
+      ctx.beginPath();
+      ctx.arc(sideNeckBackX, napeY, Math.max(1.0, 0.015 * s), 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Delicate back tie knot & curved dynamic trailing ribbons reacting live to bounce sway (v312)!
     if (s >= 18) {
@@ -2640,20 +2711,22 @@ function drawFittedFemaleBackTop(
   }
   ctx.restore();
 
-  // 6. Back-view Halter / Wrap neck straps & nape tie bow anchored strictly to curved neck-spine `napeX` (v312)!
+  // 6. Back-view Halter / Wrap neck straps & nape tie bow gripping EXACT outside edges of the neck (v313)!
   if (!isOnePiece && (topStyle === 'triangle-halter' || topStyle === 'wrap-crisscross')) {
     const strapCol = topStyle === 'wrap-crisscross' ? swim.primary : (swim.accent || swim.primary);
-    const napeX = chestX + (neckX - chestX) * 0.72;
-    const napeY = Math.min(shoulderY - 0.012 * s, headY + 0.150 * s);
-    const neckHalf = 0.048 * s;
+    const backNeck = evalNeckEdgesAtT(0.56, neckX, chestX, headY, shoulderY, s, false);
+    const napeL = backNeck.leftX - 0.002 * s;
+    const napeR = backNeck.rightX + 0.002 * s;
+    const napeX = backNeck.centerX;
+    const napeY = backNeck.y;
     const drawNapeLoop = (col, lw) => {
       ctx.strokeStyle = col;
       ctx.lineWidth = lw;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(napeX - neckHalf, napeY - 0.008 * s);
-      ctx.quadraticCurveTo(napeX - neckHalf * 0.45, napeY + 0.014 * s, napeX, napeY + 0.012 * s);
-      ctx.quadraticCurveTo(napeX + neckHalf * 0.45, napeY + 0.014 * s, napeX + neckHalf, napeY - 0.008 * s);
+      ctx.moveTo(napeL, napeY - 0.005 * s);
+      ctx.quadraticCurveTo((napeL + napeX) * 0.5, napeY + 0.015 * s, napeX, napeY + 0.013 * s);
+      ctx.quadraticCurveTo((napeR + napeX) * 0.5, napeY + 0.015 * s, napeR, napeY - 0.005 * s);
       ctx.stroke();
     };
     if (s >= 18) drawNapeLoop('rgba(72, 28, 14, 0.22)', Math.max(1.1, 0.026 * s));
@@ -2661,7 +2734,7 @@ function drawFittedFemaleBackTop(
     // Crisp tiny nape tie knot + softly swaying twin trailing ends down the upper back!
     ctx.fillStyle = strapCol;
     ctx.beginPath();
-    ctx.arc(napeX, napeY + 0.012 * s, Math.max(1.0, 0.016 * s), 0, Math.PI * 2);
+    ctx.arc(napeX, napeY + 0.013 * s, Math.max(1.0, 0.016 * s), 0, Math.PI * 2);
     ctx.fill();
     if (s >= 18) {
       const nLagX = clamp(bbx * 0.70, -0.036 * s, 0.036 * s);
@@ -2670,9 +2743,9 @@ function drawFittedFemaleBackTop(
       ctx.lineWidth = Math.max(0.7, 0.013 * s);
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(napeX, napeY + 0.014 * s);
+      ctx.moveTo(napeX, napeY + 0.015 * s);
       ctx.quadraticCurveTo(napeX - 0.012 * s + nLagX * 0.45, napeY + 0.036 * s, napeX - 0.022 * s + nLagX, napeY + 0.058 * s + nLagY);
-      ctx.moveTo(napeX, napeY + 0.014 * s);
+      ctx.moveTo(napeX, napeY + 0.015 * s);
       ctx.quadraticCurveTo(napeX + 0.012 * s + nLagX * 0.45, napeY + 0.036 * s, napeX + 0.022 * s + nLagX, napeY + 0.058 * s + nLagY);
       ctx.stroke();
     }

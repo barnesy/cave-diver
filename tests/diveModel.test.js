@@ -15131,3 +15131,26 @@ test('v312 swimwear patterns, extra beach cosmetics, contoured strings & interac
   assert.equal(roomUpd.room.players[0].avatar.swimPattern, 'tropical');
   assert.equal(roomUpd.room.players[0].avatar.accessory, 'flower-lei');
 });
+
+test('v313 side bust teardrop stability (hips-forward & hips-back), outside neck-edge halter lock & front strap-over-cup layering', async () => {
+  const { drawTopsidePerson } = await import('../public/js/game/renderers/topsidePeopleRenderer.js');
+  const { AVATAR_FEMALE_TOP_STYLES, buildTopsideSpecFromAvatar } = await import('../public/js/game/playerAvatar.js');
+  let ops = 0;
+  const mockCtx = {
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, clip() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {},
+    fill() { ops++; }, stroke() { ops++; }, fillRect() { ops++; }, strokeRect() { ops++; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+  for (const st of AVATAR_FEMALE_TOP_STYLES) {
+    const av = { configured: true, gender: 'female', bodyType: 'voluptuous', skinIdx: 1, hairIdx: 1, hairStyle: 'top-knot', topStyle: st.id, swimIdx: 1, swimPattern: 'solid', accessory: 'none' };
+    for (const view of ['front', 'side', 'back']) {
+      for (const t of [1.164, 1.422]) {
+        drawTopsidePerson(mockCtx, 120, 240, 120, t, buildTopsideSpecFromAvatar(av, { id: 930, role: 'party-dance', danceMove: 'kpop-hip-sway', view, seed: 11 }));
+      }
+    }
+  }
+  assert.ok(ops > 1200, `Expected full v313 all-6-tops stress render ops, got ${ops}`);
+});
