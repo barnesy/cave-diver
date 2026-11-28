@@ -14840,3 +14840,87 @@ test('v306 spine-anchored neck & head lock across all 18 dances in Front, Side, 
   }
   assert.ok(ops > 1000, `Expected all 18 dances x 3 views to render cleanly with locked neck, got ${ops}`);
 });
+
+test('v307 coupled left/right independent bounce for boobs, male pecs, and butt cheeks', async () => {
+  const { computeCharacterBounceState, FEMALE_TOP_STYLES, drawTopsidePerson } = await import('../public/js/game/renderers/topsidePeopleRenderer.js');
+
+  const key = 'v307-lr-unit-test';
+  const bustLs = [];
+  const bustRs = [];
+  const gluteLs = [];
+  const gluteRs = [];
+  let maxBustDiff = 0;
+  let maxGluteDiff = 0;
+
+  for (let i = 0; i <= 45; i++) {
+    const t = i * 0.02;
+    const chestX = Math.sin(t * 6.5) * 0.10;
+    const chestY = -1.41 + Math.abs(Math.sin(t * 7.2)) * -0.09;
+    const hipX = Math.sin(t * 6.5 + 0.4) * 0.14;
+    const hipY = -0.82 + Math.abs(Math.sin(t * 7.2 + 0.2)) * -0.11;
+    const extraPulse = Math.sin(t * 9.2) * 1.45;
+    const shTiltNorm = Math.sin(t * 6.5) * 0.06;
+    const strideNorm = Math.sin(t * 7.2) * 0.16;
+    const st = computeCharacterBounceState(key, chestX, chestY, hipX, hipY, t, 3, extraPulse, shTiltNorm, strideNorm);
+    if (i >= 5) {
+      bustLs.push(st.bustL.y);
+      bustRs.push(st.bustR.y);
+      gluteLs.push(st.gluteL.y);
+      gluteRs.push(st.gluteR.y);
+      maxBustDiff = Math.max(maxBustDiff, Math.abs(st.bustL.y - st.bustR.y));
+      maxGluteDiff = Math.max(maxGluteDiff, Math.abs(st.gluteL.y - st.gluteR.y));
+    }
+  }
+
+  // Verify L and R move mostly together (strong positive correlation) yet subtly independently!
+  const corr = (a, b) => {
+    const ma = a.reduce((s, v) => s + v, 0) / a.length;
+    const mb = b.reduce((s, v) => s + v, 0) / b.length;
+    let num = 0, da = 0, db = 0;
+    for (let i = 0; i < a.length; i++) {
+      const xa = a[i] - ma, xb = b[i] - mb;
+      num += xa * xb; da += xa * xa; db += xb * xb;
+    }
+    return num / (Math.sqrt(da * db) || 1);
+  };
+  const bustCorr = corr(bustLs, bustRs);
+  const gluteCorr = corr(gluteLs, gluteRs);
+  assert.ok(bustCorr > 0.65 && bustCorr < 0.999, `Expected bust L/R mostly coupled yet slightly independent, got r=${bustCorr.toFixed(3)}`);
+  assert.ok(gluteCorr > 0.65 && gluteCorr < 0.999, `Expected glute L/R mostly coupled yet slightly independent, got r=${gluteCorr.toFixed(3)}`);
+  assert.ok(maxBustDiff > 0.001 && maxBustDiff < 0.06, `Expected subtle bounded bust L/R divergence, got ${maxBustDiff.toFixed(4)}`);
+  assert.ok(maxGluteDiff > 0.001 && maxGluteDiff < 0.07, `Expected subtle bounded glute L/R divergence, got ${maxGluteDiff.toFixed(4)}`);
+
+  let ops = 0;
+  const mockCtx = {
+    canvas: { width: 460, height: 440 },
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, clip() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {}, fillRect() { ops++; }, strokeRect() {},
+    fill() { ops++; }, stroke() { ops++; }, setLineDash() {}, fillText() { ops++; },
+    measureText(s) { return { width: String(s || '').length * 6 }; },
+  };
+  for (let f = 0; f < 4; f++) {
+    const t = 0.1 + f * 0.03;
+    for (const st of FEMALE_TOP_STYLES) {
+      drawTopsidePerson(mockCtx, 200, 340, 180, t, {
+        id: 99800 + st.length, gender: 'female', bodyType: 'hourglass', role: 'party-dance',
+        danceMove: 'kpop-hip-sway', view: 'front', topStyle: st, hairStyle: 'top-knot', seed: 3, facing: 1,
+      });
+      drawTopsidePerson(mockCtx, 200, 340, 180, t, {
+        id: 99850 + st.length, gender: 'female', bodyType: 'hourglass', role: 'party-dance',
+        danceMove: 'twerk', view: 'back', topStyle: st, hairStyle: 'top-knot', seed: 3, facing: 1,
+      });
+    }
+    for (const mStyle of ['boardshorts', 'swim-briefs']) {
+      drawTopsidePerson(mockCtx, 200, 340, 180, t, {
+        id: 99900 + mStyle.length, gender: 'male', bodyType: 'athletic-m', role: 'party-dance',
+        danceMove: 'shuffle', view: 'front', swimStyle: mStyle, hairStyle: 'fade', seed: 2, facing: 1,
+      });
+      drawTopsidePerson(mockCtx, 200, 340, 180, t, {
+        id: 99950 + mStyle.length, gender: 'male', bodyType: 'athletic-m', role: 'party-dance',
+        danceMove: 'twerk', view: 'back', swimStyle: mStyle, hairStyle: 'fade', seed: 2, facing: 1,
+      });
+    }
+  }
+  assert.ok(ops > 1500, `Expected rich v307 female + male coupled L/R render ops, got ${ops}`);
+});
