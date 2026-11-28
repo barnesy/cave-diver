@@ -27,6 +27,22 @@ function normalizeDifficulty(raw) {
   return '';
 }
 
+export function recordVictoryPhotoInLogbook(existingBook, snap = {}) {
+  const book = normalizeBook(existingBook);
+  const entry = {
+    id: typeof snap.id === 'string' && snap.id ? snap.id.slice(0, 48) : `vp-${Date.now()}`,
+    siteId: typeof snap.siteId === 'string' ? snap.siteId.slice(0, 48) : '',
+    siteName: typeof snap.siteName === 'string' && snap.siteName ? snap.siteName.slice(0, 64) : 'Expedition Site',
+    grade: typeof snap.grade === 'string' ? snap.grade.slice(0, 4) : 'S',
+    score: Math.max(0, Math.round(Number(snap.score) || 0)),
+    danceMove: typeof snap.danceMove === 'string' ? snap.danceMove.slice(0, 32) : 'kpop-hip-sway',
+    takenAt: typeof snap.takenAt === 'string' ? snap.takenAt.slice(0, 16) : new Date().toISOString().slice(0, 10),
+    dataUrl: typeof snap.dataUrl === 'string' && snap.dataUrl.startsWith('data:image/') ? snap.dataUrl.slice(0, 65000) : '',
+  };
+  book.victoryPhotos = [entry, ...book.victoryPhotos.filter((p) => p.id !== entry.id)].slice(0, 6);
+  return book;
+}
+
 export function createEmptyLogbook() {
   return {
     totalDives: 0,
@@ -62,6 +78,7 @@ export function createEmptyLogbook() {
     doubloons: STARTER_DOUBLOONS, // v229 Salvage Doubloons in-game currency for gear color finishes & animated coatings
     lifetimeDoubloons: STARTER_DOUBLOONS,
     ownedDyes: [], // purchased GEAR_CHROMA_FINISHES IDs
+    victoryPhotos: [], // v308 saved topside victory celebration snapshots (capped to newest 6)
   };
 }
 
@@ -207,6 +224,21 @@ function normalizeBook(raw) {
         value: Math.max(0, Math.round(Number(rec.value) || 0)),
       };
     }
+  }
+  if (Array.isArray(raw.victoryPhotos)) {
+    base.victoryPhotos = raw.victoryPhotos
+      .filter((p) => p && typeof p === 'object' && typeof p.siteName === 'string')
+      .slice(0, 6)
+      .map((p) => ({
+        id: typeof p.id === 'string' ? p.id.slice(0, 48) : `vp-${Date.now()}`,
+        siteId: typeof p.siteId === 'string' ? p.siteId.slice(0, 48) : '',
+        siteName: String(p.siteName).slice(0, 64),
+        grade: typeof p.grade === 'string' ? p.grade.slice(0, 4) : 'S',
+        score: Math.max(0, Math.round(Number(p.score) || 0)),
+        danceMove: typeof p.danceMove === 'string' ? p.danceMove.slice(0, 32) : 'kpop-hip-sway',
+        takenAt: typeof p.takenAt === 'string' ? p.takenAt.slice(0, 16) : '',
+        dataUrl: typeof p.dataUrl === 'string' && p.dataUrl.startsWith('data:image/') ? p.dataUrl.slice(0, 65000) : '',
+      }));
   }
   if (typeof raw.doubloons === 'number' && Number.isFinite(raw.doubloons)) {
     base.doubloons = Math.max(0, Math.round(raw.doubloons));

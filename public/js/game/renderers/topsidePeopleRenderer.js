@@ -18,7 +18,7 @@ import {
   getTopsideHypeEnergy,
 } from './topsidePropsRenderer.js';
 import { getHyperRealSprite, HYPER_REAL_UMBRELLA_KEYS } from '../hyperRealSprites.js';
-import { buildTopsideSpecFromAvatar, getAvatarSiteJumpState, getAvatarDiveLaunchState } from '../playerAvatar.js';
+import { buildTopsideSpecFromAvatar, buildSquadMemberAvatar, getAvatarSiteJumpState, getAvatarDiveLaunchState } from '../playerAvatar.js';
 import { resolveDiverLiveryPalette } from '../rigLivery.js';
 
 const SKIN_TONES = Object.freeze([
@@ -318,10 +318,11 @@ function drawMusicNote(ctx, x, y, s, color, alpha) {
   ctx.restore();
 }
 
-// Zero-allocation scratch containers for coupled L/R independent bust, male pec & glute offsets (v307)
+// Zero-allocation scratch containers for coupled L/R independent bust, male pec, glute & hair offsets (v307/v308)
 const _bustIndep = { bLx: 0, bLy: 0, bRx: 0, bRy: 0 };
 const _pecIndep = { bLx: 0, bLy: 0, bRx: 0, bRy: 0 };
 const _gluteIndep = { gLx: 0, gLy: 0, gRx: 0, gRy: 0 };
+const _hairPhys = { x: 0, y: 0 };
 
 /**
  * Integrate one 2D underdamped spring-mass oscillator driven by anchor acceleration:
@@ -471,6 +472,7 @@ export function computeCharacterBounceState(
       glute: { x: 0, y: 0, vx: 0, vy: 0 },
       gluteL: { x: 0, y: 0, vx: 0, vy: 0 },
       gluteR: { x: 0, y: 0, vx: 0, vy: 0 },
+      hair: { x: 0, y: 0, vx: 0, vy: 0 },
       bTilt: 0, bTiltV: 0,
       gTilt: 0, gTiltV: 0,
     };
@@ -492,6 +494,7 @@ export function computeCharacterBounceState(
       st.glute.x = st.glute.y = st.glute.vx = st.glute.vy = 0;
       st.gluteL.x = st.gluteL.y = st.gluteL.vx = st.gluteL.vy = 0;
       st.gluteR.x = st.gluteR.y = st.gluteR.vx = st.gluteR.vy = 0;
+      st.hair.x = st.hair.y = st.hair.vx = st.hair.vy = 0;
       st.bTilt = st.bTiltV = st.gTilt = st.gTiltV = 0;
     }
     return st;
@@ -546,6 +549,21 @@ export function computeCharacterBounceState(
     hax + gluteDiffAx, hay + glutePulseL + gluteDiffAy,
     hax - gluteDiffAx, hay + glutePulseR - gluteDiffAy,
     dt, omegaGlute, 0.20, 0.72, 0.80, 0.108, 0.112, 0.048, 0.32
+  );
+
+  // Floaty underdamped secondary spring-damper for flowing hair & swimsuit tie ribbons (v308)!
+  const omegaHair = 10.4 - (seed % 3) * 0.55;
+  stepBounceSpring(
+    st.hair,
+    clamp(cax + shA * 0.45, -28, 28),
+    clamp(cay + extraPulse * 4.2, -32, 32),
+    dt,
+    omegaHair,
+    0.19,
+    0.88,
+    0.84,
+    0.14,
+    0.12
   );
 
   // Keep center-of-mass bust/glute & tilt fields continuously synchronized for Side view & legacy callers
@@ -2627,9 +2645,11 @@ function drawFittedFemaleBottoms(
     }
     ctx.restore();
 
-    // Side-tie knot & slim ribbons seated right ON the high-hip cinch point!
+    // Side-tie knot & slim ribbons seated right ON the high-hip cinch point with lively secondary flutter (v308)!
     if (hasSideTies && s >= 18) {
       const knotY = cinchY + cinchH * 0.48;
+      const ribLagX = clamp(gbx * 0.95, -0.055 * s, 0.055 * s);
+      const ribLagY = clamp(gby * 0.55, -0.025 * s, 0.032 * s);
       ctx.fillStyle = swim.accent;
       ctx.beginPath();
       ctx.arc(cinchX, knotY, Math.max(1.25, 0.023 * s), 0, Math.PI * 2);
@@ -2638,9 +2658,9 @@ function drawFittedFemaleBottoms(
       ctx.lineWidth = Math.max(0.8, 0.016 * s);
       ctx.beginPath();
       ctx.moveTo(cinchX, knotY);
-      ctx.lineTo(cinchX - 0.028 * s, knotY + 0.072 * s);
+      ctx.quadraticCurveTo(cinchX - 0.016 * s + ribLagX * 0.5, knotY + 0.038 * s, cinchX - 0.028 * s + ribLagX, knotY + 0.072 * s + ribLagY);
       ctx.moveTo(cinchX, knotY);
-      ctx.lineTo(cinchX + 0.026 * s, knotY + 0.066 * s);
+      ctx.quadraticCurveTo(cinchX + 0.015 * s + ribLagX * 0.5, knotY + 0.034 * s, cinchX + 0.026 * s + ribLagX, knotY + 0.066 * s + ribLagY);
       ctx.stroke();
     }
     return;
@@ -2765,15 +2785,17 @@ function drawFittedFemaleBottoms(
     }
     ctx.restore();
 
-    // Side-tie knots seated cleanly at exact outer hip-crest anchors
+    // Side-tie knots seated cleanly at exact outer hip-crest anchors with secondary ribbon flutter (v308)
     if (hasSideTies && s >= 19) {
+      const ribLagX = clamp(gbx * 0.95, -0.055 * s, 0.055 * s);
+      const ribLagY = clamp(gby * 0.55, -0.024 * s, 0.032 * s);
       ctx.strokeStyle = swim.accent;
       ctx.lineWidth = Math.max(0.8, 0.018 * s);
       ctx.beginPath();
       ctx.moveTo(lxCrest, yCrest + 0.005 * s);
-      ctx.lineTo(lxCrest - 0.045 * s, yCrest + 0.075 * s);
+      ctx.quadraticCurveTo(lxCrest - 0.024 * s + ribLagX * 0.5, yCrest + 0.042 * s, lxCrest - 0.045 * s + ribLagX, yCrest + 0.075 * s + ribLagY);
       ctx.moveTo(rxCrest, yCrest + 0.005 * s);
-      ctx.lineTo(rxCrest + 0.045 * s, yCrest + 0.075 * s);
+      ctx.quadraticCurveTo(rxCrest + 0.024 * s + ribLagX * 0.5, yCrest + 0.042 * s, rxCrest + 0.045 * s + ribLagX, yCrest + 0.075 * s + ribLagY);
       ctx.stroke();
       ctx.fillStyle = swim.accent;
       ctx.beginPath();
@@ -2850,15 +2872,17 @@ function drawFittedFemaleBottoms(
   }
   ctx.restore();
 
-  // Delicate side-tie bows/strings anchored cleanly at exact outer iliac hip-crest points!
+  // Delicate side-tie bows/strings anchored cleanly at exact outer iliac hip-crest points with secondary flutter (v308)!
   if (hasSideTies && s >= 19) {
+    const ribLagX = clamp(gbx * 0.95, -0.055 * s, 0.055 * s);
+    const ribLagY = clamp(gby * 0.55, -0.024 * s, 0.032 * s);
     ctx.strokeStyle = swim.accent;
     ctx.lineWidth = Math.max(0.85, 0.019 * s);
     ctx.beginPath();
     ctx.moveTo(lxCrest, yCrest + 0.005 * s);
-    ctx.lineTo(lxCrest - 0.055 * s, yCrest + 0.088 * s);
+    ctx.quadraticCurveTo(lxCrest - 0.028 * s + ribLagX * 0.5, yCrest + 0.046 * s, lxCrest - 0.055 * s + ribLagX, yCrest + 0.088 * s + ribLagY);
     ctx.moveTo(rxCrest, yCrest + 0.005 * s);
-    ctx.lineTo(rxCrest + 0.055 * s, yCrest + 0.088 * s);
+    ctx.quadraticCurveTo(rxCrest + 0.028 * s + ribLagX * 0.5, yCrest + 0.046 * s, rxCrest + 0.055 * s + ribLagX, yCrest + 0.088 * s + ribLagY);
     ctx.stroke();
     ctx.fillStyle = swim.accent;
     ctx.beginPath();
@@ -3611,35 +3635,48 @@ function drawTopsideNeck(ctx, hx, headY, shoulderY, s, isMale, isBackView, skin,
   }
 }
 
-function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale, view, skin, skinShade, hair, swim, wet, isGearZip, isGearTank, isGearReady, isDance, skipNeck = false, explicitHairStyle = null) {
+function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale, view, skin, skinShade, hair, swim, wet, isGearZip, isGearTank, isGearReady, isDance, skipNeck = false, explicitHairStyle = null, explicitAccessory = null, hairPhys = null) {
   const isFrontView = view === 'front';
   const isBackView = view === 'back';
-  const hairBounce = isDance ? Math.sin(timeSec * 6.4 + ph - 0.9) * 0.05 * s : Math.sin(timeSec * 3.0 + ph) * 0.022 * s;
-  const wearShades = (seed % 5) < 3;
+  const baseHairBounce = isDance ? Math.sin(timeSec * 6.4 + ph - 0.9) * 0.036 * s : Math.sin(timeSec * 3.0 + ph) * 0.018 * s;
+  const hairBounce = baseHairBounce + (hairPhys ? clamp(hairPhys.y * 0.62, -0.075 * s, 0.085 * s) : 0);
+  const hairSway = hairPhys ? clamp(hairPhys.x * 0.78, -0.095 * s, 0.095 * s) : 0;
+
+  const hasExplicitAcc = typeof explicitAccessory === 'string' && explicitAccessory.length > 0;
+  const acc = hasExplicitAcc ? explicitAccessory : null;
+  const wearShades = acc
+    ? (acc === 'cat-eye' || acc === 'aviators' || acc === 'sport-wrap')
+    : ((seed % 5) < 3);
+  const shadeKind = acc === 'cat-eye' || acc === 'aviators' || acc === 'sport-wrap'
+    ? acc
+    : (!isMale ? 'cat-eye' : 'aviators');
+  const wearForeheadMask = isGearZip || isGearTank || acc === 'dive-mask';
   const hairPool = isMale ? MALE_HAIR_STYLES : FEMALE_HAIR_STYLES;
   const hairStyle = (typeof explicitHairStyle === 'string' && hairPool.includes(explicitHairStyle))
     ? explicitHairStyle
     : hairPool[seed % hairPool.length];
-  const allowSunHat = !explicitHairStyle && !isMale && (seed % 5) === 0 && hairStyle === 'waves' && !isGearZip && !isGearTank;
+  const allowSunHat = acc
+    ? (acc === 'sun-hat' && !isGearReady)
+    : (!explicitHairStyle && !isMale && (seed % 5) === 0 && hairStyle === 'waves' && !isGearZip && !isGearTank);
   const hasMaleBeard = isMale && !isGearReady && (seed % 3 === 2);
 
   // Refined 7.5-head editorial oval dimensions (graceful heart-oval on women, crisp jaw on men)
   const hRx = isMale ? 0.136 * s : 0.126 * s;
   const hRy = isMale ? 0.158 * s : 0.150 * s;
 
-  // Helper: draw one sculpted scalloped braid chain with matching accent hair tie!
+  // Helper: draw one sculpted scalloped braid chain with live spring-damper sway & matching accent hair tie!
   const drawScallopedBraid = (x0, y0, dx, dy, segs, rad, tieCol) => {
     ctx.fillStyle = hair;
     for (let i = 0; i < segs; i++) {
       const f = i / Math.max(1, segs - 1);
-      const bx = x0 + dx * f + Math.sin(i * 1.9) * rad * 0.18;
+      const bx = x0 + dx * f + hairSway * (f * f * 0.85) + Math.sin(i * 1.9) * rad * 0.18;
       const by = y0 + dy * f;
       const r = rad * (1 - f * 0.24);
       ctx.beginPath();
       ctx.ellipse(bx, by, r * 0.96, r * 1.12, (i & 1) ? 0.22 : -0.22, 0, Math.PI * 2);
       ctx.fill();
     }
-    const tx = x0 + dx * 0.94;
+    const tx = x0 + dx * 0.94 + hairSway * 0.80;
     const ty = y0 + dy * 0.94;
     ctx.strokeStyle = tieCol || swim.accent;
     ctx.lineWidth = Math.max(1.0, 0.022 * s);
@@ -3652,7 +3689,7 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
     ctx.beginPath();
     ctx.moveTo(tx - rad * 0.55, ty + rad * 0.2);
     ctx.lineTo(tx + rad * 0.55, ty + rad * 0.2);
-    ctx.lineTo(tx + dx * 0.10, ty + rad * 1.65);
+    ctx.lineTo(tx + dx * 0.10 + hairSway * 0.2, ty + rad * 1.65);
     ctx.closePath();
     ctx.fill();
   };
@@ -3662,57 +3699,57 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
     ctx.fillStyle = hair;
     if (!isMale) {
       if (hairStyle === 'waves') {
-        // Lush cascading beach waves sweeping past collarbones on left & right
+        // Lush cascading beach waves sweeping past collarbones with spring-damper follow-through!
         ctx.beginPath();
         ctx.moveTo(hx - hRx * 0.92, headY - hRy * 0.25);
-        ctx.bezierCurveTo(hx - hRx * 1.65, headY + 0.08 * s, hx - hRx * 1.25, headY + 0.26 * s + hairBounce * 0.4, hx - hRx * 1.52, headY + 0.36 * s + hairBounce * 0.5);
-        ctx.quadraticCurveTo(hx - hRx * 0.86, headY + 0.32 * s + hairBounce * 0.4, hx - hRx * 0.72, headY + 0.14 * s);
+        ctx.bezierCurveTo(hx - hRx * 1.65 + hairSway * 0.45, headY + 0.08 * s, hx - hRx * 1.25 + hairSway * 0.8, headY + 0.26 * s + hairBounce * 0.4, hx - hRx * 1.52 + hairSway, headY + 0.36 * s + hairBounce * 0.5);
+        ctx.quadraticCurveTo(hx - hRx * 0.86 + hairSway * 0.7, headY + 0.32 * s + hairBounce * 0.4, hx - hRx * 0.72, headY + 0.14 * s);
         ctx.closePath();
         ctx.fill();
         ctx.beginPath();
         ctx.moveTo(hx + hRx * 0.92, headY - hRy * 0.25);
-        ctx.bezierCurveTo(hx + hRx * 1.65, headY + 0.08 * s, hx + hRx * 1.25, headY + 0.26 * s + hairBounce * 0.4, hx + hRx * 1.52, headY + 0.36 * s + hairBounce * 0.5);
-        ctx.quadraticCurveTo(hx + hRx * 0.86, headY + 0.32 * s + hairBounce * 0.4, hx + hRx * 0.72, headY + 0.14 * s);
+        ctx.bezierCurveTo(hx + hRx * 1.65 + hairSway * 0.45, headY + 0.08 * s, hx + hRx * 1.25 + hairSway * 0.8, headY + 0.26 * s + hairBounce * 0.4, hx + hRx * 1.52 + hairSway, headY + 0.36 * s + hairBounce * 0.5);
+        ctx.quadraticCurveTo(hx + hRx * 0.86 + hairSway * 0.7, headY + 0.32 * s + hairBounce * 0.4, hx + hRx * 0.72, headY + 0.14 * s);
         ctx.closePath();
         ctx.fill();
       } else if (hairStyle === 'ponytail') {
-        // High sleek tapered S-curved ponytail peeking gracefully above right shoulder!
+        // High sleek tapered S-curved ponytail peeking gracefully above right shoulder with spring-damper whip!
         ctx.beginPath();
         ctx.moveTo(hx + hRx * 0.65, headY - hRy * 0.78);
-        ctx.bezierCurveTo(hx + hRx * 1.98, headY - hRy * 0.55 + hairBounce * 0.5, hx + hRx * 1.80, headY + 0.12 * s + hairBounce * 0.8, hx + hRx * 1.36, headY + 0.23 * s + hairBounce * 0.9);
-        ctx.quadraticCurveTo(hx + hRx * 1.25, headY - 0.02 * s + hairBounce * 0.5, hx + hRx * 0.55, headY - hRy * 0.45);
+        ctx.bezierCurveTo(hx + hRx * 1.98 + hairSway * 0.6, headY - hRy * 0.55 + hairBounce * 0.5, hx + hRx * 1.80 + hairSway * 0.95, headY + 0.12 * s + hairBounce * 0.8, hx + hRx * 1.36 + hairSway * 1.15, headY + 0.23 * s + hairBounce * 0.9);
+        ctx.quadraticCurveTo(hx + hRx * 1.25 + hairSway * 0.55, headY - 0.02 * s + hairBounce * 0.5, hx + hRx * 0.55, headY - hRy * 0.45);
         ctx.closePath();
         ctx.fill();
       } else if (hairStyle === 'space-buns') {
         // Chic high twin puffs / beach space buns + tiny wispy cheek tendrils
         ctx.beginPath();
-        ctx.arc(hx - hRx * 1.04, headY - hRy * 0.82 + hairBounce * 0.28, 0.078 * s, 0, Math.PI * 2);
-        ctx.arc(hx + hRx * 1.04, headY - hRy * 0.82 + hairBounce * 0.28, 0.078 * s, 0, Math.PI * 2);
+        ctx.arc(hx - hRx * 1.04 + hairSway * 0.22, headY - hRy * 0.82 + hairBounce * 0.28, 0.078 * s, 0, Math.PI * 2);
+        ctx.arc(hx + hRx * 1.04 + hairSway * 0.22, headY - hRy * 0.82 + hairBounce * 0.28, 0.078 * s, 0, Math.PI * 2);
         ctx.fill();
       } else if (hairStyle === 'bob') {
         // Sleek chin-framing angled beach bob
         ctx.beginPath();
         ctx.moveTo(hx - hRx * 0.95, headY - hRy * 0.3);
-        ctx.quadraticCurveTo(hx - hRx * 1.48, headY + 0.04 * s, hx - hRx * 1.02, headY + 0.18 * s + hairBounce * 0.25);
+        ctx.quadraticCurveTo(hx - hRx * 1.48 + hairSway * 0.35, headY + 0.04 * s, hx - hRx * 1.02 + hairSway * 0.55, headY + 0.18 * s + hairBounce * 0.25);
         ctx.lineTo(hx - hRx * 0.75, headY + 0.08 * s);
         ctx.closePath();
         ctx.fill();
         ctx.beginPath();
         ctx.moveTo(hx + hRx * 0.95, headY - hRy * 0.3);
-        ctx.quadraticCurveTo(hx + hRx * 1.48, headY + 0.04 * s, hx + hRx * 1.02, headY + 0.18 * s + hairBounce * 0.25);
+        ctx.quadraticCurveTo(hx + hRx * 1.48 + hairSway * 0.35, headY + 0.04 * s, hx + hRx * 1.02 + hairSway * 0.55, headY + 0.18 * s + hairBounce * 0.25);
         ctx.lineTo(hx + hRx * 0.75, headY + 0.08 * s);
         ctx.closePath();
         ctx.fill();
       } else if (hairStyle === 'top-knot') {
         // Sculpted high top-knot bun perched right on top of crown + matching accent scrunchie!
         ctx.beginPath();
-        ctx.ellipse(hx, headY - hRy * 1.18 + hairBounce * 0.22, 0.086 * s, 0.072 * s, 0, 0, Math.PI * 2);
+        ctx.ellipse(hx + hairSway * 0.18, headY - hRy * 1.18 + hairBounce * 0.22, 0.086 * s, 0.072 * s, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = swim.accent || swim.primary;
         ctx.lineWidth = Math.max(1.1, 0.026 * s);
         ctx.beginPath();
-        ctx.moveTo(hx - 0.068 * s, headY - hRy * 0.92 + hairBounce * 0.18);
-        ctx.quadraticCurveTo(hx, headY - hRy * 0.84 + hairBounce * 0.18, hx + 0.068 * s, headY - hRy * 0.92 + hairBounce * 0.18);
+        ctx.moveTo(hx - 0.068 * s + hairSway * 0.12, headY - hRy * 0.92 + hairBounce * 0.18);
+        ctx.quadraticCurveTo(hx + hairSway * 0.12, headY - hRy * 0.84 + hairBounce * 0.18, hx + 0.068 * s + hairSway * 0.12, headY - hRy * 0.92 + hairBounce * 0.18);
         ctx.stroke();
       } else if (hairStyle === 'twin-braids') {
         // Twin sculpted scalloped braids draping gracefully over both front shoulders!
@@ -3723,20 +3760,20 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       // Shaggy sun-kissed surfer hair locks flaring behind ears/jaw!
       ctx.beginPath();
       ctx.moveTo(hx - hRx * 0.96, headY - hRy * 0.22);
-      ctx.quadraticCurveTo(hx - hRx * 1.46, headY + 0.05 * s, hx - hRx * 1.18, headY + 0.18 * s + hairBounce * 0.25);
+      ctx.quadraticCurveTo(hx - hRx * 1.46 + hairSway * 0.4, headY + 0.05 * s, hx - hRx * 1.18 + hairSway * 0.65, headY + 0.18 * s + hairBounce * 0.25);
       ctx.lineTo(hx - hRx * 0.78, headY + 0.08 * s);
       ctx.closePath();
       ctx.fill();
       ctx.beginPath();
       ctx.moveTo(hx + hRx * 0.96, headY - hRy * 0.22);
-      ctx.quadraticCurveTo(hx + hRx * 1.46, headY + 0.05 * s, hx + hRx * 1.18, headY + 0.18 * s + hairBounce * 0.25);
+      ctx.quadraticCurveTo(hx + hRx * 1.46 + hairSway * 0.4, headY + 0.05 * s, hx + hRx * 1.18 + hairSway * 0.65, headY + 0.18 * s + hairBounce * 0.25);
       ctx.lineTo(hx + hRx * 0.78, headY + 0.08 * s);
       ctx.closePath();
       ctx.fill();
     } else if (hairStyle === 'man-bun') {
       // High sculpted top-knot peeking neatly above male crown!
       ctx.beginPath();
-      ctx.ellipse(hx, headY - hRy * 1.16 + hairBounce * 0.18, 0.066 * s, 0.052 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(hx + hairSway * 0.16, headY - hRy * 1.16 + hairBounce * 0.18, 0.066 * s, 0.052 * s, 0, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -3764,6 +3801,21 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
   ctx.fill();
 
   if (isGearReady) {
+    // Seamless hair continuity during gear-up & dive-in: let long hair trail cleanly out from under the dive hood (v308)!
+    if (!isFrontView && (hairStyle === 'waves' || hairStyle === 'ponytail' || hairStyle === 'twin-braids' || hairStyle === 'surfer')) {
+      ctx.fillStyle = hair;
+      ctx.beginPath();
+      if (isBackView) {
+        ctx.moveTo(hx - hRx * 0.72, headY + 0.04 * s);
+        ctx.quadraticCurveTo(hx + hairSway, headY + 0.34 * s + hairBounce * 0.5, hx + hRx * 0.72, headY + 0.04 * s);
+      } else {
+        ctx.moveTo(hx - hRx * 0.85, headY - 0.02 * s);
+        ctx.bezierCurveTo(hx - hRx * 1.75 + hairSway * 0.5, headY + 0.05 * s + hairBounce * 0.5, hx - hRx * 1.85 + hairSway, headY + 0.22 * s + hairBounce * 0.7, hx - hRx * 1.25 + hairSway, headY + 0.28 * s + hairBounce * 0.8);
+        ctx.quadraticCurveTo(hx - hRx * 1.05, headY + 0.12 * s, hx - hRx * 0.75, headY + 0.06 * s);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.fillStyle = wet.suit;
     ctx.beginPath();
     ctx.ellipse(hx, headY - 0.01 * s, hRx * 1.12, hRy * 1.06, 0, isBackView ? 0 : Math.PI * 0.85, isBackView ? Math.PI * 2 : Math.PI * 2.15);
@@ -3852,15 +3904,15 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       ctx.ellipse(hx, headY - 0.01 * s, hRx * 1.12, hRy * 1.04, 0, 0, Math.PI * 2);
       ctx.fill();
       if (hairStyle === 'waves') {
-        // Lush cascading V-tapered beach waves down upper back
+        // Lush cascading V-tapered beach waves down upper back with spring-damper follow-through!
         ctx.beginPath();
         ctx.moveTo(hx - hRx * 1.14, headY);
-        ctx.bezierCurveTo(hx - hRx * 1.42, headY + 0.16 * s, hx - hRx * 1.05, headY + 0.34 * s + hairBounce * 0.4, hx, headY + 0.40 * s + hairBounce * 0.5);
-        ctx.bezierCurveTo(hx + hRx * 1.05, headY + 0.34 * s + hairBounce * 0.4, hx + hRx * 1.42, headY + 0.16 * s, hx + hRx * 1.14, headY);
+        ctx.bezierCurveTo(hx - hRx * 1.42 + hairSway * 0.5, headY + 0.16 * s, hx - hRx * 1.05 + hairSway * 0.85, headY + 0.34 * s + hairBounce * 0.4, hx + hairSway, headY + 0.40 * s + hairBounce * 0.5);
+        ctx.bezierCurveTo(hx + hRx * 1.05 + hairSway * 0.85, headY + 0.34 * s + hairBounce * 0.4, hx + hRx * 1.42 + hairSway * 0.5, headY + 0.16 * s, hx + hRx * 1.14, headY);
         ctx.closePath();
         ctx.fill();
       } else if (hairStyle === 'ponytail') {
-        const sway = Math.sin(timeSec * 6.4 + ph - 0.9) * 0.065 * s;
+        const sway = Math.sin(timeSec * 6.4 + ph - 0.9) * 0.042 * s + hairSway * 1.05;
         ctx.beginPath();
         ctx.moveTo(hx - 0.035 * s, headY - 0.02 * s);
         ctx.bezierCurveTo(hx - 0.11 * s + sway * 0.6, headY + 0.10 * s, hx - 0.08 * s + sway, headY + 0.24 * s + hairBounce, hx + sway * 1.15, headY + 0.31 * s + hairBounce);
@@ -3875,19 +3927,19 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
         ctx.stroke();
       } else if (hairStyle === 'space-buns') {
         ctx.beginPath();
-        ctx.arc(hx - hRx * 1.0, headY - hRy * 0.78 + hairBounce * 0.3, 0.086 * s, 0, Math.PI * 2);
-        ctx.arc(hx + hRx * 1.0, headY - hRy * 0.78 + hairBounce * 0.3, 0.086 * s, 0, Math.PI * 2);
+        ctx.arc(hx - hRx * 1.0 + hairSway * 0.22, headY - hRy * 0.78 + hairBounce * 0.3, 0.086 * s, 0, Math.PI * 2);
+        ctx.arc(hx + hRx * 1.0 + hairSway * 0.22, headY - hRy * 0.78 + hairBounce * 0.3, 0.086 * s, 0, Math.PI * 2);
         ctx.fill();
       } else if (hairStyle === 'top-knot') {
         // High top-knot bun leaving the full sleek nape & halter tie bow cleanly visible!
         ctx.beginPath();
-        ctx.ellipse(hx, headY - hRy * 1.16 + hairBounce * 0.22, 0.088 * s, 0.072 * s, 0, 0, Math.PI * 2);
+        ctx.ellipse(hx + hairSway * 0.18, headY - hRy * 1.16 + hairBounce * 0.22, 0.088 * s, 0.072 * s, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = swim.accent || swim.primary;
         ctx.lineWidth = Math.max(1.2, 0.028 * s);
         ctx.beginPath();
-        ctx.moveTo(hx - 0.070 * s, headY - hRy * 0.90 + hairBounce * 0.18);
-        ctx.quadraticCurveTo(hx, headY - hRy * 0.80 + hairBounce * 0.18, hx + 0.070 * s, headY - hRy * 0.90 + hairBounce * 0.18);
+        ctx.moveTo(hx - 0.070 * s + hairSway * 0.12, headY - hRy * 0.90 + hairBounce * 0.18);
+        ctx.quadraticCurveTo(hx + hairSway * 0.12, headY - hRy * 0.80 + hairBounce * 0.18, hx + 0.070 * s + hairSway * 0.12, headY - hRy * 0.90 + hairBounce * 0.18);
         ctx.stroke();
       } else if (hairStyle === 'twin-braids') {
         // Symmetrical twin scalloped braids streaming down upper back with matching ties!
@@ -3896,20 +3948,29 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       } else {
         // Chic Beach Bob back view
         ctx.beginPath();
-        ctx.roundRect(hx - hRx * 1.18, headY - 0.04 * s, hRx * 2.36, 0.20 * s, 0.07 * s);
+        ctx.roundRect(hx - hRx * 1.18 + hairSway * 0.22, headY - 0.04 * s, hRx * 2.36, 0.20 * s, 0.07 * s);
         ctx.fill();
       }
-      if (allowSunHat) {
-        ctx.fillStyle = '#fde68a';
-        ctx.beginPath();
-        ctx.ellipse(hx, headY - hRy * 0.80, 0.25 * s, 0.052 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(hx, headY - hRy * 0.90, 0.115 * s, Math.PI, 0);
-        ctx.fill();
-        ctx.fillStyle = swim.primary;
-        ctx.fillRect(hx - 0.115 * s, headY - hRy * 1.0, 0.23 * s, 0.032 * s);
-      }
+    }
+    // Back-view accessories: Dive Mask silicone strap OR Resort Sun Hat!
+    if (wearForeheadMask) {
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = Math.max(1.4, 0.036 * s);
+      ctx.beginPath();
+      ctx.moveTo(hx - hRx * 1.06, headY - 0.025 * s);
+      ctx.quadraticCurveTo(hx, headY + 0.008 * s, hx + hRx * 1.06, headY - 0.025 * s);
+      ctx.stroke();
+    }
+    if (allowSunHat) {
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.ellipse(hx, headY - hRy * 0.80, 0.25 * s, 0.052 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(hx, headY - hRy * 0.90, 0.115 * s, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = swim.primary;
+      ctx.fillRect(hx - 0.115 * s, headY - hRy * 1.0, 0.23 * s, 0.032 * s);
     }
     return;
   }
@@ -3999,7 +4060,7 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
         ctx.quadraticCurveTo(hx + hRx * 1.12, headY + 0.02 * s, hx + hRx * 0.88, headY + 0.09 * s);
         ctx.stroke();
       }
-      if (allowSunHat) {
+      if (allowSunHat && !isMale) {
         ctx.fillStyle = '#fde68a';
         ctx.beginPath();
         ctx.ellipse(hx, headY - hRy * 0.80, 0.25 * s, 0.052 * s, -0.04, 0, Math.PI * 2);
@@ -4012,7 +4073,19 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       }
     }
 
-    if (isGearZip || isGearTank) {
+    if (allowSunHat && isMale) {
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.ellipse(hx, headY - hRy * 0.80, 0.25 * s, 0.052 * s, -0.03, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(hx, headY - hRy * 0.90, 0.118 * s, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = swim.primary;
+      ctx.fillRect(hx - 0.118 * s, headY - hRy * 1.0, 0.236 * s, 0.032 * s);
+    }
+
+    if (wearForeheadMask) {
       ctx.fillStyle = '#67e8f9';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = Math.max(1, 0.024 * s);
@@ -4022,11 +4095,26 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       ctx.stroke();
     }
 
-    // Chic cat-eye shades (women) / aviator shades (men) OR refined expressive eyes & brows
+    // Selectable resort shades ('cat-eye' | 'aviators' | 'sport-wrap') OR refined expressive eyes & brows
     if (wearShades) {
-      ctx.fillStyle = '#0f172a';
-      if (!isMale) {
+      if (shadeKind === 'sport-wrap') {
+        // Iridescent cyan-to-violet mirrored sport wraparound visor!
+        ctx.fillStyle = '#0ea5e9';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = Math.max(0.9, 0.018 * s);
+        ctx.beginPath();
+        ctx.roundRect(hx - hRx * 0.96, headY - 0.042 * s, hRx * 1.92, 0.054 * s, 0.022 * s);
+        ctx.fill();
+        ctx.stroke();
+        if (s >= 20) {
+          ctx.fillStyle = 'rgba(244, 114, 182, 0.45)';
+          ctx.fillRect(hx - hRx * 0.74, headY - 0.030 * s, hRx * 0.62, 0.016 * s);
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.65)';
+          ctx.fillRect(hx + hRx * 0.14, headY - 0.030 * s, hRx * 0.48, 0.014 * s);
+        }
+      } else if (shadeKind === 'cat-eye') {
         // Sleek angled cat-eye resort sunglasses!
+        ctx.fillStyle = '#0f172a';
         ctx.beginPath();
         ctx.moveTo(hx - hRx * 0.94, headY - 0.036 * s);
         ctx.lineTo(hx - 0.015 * s, headY - 0.022 * s);
@@ -4039,14 +4127,20 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
         ctx.fill();
         ctx.fillRect(hx - 0.016 * s, headY - 0.024 * s, 0.032 * s, 0.012 * s);
       } else {
-        // Sleek teardrop aviator sunglasses!
+        // Sleek teardrop aviator sunglasses with thin metallic brow bar!
+        ctx.fillStyle = '#0f172a';
         ctx.beginPath();
         ctx.roundRect(hx - hRx * 0.84, headY - 0.036 * s, hRx * 0.72, 0.048 * s, 0.02 * s);
         ctx.roundRect(hx + hRx * 0.12, headY - 0.036 * s, hRx * 0.72, 0.048 * s, 0.02 * s);
         ctx.fill();
-        ctx.fillRect(hx - 0.018 * s, headY - 0.026 * s, 0.036 * s, 0.014 * s);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = Math.max(0.75, 0.013 * s);
+        ctx.beginPath();
+        ctx.moveTo(hx - hRx * 0.80, headY - 0.036 * s);
+        ctx.lineTo(hx + hRx * 0.80, headY - 0.036 * s);
+        ctx.stroke();
       }
-      if (s >= 22) {
+      if (shadeKind !== 'sport-wrap' && s >= 22) {
         ctx.fillStyle = 'rgba(224, 242, 254, 0.5)';
         ctx.fillRect(hx - hRx * 0.68, headY - 0.026 * s, 0.028 * s, 0.012 * s);
         ctx.fillRect(hx + hRx * 0.28, headY - 0.026 * s, 0.028 * s, 0.012 * s);
@@ -4162,19 +4256,19 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
     ctx.ellipse(hx - 0.016 * s, headY - 0.032 * s, hRx * 1.10, hRy * 0.94, 0, Math.PI * 0.82, Math.PI * 2.12);
     ctx.fill();
     if (hairStyle === 'waves') {
-      // Sweeping S-curved beach waves flowing behind neck/shoulders!
+      // Sweeping S-curved beach waves flowing behind neck/shoulders with spring-damper lag!
       ctx.beginPath();
       ctx.moveTo(hx - hRx * 0.55, headY - hRy * 0.65);
-      ctx.bezierCurveTo(hx - hRx * 1.65, headY + 0.02 * s, hx - hRx * 1.82, headY + 0.24 * s + hairBounce * 0.5, hx - hRx * 1.18, headY + 0.36 * s + hairBounce * 0.6);
-      ctx.quadraticCurveTo(hx - hRx * 0.82, headY + 0.18 * s + hairBounce * 0.4, hx - hRx * 0.78, headY - 0.02 * s);
+      ctx.bezierCurveTo(hx - hRx * 1.65 + hairSway * 0.5, headY + 0.02 * s, hx - hRx * 1.82 + hairSway * 0.85, headY + 0.24 * s + hairBounce * 0.5, hx - hRx * 1.18 + hairSway, headY + 0.36 * s + hairBounce * 0.6);
+      ctx.quadraticCurveTo(hx - hRx * 0.82 + hairSway * 0.5, headY + 0.18 * s + hairBounce * 0.4, hx - hRx * 0.78, headY - 0.02 * s);
       ctx.closePath();
       ctx.fill();
     } else if (hairStyle === 'ponytail') {
-      // Sleek tapered high ponytail streaming back with contrast hair tie!
+      // Sleek tapered high ponytail streaming back with spring-damper whip & contrast hair tie!
       ctx.beginPath();
       ctx.moveTo(hx - hRx * 0.88, headY - hRy * 0.52);
-      ctx.bezierCurveTo(hx - hRx * 2.08, headY - hRy * 0.42 + hairBounce, hx - hRx * 2.18, headY + 0.08 * s + hairBounce * 1.1, hx - hRx * 1.62, headY + 0.18 * s + hairBounce * 1.2);
-      ctx.quadraticCurveTo(hx - hRx * 1.38, headY - 0.04 * s + hairBounce * 0.6, hx - hRx * 0.86, headY - hRy * 0.26);
+      ctx.bezierCurveTo(hx - hRx * 2.08 + hairSway * 0.65, headY - hRy * 0.42 + hairBounce, hx - hRx * 2.18 + hairSway, headY + 0.08 * s + hairBounce * 1.1, hx - hRx * 1.62 + hairSway * 1.2, headY + 0.18 * s + hairBounce * 1.2);
+      ctx.quadraticCurveTo(hx - hRx * 1.38 + hairSway * 0.6, headY - 0.04 * s + hairBounce * 0.6, hx - hRx * 0.86, headY - hRy * 0.26);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = swim.accent || swim.primary;
@@ -4185,19 +4279,19 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       ctx.stroke();
     } else if (hairStyle === 'space-buns') {
       ctx.beginPath();
-      ctx.arc(hx - hRx * 0.96, headY - hRy * 0.78 + hairBounce * 0.3, 0.082 * s, 0, Math.PI * 2);
-      ctx.arc(hx + hRx * 0.56, headY - hRy * 0.96 + hairBounce * 0.3, 0.072 * s, 0, Math.PI * 2);
+      ctx.arc(hx - hRx * 0.96 + hairSway * 0.22, headY - hRy * 0.78 + hairBounce * 0.3, 0.082 * s, 0, Math.PI * 2);
+      ctx.arc(hx + hRx * 0.56 + hairSway * 0.18, headY - hRy * 0.96 + hairBounce * 0.3, 0.072 * s, 0, Math.PI * 2);
       ctx.fill();
     } else if (hairStyle === 'top-knot') {
       // High sculptural top-knot bun perched cleanly at the upper-rear crown + accent scrunchie!
       ctx.beginPath();
-      ctx.ellipse(hx - hRx * 0.32, headY - hRy * 1.18 + hairBounce * 0.22, 0.084 * s, 0.070 * s, -0.22, 0, Math.PI * 2);
+      ctx.ellipse(hx - hRx * 0.32 + hairSway * 0.18, headY - hRy * 1.18 + hairBounce * 0.22, 0.084 * s, 0.070 * s, -0.22, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = swim.accent || swim.primary;
       ctx.lineWidth = Math.max(1.1, 0.026 * s);
       ctx.beginPath();
-      ctx.moveTo(hx - hRx * 0.72, headY - hRy * 0.88 + hairBounce * 0.18);
-      ctx.lineTo(hx + hRx * 0.12, headY - hRy * 0.98 + hairBounce * 0.18);
+      ctx.moveTo(hx - hRx * 0.72 + hairSway * 0.12, headY - hRy * 0.88 + hairBounce * 0.18);
+      ctx.lineTo(hx + hRx * 0.12 + hairSway * 0.12, headY - hRy * 0.98 + hairBounce * 0.18);
       ctx.stroke();
     } else if (hairStyle === 'twin-braids') {
       // Sculpted scalloped braid draping smoothly down behind ear & shoulder!
@@ -4205,12 +4299,12 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
     } else {
       // Chic Beach Bob side profile
       ctx.beginPath();
-      ctx.ellipse(hx - hRx * 0.82, headY + 0.03 * s + hairBounce * 0.22, 0.078 * s, 0.125 * s, 0.14, 0, Math.PI * 2);
+      ctx.ellipse(hx - hRx * 0.82 + hairSway * 0.28, headY + 0.03 * s + hairBounce * 0.22, 0.078 * s, 0.125 * s, 0.14, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  if (isGearZip || isGearTank) {
+  if (wearForeheadMask) {
     ctx.fillStyle = '#67e8f9';
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = Math.max(1, 0.024 * s);
@@ -4231,12 +4325,12 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
   }
 
   if (wearShades) {
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = shadeKind === 'sport-wrap' ? '#0ea5e9' : '#0f172a';
     ctx.beginPath();
     ctx.roundRect(hx + 0.018 * s, headY - 0.036 * s, hRx * 0.86, 0.046 * s, 0.018 * s);
     ctx.fill();
     if (s >= 22) {
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.5)';
+      ctx.fillStyle = shadeKind === 'sport-wrap' ? 'rgba(244, 114, 182, 0.55)' : 'rgba(224, 242, 254, 0.5)';
       ctx.fillRect(hx + 0.042 * s, headY - 0.028 * s, 0.034 * s, 0.012 * s);
     }
   } else if (s >= 16) {
@@ -5240,6 +5334,9 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   _gluteIndep.gRx = bounceSt.gluteR.x * s * gScaleX;
   _gluteIndep.gRy = bounceSt.gluteR.y * s * gScaleY;
 
+  _hairPhys.x = (bounceSt.hair?.x || 0) * s;
+  _hairPhys.y = (bounceSt.hair?.y || 0) * s;
+
   // 4a. Grounded 2-Bone IK Sculpted Legs (warm depth shading on rear leg in side view!)
   const legColor = isGear ? wet.suit : skin;
   const rearLegColor = (isSideView && !isGear) ? skinShade : legColor;
@@ -5838,7 +5935,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     ctx.fill();
   }
 
-  // 4d. View-Aware Co-Ed Head, Hair/Cap/Hat & Expressive Face (neck already drawn beneath swimwear straps!)
+  // 4d. View-Aware Co-Ed Head, Hair/Cap/Hat, Accessories & Expressive Face (neck already drawn beneath swimwear straps!)
   drawTopsideHead(
     ctx,
     neckX,
@@ -5860,7 +5957,9 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     isGearReady,
     isDance,
     true,
-    spec.hairStyle || null
+    spec.hairStyle || null,
+    spec.accessory || null,
+    _hairPhys
   );
 
   ctx.restore();
@@ -6314,7 +6413,8 @@ export function drawPlayerAvatarDiveLaunch(ctx, startX, edgeX, deckY, surfY, dir
     return c * c * c * (c * (c * 6 - 15) + 10);
   };
 
-  const avSpec = buildTopsideSpecFromAvatar(opts.avatar || null, { id: 777009, seed: 11 });
+  const avSpec = buildTopsideSpecFromAvatar(opts.avatar || null, { id: opts.actorId || 777009, seed: opts.actorSeed || 11 });
+  const badgePrefix = typeof opts.badgeName === 'string' && opts.badgeName ? opts.badgeName.slice(0, 10) : '';
   const pal = resolveDiverLiveryPalette(state.livery || opts.livery || null);
   const customWet = {
     suit: pal.suitMid || '#1e293b',
@@ -6383,7 +6483,7 @@ export function drawPlayerAvatarDiveLaunch(ctx, startX, edgeX, deckY, surfY, dir
       facing: dir,
     });
     ctx.restore();
-    drawAvatarYouBadge(ctx, standX + sway, deckY - hop - scale * 1.96, scale, 'READY!');
+    drawAvatarYouBadge(ctx, standX + sway, deckY - hop - scale * 1.96, scale, badgePrefix || 'READY!');
   } else if (elapsed < tGearEnd) {
     // Beat 2: Scuba gear pops on in a crisp cyan/gold flash + elastic equip bounce!
     const u = clamp((elapsed - tReadyEnd) / (tGearEnd - tReadyEnd), 0, 1);
@@ -6446,7 +6546,7 @@ export function drawPlayerAvatarDiveLaunch(ctx, startX, edgeX, deckY, surfY, dir
       }
     }
 
-    drawAvatarYouBadge(ctx, gearX, deckY - scale * 1.98, scale, 'GEAR ON!');
+    drawAvatarYouBadge(ctx, gearX, deckY - scale * 1.98, scale, badgePrefix || 'GEAR ON!');
   } else if (elapsed < tCoilEnd) {
     // Beat 3a: Coiled springboard anticipation dip right at the dock/boat edge in scuba gear!
     const u = clamp((elapsed - tGearEnd) / (tCoilEnd - tGearEnd), 0, 1);
@@ -6471,7 +6571,7 @@ export function drawPlayerAvatarDiveLaunch(ctx, startX, edgeX, deckY, surfY, dir
       noShadow: launchLift > 2,
     });
     ctx.restore();
-    drawAvatarYouBadge(ctx, px, py - scale * 1.94, scale, 'DIVE IN!');
+    drawAvatarYouBadge(ctx, px, py - scale * 1.94, scale, badgePrefix || 'DIVE IN!');
   } else if (elapsed < tSubmergeEnd) {
     // Beat 3b & 4a: Smooth ballistic scuba dive arc + waterline-clipped submersion!
     const airDur = tAirEnd - tCoilEnd;
@@ -6592,6 +6692,41 @@ export function drawPlayerAvatarDiveLaunch(ctx, startX, edgeX, deckY, surfY, dir
   }
 
   ctx.restore();
+
+  // Synchronized staggered squad dive-in (v308): AI & Co-op buddies gear up & leap right behind you!
+  if (!opts.isSquadMember) {
+    const squadList = Array.isArray(opts.squad) && opts.squad.length > 0
+      ? opts.squad
+      : (Array.isArray(state.squad) ? state.squad : []);
+    for (let i = 0; i < Math.min(3, squadList.length); i++) {
+      const b = squadList[i];
+      if (!b) continue;
+      const stagger = (i + 1) * 0.22;
+      const bElapsed = elapsed - stagger;
+      if (bElapsed < 0 || bElapsed >= 2.65) continue;
+      const shiftX = -dir * scale * (0.58 * (i + 1));
+      drawPlayerAvatarDiveLaunch(
+        ctx,
+        startX + shiftX,
+        edgeX + shiftX * 0.65,
+        deckY,
+        surfY,
+        dir,
+        scale * 0.94,
+        timeSec,
+        {
+          forcedElapsed: bElapsed,
+          isSquadMember: true,
+          avatar: buildSquadMemberAvatar(b, i),
+          livery: b.livery || state.livery || null,
+          badgeName: b.name || `Buddy ${i + 1}`,
+          actorId: 777020 + i,
+          actorSeed: 14 + i * 3,
+          targetSplashX: splashX - dir * scale * (0.55 * (i + 1)),
+        }
+      );
+    }
+  }
   return true;
 }
 
@@ -6720,7 +6855,8 @@ export function drawShipwreckTopsideCrowd(ctx, boatX, visX0, visX1, toScreenX, t
 
     ctx.restore();
 
-    // Level-start dive launch (v300: ready motion -> gear pop-on -> dive into water -> become player!)
+    // Level-start dive launch (v300/v308: player + squad ready motion -> gear pop-on -> dive into water!)
+    const boatSquad = Array.isArray(renderer?._activeSquadPeers) ? renderer._activeSquadPeers : [];
     const boatDiveLaunch = drawPlayerAvatarDiveLaunch(
       ctx,
       bx - bw * 0.16,
@@ -6730,7 +6866,7 @@ export function drawShipwreckTopsideCrowd(ctx, boatX, visX0, visX1, toScreenX, t
       -1,
       scale,
       timeSec,
-      { targetSplashX: renderer?._activeDiverScreenX }
+      { targetSplashX: renderer?._activeDiverScreenX, squad: boatSquad }
     );
     // Player custom avatar runs off the boat stern & leaps into the ocean when a wreck site is picked (v296)!
     const boatJumpPlayed = boatDiveLaunch || drawPlayerAvatarSiteJump(
@@ -6744,20 +6880,34 @@ export function drawShipwreckTopsideCrowd(ctx, boatX, visX0, visX1, toScreenX, t
       timeSec
     );
     if (!boatJumpPlayed) {
-      // Otherwise show your custom avatar hanging out prominently at the stern swim platform (hidden once diving underwater)!
+      // Otherwise show your custom avatar + active squad buddies hanging out at the stern swim platform!
       if (!renderer?._isInWaterDive) {
         const playerBoatX = bx - bw * 0.34;
         const playerBoatY = by + sternPlatY - scale * 0.04;
         drawTopsidePerson(ctx, playerBoatX, playerBoatY, scale * 0.94, timeSec, buildTopsideSpecFromAvatar(null, {
           id: 777002,
           role: 'party-dance',
-          danceMove: 'disco',
+          danceMove: 'kpop-hip-sway',
           view: 'front',
           seed: 11,
           facing: 1,
           hypeEnergy,
         }));
         drawAvatarYouBadge(ctx, playerBoatX, playerBoatY - scale * 1.92, scale, 'YOU');
+        for (let si = 0; si < Math.min(2, boatSquad.length); si++) {
+          const buddy = boatSquad[si];
+          const bpx = playerBoatX + scale * (0.72 * (si + 1));
+          drawTopsidePerson(ctx, bpx, playerBoatY, scale * 0.90, timeSec, buildTopsideSpecFromAvatar(buildSquadMemberAvatar(buddy, si), {
+            id: 777040 + si,
+            role: 'party-dance',
+            danceMove: si === 0 ? 'kpop-hip-sway' : 'disco',
+            view: 'front',
+            seed: 14 + si * 3,
+            facing: -1,
+            hypeEnergy,
+          }));
+          if (buddy?.name) drawAvatarYouBadge(ctx, bpx, playerBoatY - scale * 1.84, scale * 0.92, String(buddy.name).slice(0, 10));
+        }
       }
       drawTopsideCannonballer(ctx, bx - bw * 0.46, by + sternPlatY - scale * 0.12, surfY, -1, scale, timeSec, 7, hypeEnergy);
     }
@@ -6841,9 +6991,10 @@ export function drawAllSiteTopsidePeople(renderer, ctx, visX0, visX1, toScreenX,
 
     const baseSeed = bIdx * 11 + (level.id ? level.id.length : 3);
 
-    // 1. WATERLINE STAGING DOCK: Player's custom avatar (level-start gear-up launch OR site-pick jump-in!) + suiting-up buddy!
+    // 1. WATERLINE STAGING DOCK: Player's custom avatar + active squad buddies (level-start gear-up launch OR site-pick jump-in!)
     const dockEdgeY = toScreenY(-0.52);
     if (isEntry) {
+      const dockSquad = Array.isArray(renderer?._activeSquadPeers) ? renderer._activeSquadPeers : [];
       const dockDiveLaunch = drawPlayerAvatarDiveLaunch(
         ctx,
         toScreenX(waterLeft - 0.15),
@@ -6853,7 +7004,7 @@ export function drawAllSiteTopsidePeople(renderer, ctx, visX0, visX1, toScreenX,
         1,
         scale,
         timeSec,
-        { targetSplashX: renderer?._activeDiverScreenX }
+        { targetSplashX: renderer?._activeDiverScreenX, squad: dockSquad }
       );
       const dockJumpPlayed = dockDiveLaunch || drawPlayerAvatarSiteJump(
         ctx,
@@ -6870,15 +7021,29 @@ export function drawAllSiteTopsidePeople(renderer, ctx, visX0, visX1, toScreenX,
         drawTopsidePerson(ctx, px, dockEdgeY, scale * 0.96, timeSec, buildTopsideSpecFromAvatar(null, {
           id: 777003,
           role: 'party-dance',
-          danceMove: 'disco',
+          danceMove: 'kpop-hip-sway',
           view: 'front',
           seed: 11,
           facing: 1,
           hypeEnergy,
         }));
         drawAvatarYouBadge(ctx, px, dockEdgeY - scale * 1.92, scale, 'YOU');
+        for (let si = 0; si < Math.min(2, dockSquad.length); si++) {
+          const buddy = dockSquad[si];
+          const bpx = px - scale * (0.68 * (si + 1));
+          drawTopsidePerson(ctx, bpx, dockEdgeY, scale * 0.92, timeSec, buildTopsideSpecFromAvatar(buildSquadMemberAvatar(buddy, si), {
+            id: 777060 + si,
+            role: 'party-dance',
+            danceMove: si === 0 ? 'kpop-hip-sway' : 'disco',
+            view: 'front',
+            seed: 14 + si * 3,
+            facing: 1,
+            hypeEnergy,
+          }));
+          if (buddy?.name) drawAvatarYouBadge(ctx, bpx, dockEdgeY - scale * 1.86, scale * 0.92, String(buddy.name).slice(0, 10));
+        }
       }
-      if (!isCompactPerf && inVis(waterLeft + 0.45)) {
+      if (!isCompactPerf && dockSquad.length === 0 && inVis(waterLeft + 0.45)) {
         drawTopsidePerson(ctx, toScreenX(waterLeft + 0.45), dockEdgeY, scale * 0.96, timeSec, {
           role: 'gear-ready',
           gender: 'male',

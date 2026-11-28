@@ -14,7 +14,7 @@ import {
 } from '../game/renderers/topsidePropsRenderer.js';
 import { resolveDiverLiveryPalette } from '../game/rigLivery.js';
 import { getHyperRealSprite } from '../game/hyperRealSprites.js';
-import { buildTopsideSpecFromAvatar } from '../game/playerAvatar.js';
+import { buildTopsideSpecFromAvatar, buildSquadMemberAvatar } from '../game/playerAvatar.js';
 
 export const VICTORY_DANCE_MOVES = Object.freeze([
   { id: 'kpop-hip-sway', icon: '✨', label: 'K-Pop Sway' },
@@ -203,11 +203,12 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
   const maxStageX = w * 0.92;
   const stageActors = [];
 
-  // Flanking cheering crowd dancers with lively left-right & front-back roaming orbits
+  // Flanking cheering crowd dancers with lively left-right & front-back roaming orbits (v308 crowd sync!)
+  const syncCrowd = state?.syncCrowd !== false;
   const crowdSlots = [
     { baseX: w * 0.13, roamX: w * 0.075, roamZ: 9.5, spdX: 0.72, spdZ: 0.55, ph: 0.4, move: danceMove, gender: 'female', seed: 2 },
-    { baseX: w * 0.25, roamX: w * 0.085, roamZ: 10.5, spdX: 0.64, spdZ: 0.48, ph: 2.1, move: 'shuffle', gender: 'male', seed: 5 },
-    { baseX: w * 0.76, roamX: w * 0.085, roamZ: 10.0, spdX: 0.68, spdZ: 0.52, ph: 3.7, move: 'hula', gender: 'female', seed: 3 },
+    { baseX: w * 0.25, roamX: w * 0.085, roamZ: 10.5, spdX: 0.64, spdZ: 0.48, ph: 2.1, move: syncCrowd ? danceMove : 'shuffle', gender: 'male', seed: 5 },
+    { baseX: w * 0.76, roamX: w * 0.085, roamZ: 10.0, spdX: 0.68, spdZ: 0.52, ph: 3.7, move: syncCrowd ? danceMove : 'hula', gender: 'female', seed: 3 },
     { baseX: w * 0.87, roamX: w * 0.075, roamZ: 9.0, spdX: 0.76, spdZ: 0.58, ph: 5.0, move: danceMove, gender: 'male', seed: 1 },
   ];
   for (let i = 0; i < crowdSlots.length; i++) {
@@ -284,7 +285,8 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
       });
     } else {
       const livSpec = _liveryToTopsideSpec(member.livery, member.seed);
-      spec = {
+      const buddyAv = buildSquadMemberAvatar(member, i);
+      spec = buildTopsideSpecFromAvatar(buddyAv, {
         id: 9200 + i,
         role: 'party-dance',
         danceMove,
@@ -294,7 +296,7 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
         hypeEnergy,
         customSwim: livSpec.customSwim,
         customWet: livSpec.customWet,
-      };
+      });
     }
 
     stageActors.push({
@@ -387,13 +389,15 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
 }
 
 /**
- * Interactive DOM controller for the Post-Dive Topside Victory Photo & Emote Dance Floor.
+ * Interactive DOM controller for the Post-Dive Topside Victory Photo & Emote Dance Floor (v284 / v308).
  */
-export function createVictoryPhotoController({ showToast } = {}) {
+export function createVictoryPhotoController({ showToast, onSaveToLogbook = null } = {}) {
   const wrapEl = document.getElementById('debrief-victory-wrap');
   const canvasEl = document.getElementById('debrief-victory-canvas');
   const dancesEl = document.getElementById('debrief-victory-dances');
   const snapBtnEl = document.getElementById('btn-debrief-victory-snap');
+  const syncBtnEl = document.getElementById('btn-debrief-victory-sync');
+  const cheerBtnEl = document.getElementById('btn-debrief-victory-cheer');
   const ctx = canvasEl?.getContext?.('2d') || null;
 
   let rafId = 0;
@@ -406,6 +410,11 @@ export function createVictoryPhotoController({ showToast } = {}) {
       const act = activeState.danceMove === m.id ? ' active' : '';
       return `<button type="button" class="victory-dance-pill${act}" data-victory-dance="${m.id}" aria-pressed="${act ? 'true' : 'false'}">${m.icon} ${m.label}</button>`;
     }).join('');
+    if (syncBtnEl) {
+      const synced = activeState.syncCrowd !== false;
+      syncBtnEl.classList.toggle('active', synced);
+      syncBtnEl.setAttribute('aria-pressed', synced ? 'true' : 'false');
+    }
   }
 
   dancesEl?.addEventListener('click', (e) => {
@@ -418,15 +427,53 @@ export function createVictoryPhotoController({ showToast } = {}) {
     renderDanceButtons();
   });
 
+  syncBtnEl?.addEventListener('click', () => {
+    if (!activeState) return;
+    activeState.syncCrowd = !(activeState.syncCrowd !== false);
+    activeState.burstAt = (performance.now() - startMs) * 0.001;
+    renderDanceButtons();
+    showToast?.(activeState.syncCrowd ? '🔥 Crowd synced to your dance move!' : '💃 Crowd freestyling!', 1.8);
+  });
+
+  cheerBtnEl?.addEventListener('click', () => {
+    if (!activeState) return;
+    activeState.burstAt = (performance.now() - startMs) * 0.001;
+    showToast?.('🎉 Crowd erupts in celebration!', 1.6);
+  });
+
   snapBtnEl?.addEventListener('click', () => {
     if (!canvasEl || !activeState) return;
     try {
+      const pngUrl = canvasEl.toDataURL('image/png');
       const link = document.createElement('a');
       const slug = String(activeState.level?.id || 'expedition').replace(/[^a-z0-9-_]/gi, '-');
       link.download = `techno-dive-victory-${slug}.png`;
-      link.href = canvasEl.toDataURL('image/png');
+      link.href = pngUrl;
       link.click();
-      showToast?.('📸 Topside Victory Photo saved!', 2.2);
+      // Save lightweight JPEG thumbnail directly into Career Logbook Victory Album (v308)!
+      if (typeof onSaveToLogbook === 'function') {
+        let thumbUrl = '';
+        try {
+          const tc = document.createElement('canvas');
+          tc.width = 320;
+          tc.height = 118;
+          tc.getContext?.('2d')?.drawImage(canvasEl, 0, 0, 320, 118);
+          thumbUrl = tc.toDataURL('image/jpeg', 0.72);
+        } catch {
+          thumbUrl = '';
+        }
+        onSaveToLogbook({
+          id: `vp-${Date.now()}`,
+          siteId: activeState.level?.id || 'expedition',
+          siteName: activeState.level?.name || 'Expedition Site',
+          grade: activeState.grade || 'S',
+          score: Math.round(Number(activeState.score) || 0),
+          danceMove: activeState.danceMove || 'kpop-hip-sway',
+          takenAt: new Date().toISOString().slice(0, 10),
+          dataUrl: thumbUrl,
+        });
+      }
+      showToast?.('📸 Victory Photo downloaded & saved to Logbook!', 2.4);
     } catch {
       showToast?.('📸 Victory snapshot ready!', 1.8);
     }

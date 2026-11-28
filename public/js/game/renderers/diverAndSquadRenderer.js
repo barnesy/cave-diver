@@ -5,6 +5,7 @@
 import { createDiverBody } from '../diverBody.js';
 import { getScubaSignalById } from '../diveSignals.js';
 import { resolveDiverLiveryPalette } from '../rigLivery.js';
+import { getDiverAvatarAppearance, buildSquadMemberAvatar } from '../playerAvatar.js';
 import {
   drawStyledDiverRig,
   drawArticulatedDiverLeg,
@@ -811,6 +812,9 @@ export const diverAndSquadRendererMethods = {
     if (facingLeft) ctx.scale(1, -1);
 
     const u = scale * 0.55;
+    const avatarApp = isPeer
+      ? getDiverAvatarAppearance(buildSquadMemberAvatar(diver, diver._squadIdx || 0))
+      : getDiverAvatarAppearance(diver.avatar || null);
     drawStyledDiverRig(ctx, u, scale, isPeer, rollScale, {
       hasCcr: diver.hasCcr,
       hasDpv: diver.hasDpv,
@@ -818,6 +822,8 @@ export const diverAndSquadRendererMethods = {
       dpvThrusting: diver.dpvThrusting,
       timeSec,
       liveryPalette,
+      avatar: avatarApp,
+      swimSpeed: Math.hypot(diver.vx || 0, diver.vy || 0),
     });
     ctx.restore();
 

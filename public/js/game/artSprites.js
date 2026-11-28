@@ -982,14 +982,79 @@ export function drawStyledDiverRig(ctx, u, scale, isPeer, rollScale, gearOpts = 
   ctx.fillStyle = stageBandColor;
   ctx.fillRect(-u * 0.2, u * 0.26, u * 0.14, u * 0.24);
 
-  // Modular Headgear Silhouette + kinetic drop-in equip animation (v153 / v211)
+  // Modular Headgear Silhouette + kinetic drop-in equip animation + Seamless Avatar Skin & Flowing Hair (v153 / v211 / v308)
   const headY = -u * 0.02 * Math.sign(rollScale || 1);
   const headDropY =
     equipFx && (equipFx.slot === 'headgear' || equipFx.slot === 'visor') && equipT < 0.72
       ? (1 - _equipEaseOutBack(Math.min(1, equipT / 0.56))) * (-u * 0.45)
       : 0;
+  const av = gearOpts?.avatar || null;
+  const swimSpd = Number.isFinite(gearOpts?.swimSpeed) ? Math.max(0, gearOpts.swimSpeed) : 0.4;
+  const isEnclosedHelm =
+    headgearId === 'abyss-halo-helm' ||
+    headgearId === 'exo-mask' ||
+    headgearId === 'brass-hardhat' ||
+    headgearId === 'secret-dreadnought-helm';
   ctx.save();
   if (headDropY) ctx.translate(0, headDropY);
+
+  // Flowing underwater hair trailing dynamically in the diver's slipstream behind head/hood (v308)!
+  if (av && av.hair && !isEnclosedHelm) {
+    const hs = av.hairStyle || 'waves';
+    const drag = Math.min(1.4, 0.55 + swimSpd * 0.24);
+    const w1 = Math.sin(timeSec * (4.6 + swimSpd * 1.4)) * u * 0.085 * drag;
+    const w2 = Math.cos(timeSec * (3.8 + swimSpd * 1.1) + 0.9) * u * 0.065 * drag;
+    ctx.fillStyle = av.hair;
+    if (hs === 'waves') {
+      // Lush twin S-curved underwater locks streaming behind nape & tank top!
+      ctx.beginPath();
+      ctx.moveTo(u * 0.22, headY - u * 0.14);
+      ctx.bezierCurveTo(-u * 0.08 * drag, headY - u * 0.28 + w1, -u * 0.36 * drag, headY - u * 0.10 - w2, -u * 0.58 * drag, headY - u * 0.16 + w1 * 1.2);
+      ctx.quadraticCurveTo(-u * 0.24 * drag, headY + u * 0.10 + w2, u * 0.20, headY + u * 0.12);
+      ctx.closePath();
+      ctx.fill();
+    } else if (hs === 'ponytail') {
+      // High streaming underwater ponytail + accent tie!
+      ctx.beginPath();
+      ctx.moveTo(u * 0.18, headY - u * 0.18);
+      ctx.bezierCurveTo(-u * 0.14 * drag, headY - u * 0.34 + w1, -u * 0.44 * drag, headY - u * 0.16 - w2, -u * 0.64 * drag, headY - u * 0.22 + w1 * 1.3);
+      ctx.quadraticCurveTo(-u * 0.28 * drag, headY - u * 0.04 + w2, u * 0.16, headY - u * 0.04);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = Math.max(1.1, u * 0.048);
+      ctx.beginPath();
+      ctx.moveTo(u * 0.18, headY - u * 0.20);
+      ctx.lineTo(u * 0.14, headY - u * 0.04);
+      ctx.stroke();
+    } else if (hs === 'twin-braids') {
+      // Sculpted trailing underwater braid chain!
+      for (let bi = 0; bi < 4; bi++) {
+        const bf = bi / 3;
+        const bx = u * 0.14 - bf * u * 0.54 * drag;
+        const by = headY - u * 0.08 + Math.sin(timeSec * 4.5 - bi * 1.1) * u * 0.06 * drag + bf * u * 0.04;
+        const br = u * (0.092 - bf * 0.018);
+        ctx.beginPath();
+        ctx.ellipse(bx, by, br * 1.25, br * 0.85, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (hs === 'bob' || hs === 'surfer') {
+      // Tousled mid-length beach flow trailing back in the current
+      ctx.beginPath();
+      ctx.moveTo(u * 0.22, headY - u * 0.18);
+      ctx.quadraticCurveTo(-u * 0.16 * drag, headY - u * 0.24 + w1, -u * 0.28 * drag, headY - u * 0.04 + w2);
+      ctx.quadraticCurveTo(-u * 0.08 * drag, headY + u * 0.12, u * 0.22, headY + u * 0.10);
+      ctx.closePath();
+      ctx.fill();
+    } else if (hs === 'top-knot' || hs === 'man-bun' || hs === 'space-buns') {
+      ctx.beginPath();
+      ctx.arc(u * 0.20, headY - u * 0.30 + w1 * 0.22, u * 0.13, 0, Math.PI * 2);
+      if (hs === 'space-buns') {
+        ctx.arc(u * 0.36, headY - u * 0.32 + w2 * 0.22, u * 0.11, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+  }
   if (headgearId === 'abyss-halo-helm') {
     // Armored deep-sump titanium dome + animated rotating cyan orbital telemetry halo
     ctx.fillStyle = '#0f172a';
@@ -1157,6 +1222,31 @@ export function drawStyledDiverRig(ctx, u, scale, isPeer, rollScale, gearOpts = 
       ctx.arc(u * 0.42 - sp * u * 0.14, headY - u * 0.42 - sp * u * 0.24, Math.max(1.1, u * 0.04), 0, Math.PI * 2);
       ctx.fill();
     }
+  } else if (av && av.skin) {
+    // Open-water seamless Avatar Head: actual diver skin tone, sculpted hair crown & sleek mask strap (v308)!
+    ctx.fillStyle = av.skin;
+    ctx.beginPath();
+    ctx.arc(u * 0.44, headY, u * 0.31, 0, Math.PI * 2);
+    ctx.fill();
+    // Hair crown matching topside hairstyle & color
+    ctx.fillStyle = av.hair || '#3b2414';
+    ctx.beginPath();
+    ctx.arc(u * 0.42, headY - u * 0.04, u * 0.315, Math.PI * 0.78, Math.PI * 2.02);
+    ctx.closePath();
+    ctx.fill();
+    if (av.hairStyle === 'curls') {
+      ctx.beginPath();
+      ctx.arc(u * 0.32, headY - u * 0.28, u * 0.11, 0, Math.PI * 2);
+      ctx.arc(u * 0.46, headY - u * 0.30, u * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Silicone dive mask strap wrapping neatly behind the head
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = Math.max(1.2, u * 0.068);
+    ctx.beginPath();
+    ctx.moveTo(u * 0.14, headY - u * 0.06);
+    ctx.lineTo(u * 0.54, headY - u * 0.08);
+    ctx.stroke();
   } else {
     // Classic Zissou Beanie with subtle stripe accent & top rim catchlight
     ctx.fillStyle = '#0f172a';
@@ -1172,6 +1262,13 @@ export function drawStyledDiverRig(ctx, u, scale, isPeer, rollScale, gearOpts = 
     ctx.beginPath();
     ctx.arc(u * 0.44, headY, u * 0.30, Math.PI * 1.15, Math.PI * 1.82);
     ctx.stroke();
+  }
+  // Subtle natural skin chin/cheek peek under technical hoods/helmets so face stays unmistakably yours!
+  if (av && av.skin && (headgearId === 'cave-hood' || headgearId === 'world-thermal-hood' || headgearId === 'cave-helmet')) {
+    ctx.fillStyle = av.skin;
+    ctx.beginPath();
+    ctx.arc(u * 0.58, headY + u * 0.12, u * 0.12, -0.35, Math.PI * 0.65);
+    ctx.fill();
   }
 
   // Custom Visor Glass Gradient (Crystal Cyan, High-Contrast Amber, Iridescent Mirror, Night-Ops Emerald, etc.)

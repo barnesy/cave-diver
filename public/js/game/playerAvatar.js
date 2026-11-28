@@ -14,6 +14,8 @@ export const AVATAR_SKIN_PRESETS = Object.freeze([
   { id: 'warm', label: 'Golden Tan', skin: '#e0a878', shade: '#bd7f50' },
   { id: 'bronze', label: 'Deep Bronze', skin: '#c58250', shade: '#9c5d33' },
   { id: 'ebony', label: 'Rich Espresso', skin: '#8b5228', shade: '#653516' },
+  { id: 'ivory', label: 'Porcelain Glow', skin: '#fae0c8', shade: '#ddb592' },
+  { id: 'caramel', label: 'Warm Caramel', skin: '#b87242', shade: '#8d5128' },
 ]);
 
 export const AVATAR_HAIR_PRESETS = Object.freeze([
@@ -23,6 +25,17 @@ export const AVATAR_HAIR_PRESETS = Object.freeze([
   { id: 'honey', label: 'Honey Blonde', color: '#b47c2b' },
   { id: 'sunlit', label: 'Sunlit Gold', color: '#d4a23b' },
   { id: 'coral', label: 'Coral Wave', color: '#be185d' },
+  { id: 'platinum', label: 'Platinum', color: '#e2e8f0' },
+  { id: 'ocean', label: 'Reef Teal', color: '#0891b2' },
+]);
+
+export const AVATAR_ACCESSORIES = Object.freeze([
+  { id: 'none', label: 'Natural' },
+  { id: 'cat-eye', label: 'Cat-Eye' },
+  { id: 'aviators', label: 'Aviators' },
+  { id: 'sport-wrap', label: 'Sport Visor' },
+  { id: 'dive-mask', label: 'Dive Mask' },
+  { id: 'sun-hat', label: 'Sun Hat' },
 ]);
 
 export const AVATAR_FEMALE_HAIRSTYLES = Object.freeze([
@@ -73,6 +86,8 @@ export const AVATAR_FEMALE_SWIMS = Object.freeze([
   { id: 'violet', label: 'Reef Violet', primary: '#a855f7', accent: '#67e8f9', style: 'bikini' },
   { id: 'gold', label: 'Solar Gold', primary: '#facc15', accent: '#ec4899', style: 'bikini' },
   { id: 'sunset', label: 'Sunset', primary: '#f97316', accent: '#38bdf8', style: 'bikini' },
+  { id: 'emerald', label: 'Emerald Reef', primary: '#10b981', accent: '#fde047', style: 'bikini' },
+  { id: 'midnight', label: 'Midnight Gold', primary: '#0f172a', accent: '#facc15', style: 'bikini' },
 ]);
 
 export const AVATAR_MALE_SWIMS = Object.freeze([
@@ -82,6 +97,8 @@ export const AVATAR_MALE_SWIMS = Object.freeze([
   { id: 'rashguard', label: 'Surf Rashguard', primary: '#f97316', accent: '#0f172a', style: 'rashguard' },
   { id: 'indigo', label: 'Indigo Shorts', primary: '#6366f1', accent: '#38bdf8', style: 'boardshorts' },
   { id: 'briefs', label: 'Swim Briefs', primary: '#0ea5e9', accent: '#fde047', style: 'swim-briefs' },
+  { id: 'coral-trunks', label: 'Coral Trunks', primary: '#f43f5e', accent: '#fef08a', style: 'boardshorts' },
+  { id: 'stealth-rash', label: 'Abyss Rash', primary: '#0f172a', accent: '#38bdf8', style: 'rashguard' },
 ]);
 
 export const DEFAULT_PLAYER_AVATAR = Object.freeze({
@@ -93,6 +110,7 @@ export const DEFAULT_PLAYER_AVATAR = Object.freeze({
   hairStyle: 'waves',
   topStyle: 'triangle-halter',
   swimIdx: 0,
+  accessory: 'none',
 });
 
 let _cachedAvatar = null;
@@ -116,6 +134,9 @@ export function normalizePlayerAvatar(raw = {}) {
   const topStyle = AVATAR_FEMALE_TOP_STYLES.some((t) => t.id === raw?.topStyle)
     ? raw.topStyle
     : 'triangle-halter';
+  const accessory = AVATAR_ACCESSORIES.some((a) => a.id === raw?.accessory)
+    ? raw.accessory
+    : 'none';
   const swimList = gender === 'male' ? AVATAR_MALE_SWIMS : AVATAR_FEMALE_SWIMS;
   return {
     configured: Boolean(raw?.configured),
@@ -126,6 +147,7 @@ export function normalizePlayerAvatar(raw = {}) {
     hairStyle,
     topStyle,
     swimIdx: _clampInt(raw?.swimIdx, 0, swimList.length - 1, 0),
+    accessory,
   };
 }
 
@@ -179,6 +201,7 @@ export function buildTopsideSpecFromAvatar(avatar = null, overrides = {}) {
     gender: av.gender,
     bodyType: av.bodyType,
     hairStyle: av.hairStyle,
+    accessory: av.accessory || 'none',
     topStyle: av.gender === 'female' ? av.topStyle : undefined,
     customSkin: { skin: skinPreset.skin, shade: skinPreset.shade },
     customHair: hairPreset.color,
@@ -191,7 +214,54 @@ export function buildTopsideSpecFromAvatar(avatar = null, overrides = {}) {
   };
 }
 
-// ── Reactive Topside Avatar Site Jump-In & Level-Start Dive Launch State (v296 / v300) ──
+/**
+ * Resolve skin tone, hair color & hairstyle for underwater diver rendering continuity (v308).
+ */
+export function getDiverAvatarAppearance(avatar = null) {
+  const av = normalizePlayerAvatar(avatar || getActivePlayerAvatar());
+  const skinPreset = AVATAR_SKIN_PRESETS[av.skinIdx] || AVATAR_SKIN_PRESETS[1];
+  const hairPreset = AVATAR_HAIR_PRESETS[av.hairIdx] || AVATAR_HAIR_PRESETS[1];
+  return {
+    gender: av.gender,
+    bodyType: av.bodyType,
+    skin: skinPreset.skin,
+    skinShade: skinPreset.shade,
+    hair: hairPreset.color,
+    hairStyle: av.hairStyle,
+    accessory: av.accessory || 'none',
+  };
+}
+
+/**
+ * Deterministic customized topside & underwater avatar for any AI or Co-op squad buddy (v308).
+ */
+export function buildSquadMemberAvatar(member = null, idx = 0) {
+  if (member?.avatar && typeof member.avatar === 'object') {
+    return normalizePlayerAvatar(member.avatar);
+  }
+  const nameStr = String(member?.name || member?.id || `buddy-${idx}`);
+  let h = idx * 31 + 7;
+  for (let i = 0; i < nameStr.length; i++) {
+    h = (h * 33 + nameStr.charCodeAt(i)) >>> 0;
+  }
+  const gender = (h % 2) === 0 ? 'female' : 'male';
+  const bodies = gender === 'male' ? AVATAR_MALE_BODIES : AVATAR_FEMALE_BODIES;
+  const hairs = gender === 'male' ? AVATAR_MALE_HAIRSTYLES : AVATAR_FEMALE_HAIRSTYLES;
+  const swims = gender === 'male' ? AVATAR_MALE_SWIMS : AVATAR_FEMALE_SWIMS;
+  return normalizePlayerAvatar({
+    configured: true,
+    gender,
+    bodyType: bodies[(h >>> 1) % bodies.length].id,
+    skinIdx: (h >>> 3) % AVATAR_SKIN_PRESETS.length,
+    hairIdx: (h >>> 5) % AVATAR_HAIR_PRESETS.length,
+    hairStyle: hairs[(h >>> 7) % hairs.length].id,
+    topStyle: AVATAR_FEMALE_TOP_STYLES[(h >>> 9) % AVATAR_FEMALE_TOP_STYLES.length].id,
+    swimIdx: (h >>> 11) % swims.length,
+    accessory: AVATAR_ACCESSORIES[(h >>> 13) % AVATAR_ACCESSORIES.length].id,
+  });
+}
+
+// ── Reactive Topside Avatar Site Jump-In & Level-Start Dive Launch State (v296 / v300 / v308) ──
 const _nowSec = () => (typeof performance !== 'undefined' && performance.now ? performance.now() * 0.001 : Date.now() * 0.001);
 
 const _jumpState = {
@@ -205,7 +275,8 @@ const _launchState = {
   triggeredAt: -99,
   levelId: '',
   livery: null,
-  duration: 2.65,
+  squad: [],
+  duration: 2.95,
   seq: 0,
 };
 
@@ -237,15 +308,24 @@ export function getAvatarSiteJumpState(nowSec = _nowSec()) {
 }
 
 /**
- * Trigger the level-start transition (v300):
- * Standing avatar makes a ready motion -> scuba gear pops on -> jumps cleanly into the water ->
- * seamlessly becomes your playable underwater diver!
+ * Trigger the level-start transition (v300 / v308 squad sync):
+ * Standing player + squad avatars make a ready motion -> scuba gear pops on -> jump cleanly
+ * into the water in staggered formation -> seamlessly become your playable underwater divers!
  */
-export function triggerAvatarDiveLaunch(levelId = '', livery = null) {
+export function triggerAvatarDiveLaunch(levelId = '', livery = null, squad = []) {
   _jumpState.triggeredAt = -99;
   _launchState.triggeredAt = _nowSec();
   _launchState.levelId = String(levelId || '');
   _launchState.livery = livery || null;
+  _launchState.squad = Array.isArray(squad)
+    ? squad.slice(0, 3).map((m, idx) => ({
+        id: m?.id || `sq-${idx}`,
+        name: m?.name || `Buddy ${idx + 1}`,
+        livery: m?.livery || null,
+        avatar: buildSquadMemberAvatar(m, idx),
+      }))
+    : [];
+  _launchState.duration = _launchState.squad.length > 0 ? 3.15 : 2.65;
   _launchState.seq += 1;
   return _launchState.seq;
 }
@@ -274,6 +354,7 @@ export function getAvatarDiveLaunchState(nowSec = _nowSec()) {
       duration: _launchState.duration,
       levelId: _launchState.levelId,
       livery: _launchState.livery,
+      squad: _launchState.squad,
       diverHidden: false,
       emergeAlpha: 1,
       camLiftM: 0,
@@ -298,6 +379,7 @@ export function getAvatarDiveLaunchState(nowSec = _nowSec()) {
     duration: _launchState.duration,
     levelId: _launchState.levelId,
     livery: _launchState.livery,
+    squad: _launchState.squad,
     diverHidden,
     emergeAlpha,
     camLiftM,

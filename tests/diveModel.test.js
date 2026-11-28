@@ -14924,3 +14924,121 @@ test('v307 coupled left/right independent bounce for boobs, male pecs, and butt 
   }
   assert.ok(ops > 1500, `Expected rich v307 female + male coupled L/R render ops, got ${ops}`);
 });
+
+test('v308 hair/ribbon spring physics, avatar accessories, underwater hair/skin continuity, squad dive-in & victory logbook album', async () => {
+  const {
+    AVATAR_ACCESSORIES,
+    AVATAR_SKIN_PRESETS,
+    AVATAR_HAIR_PRESETS,
+    normalizePlayerAvatar,
+    buildTopsideSpecFromAvatar,
+    getDiverAvatarAppearance,
+    buildSquadMemberAvatar,
+  } = await import('../public/js/game/playerAvatar.js');
+  const {
+    computeCharacterBounceState,
+    drawTopsidePerson,
+    drawPlayerAvatarDiveLaunch,
+  } = await import('../public/js/game/renderers/topsidePeopleRenderer.js');
+  const { drawStyledDiverRig } = await import('../public/js/game/artSprites.js');
+  const { createEmptyLogbook, recordVictoryPhotoInLogbook } = await import('../public/js/game/logbookModel.js');
+  const { renderVictoryPhotoFrame } = await import('../public/js/ui/victoryPhotoController.js');
+
+  assert.equal(AVATAR_ACCESSORIES.length, 6);
+  assert.ok(AVATAR_SKIN_PRESETS.length >= 6);
+  assert.ok(AVATAR_HAIR_PRESETS.length >= 8);
+
+  const av = normalizePlayerAvatar({
+    configured: true,
+    gender: 'female',
+    bodyType: 'hourglass',
+    skinIdx: 4,
+    hairIdx: 6,
+    hairStyle: 'ponytail',
+    topStyle: 'triangle-halter',
+    swimIdx: 7,
+    accessory: 'sport-wrap',
+  });
+  assert.equal(av.accessory, 'sport-wrap');
+  const spec = buildTopsideSpecFromAvatar(av);
+  assert.equal(spec.accessory, 'sport-wrap');
+  const app = getDiverAvatarAppearance(av);
+  assert.equal(app.hairStyle, 'ponytail');
+  assert.equal(app.skin, AVATAR_SKIN_PRESETS[4].skin);
+
+  // 1. Hair spring-damper physics responds organically with bounded amplitude
+  let maxHairX = 0;
+  let maxHairY = 0;
+  for (let i = 0; i <= 30; i++) {
+    const t = i * 0.02;
+    const st = computeCharacterBounceState('v308-hair-test', Math.sin(t * 7) * 0.12, -1.4 + Math.sin(t * 9) * 0.08, 0, -0.82, t, 2, Math.sin(t * 9) * 1.4, Math.sin(t * 7) * 0.07, 0);
+    maxHairX = Math.max(maxHairX, Math.abs(st.hair.x));
+    maxHairY = Math.max(maxHairY, Math.abs(st.hair.y));
+  }
+  assert.ok(maxHairX > 0.002 && maxHairX <= 0.145, `Expected organic hair sway, got ${maxHairX}`);
+  assert.ok(maxHairY > 0.002 && maxHairY <= 0.125, `Expected organic hair bounce, got ${maxHairY}`);
+
+  // 2. Accessories + underwater flowing hair + squad staggered dive-in + synced victory photo render cleanly
+  let ops = 0;
+  const mockCtx = {
+    canvas: { width: 640, height: 240 },
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, clip() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {}, fillRect() { ops++; }, strokeRect() {},
+    fill() { ops++; }, stroke() { ops++; }, setLineDash() {}, fillText() { ops++; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    measureText(s) { return { width: String(s || '').length * 6 }; },
+  };
+  for (const acc of AVATAR_ACCESSORIES) {
+    for (const vw of ['front', 'side', 'back']) {
+      drawTopsidePerson(mockCtx, 200, 300, 140, 0.4, {
+        ...spec, id: 99980 + acc.id.length, view: vw, accessory: acc.id, role: 'party-dance', danceMove: 'kpop-hip-sway',
+      });
+    }
+  }
+  for (const hs of ['waves', 'ponytail', 'twin-braids', 'surfer', 'top-knot', 'curls']) {
+    drawStyledDiverRig(mockCtx, 22, 40, false, 1, {
+      timeSec: 1.2,
+      avatar: { ...app, hairStyle: hs },
+      swimSpeed: 2.1,
+    });
+  }
+  const squad = [{ id: 'ai1', name: 'Elena' }, { id: 'ai2', name: 'Marcus' }];
+  assert.equal(buildSquadMemberAvatar(squad[0], 0).hairStyle, buildSquadMemberAvatar(squad[0], 0).hairStyle);
+  const launched = drawPlayerAvatarDiveLaunch(mockCtx, 80, 180, 180, 210, 1, 55, 1.5, {
+    forcedElapsed: 1.45,
+    avatar: av,
+    squad,
+  });
+  assert.equal(launched, true);
+
+  renderVictoryPhotoFrame(mockCtx, 640, 236, {
+    level: { id: 'cenote-el-abismo', name: 'Cenote El Abismo' },
+    score: 12450,
+    grade: 'S+',
+    diverName: 'Chris',
+    avatar: av,
+    squad,
+    danceMove: 'kpop-hip-sway',
+    syncCrowd: true,
+    burstAt: 0.1,
+  }, 0.8);
+  assert.ok(ops > 800, `Expected rich v308 combined render ops, got ${ops}`);
+
+  // 3. Logbook Victory Photo album caps cleanly at 6 newest entries
+  let book = createEmptyLogbook();
+  for (let i = 1; i <= 8; i++) {
+    book = recordVictoryPhotoInLogbook(book, {
+      id: `vp-${i}`,
+      siteId: `site-${i}`,
+      siteName: `Site ${i}`,
+      grade: 'S',
+      score: 1000 * i,
+      danceMove: 'kpop-hip-sway',
+      dataUrl: 'data:image/jpeg;base64,AA==',
+    });
+  }
+  assert.equal(book.victoryPhotos.length, 6);
+  assert.equal(book.victoryPhotos[0].id, 'vp-8');
+});

@@ -10,6 +10,7 @@
 import {
   AVATAR_SKIN_PRESETS,
   AVATAR_HAIR_PRESETS,
+  AVATAR_ACCESSORIES,
   AVATAR_FEMALE_HAIRSTYLES,
   AVATAR_MALE_HAIRSTYLES,
   AVATAR_FEMALE_BODIES,
@@ -47,6 +48,7 @@ export function createAvatarCreatorController({
   const skinHost = document.getElementById('avatar-skin-swatches');
   const hairHost = document.getElementById('avatar-hair-swatches');
   const hairStyleHost = document.getElementById('avatar-hairstyle-pills');
+  const accessoryHost = document.getElementById('avatar-accessory-pills');
   const topSection = document.getElementById('avatar-top-section');
   const topHost = document.getElementById('avatar-top-pills');
   const swimLabelEl = document.getElementById('avatar-swim-label');
@@ -140,6 +142,13 @@ export function createAvatarCreatorController({
       const styles = draft.gender === 'male' ? AVATAR_MALE_HAIRSTYLES : AVATAR_FEMALE_HAIRSTYLES;
       hairStyleHost.innerHTML = styles
         .map((hs) => `<button type="button" class="av-pill${draft.hairStyle === hs.id ? ' active' : ''}" data-av-hairstyle="${hs.id}">${hs.label}</button>`)
+        .join('');
+    }
+
+    // Accessories & shades pills
+    if (accessoryHost) {
+      accessoryHost.innerHTML = AVATAR_ACCESSORIES
+        .map((acc) => `<button type="button" class="av-pill${(draft.accessory || 'none') === acc.id ? ' active' : ''}" data-av-acc="${acc.id}">${acc.label}</button>`)
         .join('');
     }
 
@@ -337,6 +346,13 @@ export function createAvatarCreatorController({
     const b = e.target?.closest?.('[data-av-hairstyle]');
     if (!b) return;
     draft = normalizePlayerAvatar({ ...draft, hairStyle: b.getAttribute('data-av-hairstyle') });
+    renderControls();
+  });
+
+  accessoryHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-acc]');
+    if (!b) return;
+    draft = normalizePlayerAvatar({ ...draft, accessory: b.getAttribute('data-av-acc') });
     renderControls();
   });
 

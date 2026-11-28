@@ -37,7 +37,17 @@ import { createGitHubSyncController } from './ui/githubSyncController.js';
 import { createRescueDrillsController } from './ui/rescueDrillsController.js';
 import { createBountiesController } from './ui/bountiesController.js';
 import { createVictoryPhotoController } from './ui/victoryPhotoController.js';
-import { createAvatarCreatorController } from './ui/avatarCreatorController.js'; import { triggerAvatarSiteJump } from './game/playerAvatar.js';
+import { createAvatarCreatorController } from './ui/avatarCreatorController.js';
+import {
+  createCampaignsController,
+  loadGhostTrack,
+  saveGhostTrack,
+  formatRunClock,
+  formatActionLabelHtml,
+  createCelebrationConfettiParticles,
+  renderDebriefCertificationsView,
+} from './ui/campaignsAndDebriefUi.js';
+import { triggerAvatarSiteJump } from './game/playerAvatar.js';
 import { getTopsideHypeEnergy, consumeTopsideCheerSound } from './game/renderers/topsidePropsRenderer.js';
 import { resolveBountyBoardState } from './game/bossBounties.js';
 import { createTrenchController } from './ui/trenchController.js';
@@ -76,6 +86,7 @@ import {
   recordDailyClear,
   getDailyStatus,
   recordFieldGuidePhoto,
+  recordVictoryPhotoInLogbook,
   recordLoreDiscoveryInLogbook,
   recordCampaignClearInLogbook,
   recordRescueDrillClearInLogbook,
@@ -567,7 +578,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=307',
+  mapRasterUrl: './assets/map-expedition.jpg?v=308',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -2381,80 +2392,22 @@ const {
   applyProceduralLevelToMenu,
 } = sandboxCtrl;
 
-// === Multi-Dive Expedition Campaigns & Repetitive Surface Intervals (v160) ===
-const campaignsModal = document.getElementById('campaigns-modal');
-const btnOpenCampaigns = document.getElementById('btn-open-campaigns');
-const btnCampaignsClose = document.getElementById('btn-campaigns-close');
-const campaignsGridEl = document.getElementById('campaigns-grid');
+// === Multi-Dive Expedition Campaigns & Repetitive Surface Intervals (v160 / modularized v308) ===
 const debriefHighlightPillsEl = document.getElementById('debrief-highlight-pills');
 const debriefCampaignBoxEl = document.getElementById('debrief-campaign-box');
 let activeCampaignRun = null;
-
-function renderCampaignsModal() {
-  if (!campaignsGridEl) return;
-  const book = loadCareerLogbook();
-  const clearedSet = new Set(Array.isArray(book.completedCampaigns) ? book.completedCampaigns : []);
-  campaignsGridEl.innerHTML = '';
-  for (const camp of EXPEDITION_CAMPAIGNS) {
-    const isCleared = clearedSet.has(camp.id);
-    const card = document.createElement('div');
-    card.className = `campaign-arc-card${isCleared ? ' cleared' : ''}`;
-    const legLines = camp.legs
-      .map((lid, idx) => {
-        const lv = getLevelById(lid);
-        return `<div>Leg ${idx + 1}: ${lv ? `${lv.name} (${lv.maxDepthM || lv.targetDepthM || '?'}m)` : lid}</div>`;
-      })
-      .join('');
-    const rewardHtml = camp.reward
-      ? `<div class="campaign-reward-strip${isCleared ? ' unlocked' : ''}"><span>${isCleared ? '✓ Unlocked:' : '🎁 Reward:'} ${escapeHtml(camp.reward.label)}</span></div>`
-      : '';
-    card.innerHTML = `
-      <div class="campaign-arc-head">
-        <span class="campaign-arc-title">${camp.icon} ${camp.name}</span>
-        ${isCleared ? `<span class="campaign-patch-badge">🏅 ${camp.patchName}</span>` : `<span class="campaign-patch-badge" style="opacity:0.65">3 Dives</span>`}
-      </div>
-      <p class="campaign-arc-desc">${camp.desc}</p>
-      ${rewardHtml}
-      <div class="campaign-legs-list">${legLines}</div>
-      <button class="btn primary tiny" type="button" data-start-campaign="${camp.id}">${isCleared ? '↺ REPLAY EXPEDITION' : '🚀 START EXPEDITION'}</button>
-    `;
-    campaignsGridEl.appendChild(card);
-  }
-}
-
-function openCampaignsModal() {
-  if (!campaignsModal) return;
-  if (typeof setHomeMenuOpen === 'function') setHomeMenuOpen(false);
-  renderCampaignsModal();
-  campaignsModal.hidden = false;
-}
-
-function closeCampaignsModal() {
-  if (campaignsModal) campaignsModal.hidden = true;
-}
-
-async function startExpeditionCampaign(campaignId) {
-  const run = createCampaignRunState(campaignId);
-  const camp = getExpeditionCampaignById(campaignId);
-  if (!run || !camp) return;
-  activeCampaignRun = run;
-  closeCampaignsModal();
-  const firstLegId = camp.legs[0];
-  await selectAndLoadLevel(firstLegId);
-  launchOpenCoopDive();
-  showToast(`${camp.icon} ${camp.name} — Leg 1/3 launched!`, 3.4);
-}
-
-btnOpenCampaigns?.addEventListener('click', openCampaignsModal);
-btnCampaignsClose?.addEventListener('click', closeCampaignsModal);
-campaignsModal?.addEventListener('click', (e) => {
-  if (e.target === campaignsModal) closeCampaignsModal();
-});
-campaignsGridEl?.addEventListener('click', (e) => {
-  const btn = e.target?.closest?.('[data-start-campaign]');
-  if (!btn) return;
-  const cid = btn.getAttribute('data-start-campaign');
-  if (cid) startExpeditionCampaign(cid);
+const {
+  campaignsModal,
+  renderCampaignsModal,
+  openCampaignsModal,
+  closeCampaignsModal,
+} = createCampaignsController({
+  loadCareerLogbook,
+  setHomeMenuOpen: (v) => setHomeMenuOpen(v),
+  selectAndLoadLevel: (...a) => selectAndLoadLevel(...a),
+  launchOpenCoopDive: () => launchOpenCoopDive(),
+  showToast,
+  onCampaignStarted: (run) => { activeCampaignRun = run; },
 });
 
 // === Technical Rescue Drills Mode (v174 / v175) ===
@@ -2482,7 +2435,14 @@ const rescueDrillsCtrl = createRescueDrillsController({
 const { drillsModal, openDrillsModal, closeDrillsModal } = rescueDrillsCtrl;
 
 const bountiesModal = document.getElementById('bounties-modal');
-const victoryPhotoCtrl = createVictoryPhotoController({ showToast });
+const victoryPhotoCtrl = createVictoryPhotoController({
+  showToast,
+  onSaveToLogbook: (snap) => {
+    const book = loadCareerLogbook();
+    const next = recordVictoryPhotoInLogbook(book, snap);
+    saveCareerLogbook(next);
+  },
+});
 const avatarCreatorCtrl = createAvatarCreatorController({ setHomeMenuOpen: (v) => setHomeMenuOpen(v), showToast, getActiveLevelId: () => activeLevel?.id });
 const bountiesCtrl = createBountiesController({
   loadCareerLogbook,
@@ -2663,25 +2623,6 @@ const {
   initGitHubAuth,
 } = githubSync;
 
-function loadGhostTrack(levelId) {
-  if (!levelId) return null;
-  try {
-    const raw = localStorage.getItem(`caveDiverGhost_${levelId}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length >= 2 ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveGhostTrack(levelId, track) {
-  if (!levelId || !Array.isArray(track) || track.length < 2) return;
-  try {
-    localStorage.setItem(`caveDiverGhost_${levelId}`, JSON.stringify(track.slice(0, 1200)));
-  } catch {}
-}
-
 function refreshActiveGhostTrack(level) {
   if (!ghostEnabled || !level) {
     activeGhostTrack = null;
@@ -2721,23 +2662,7 @@ function renderDebriefDepthProfile(profile, maxDepthM, success, peerProfiles = n
 }
 
 function renderDebriefCertifications(logbook) {
-  const el = document.getElementById('debrief-certs');
-  if (!el) return;
-  const info = computeCertifications(logbook, LEVELS);
-  if (info.earned.length === 0 && !info.next) {
-    el.hidden = true;
-    return;
-  }
-  el.hidden = false;
-  let html = '';
-  for (const c of info.earned) {
-    html += `<span class="cert-pill" title="${escapeHtml(c.requirement)}">${c.icon} ${escapeHtml(c.title)}</span>`;
-  }
-  if (info.next) {
-    const pTxt = info.next.progressText ? ` · ${info.next.progressText}` : '';
-    html += `<span class="cert-pill locked" title="${escapeHtml(info.next.requirement)}">🔒 Next: ${escapeHtml(info.next.title)} (${escapeHtml(info.next.requirement)}${escapeHtml(pTxt)})</span>`;
-  }
-  el.innerHTML = html;
+  renderDebriefCertificationsView(document.getElementById('debrief-certs'), logbook, LEVELS);
 }
 
 function handleWreckAction() {
@@ -2758,11 +2683,6 @@ btnWreckAction?.addEventListener('click', (e) => {
   audio.triggerHaptic?.('action');
   handleWreckAction();
 });
-
-function formatActionLabelHtml(rawLabel) {
-  const safe = escapeHtml(String(rawLabel || ''));
-  return safe.replace(/\s*(\[[A-Z0-9 /]+\])$/i, ' <span class="kbd-hint">$1</span>');
-}
 
 function syncWreckActionHud(prompt) {
   if (!btnWreckAction) return;
@@ -2804,32 +2724,7 @@ function cancelDebriefAnimations() {
 }
 
 function spawnCelebrationConfetti() {
-  const palette = ['#fde047', '#38bdf8', '#4ade80', '#f472b6', '#fb923c', '#ffffff'];
-  celebrationParticles = [];
-  for (let i = 0; i < 65; i++) {
-    const isBubble = i % 3 === 0;
-    celebrationParticles.push({
-      x: 0.08 + Math.random() * 0.84,
-      y: isBubble ? 0.92 + Math.random() * 0.18 : 0.15 + Math.random() * 0.45,
-      vx: (Math.random() - 0.5) * 0.22,
-      vy: isBubble ? -(0.18 + Math.random() * 0.22) : -(0.28 + Math.random() * 0.34),
-      gravity: isBubble ? -0.02 : 0.38,
-      rot: Math.random() * Math.PI * 2,
-      vRot: (Math.random() - 0.5) * 6,
-      size: isBubble ? 4 + Math.random() * 6 : 6 + Math.random() * 6,
-      color: palette[i % palette.length],
-      shape: isBubble ? 'bubble' : 'confetti',
-      life: 4.5 + Math.random() * 2.5,
-      maxLife: 7.0,
-    });
-  }
-}
-
-function formatRunClock(sec) {
-  const s = Math.max(0, Math.floor(sec || 0));
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  celebrationParticles = createCelebrationConfettiParticles();
 }
 
 function startDiveRun(multiplayer = false, restoredState = null) {
@@ -3645,7 +3540,7 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
     rows.push({
       label: `Field Photos (${snapCount} species)`,
       pts: teamSummary.photoBonusScore,
-      pct: Math.round((teamSummary.photoBonusScore / 307) * 100),
+      pct: Math.round((teamSummary.photoBonusScore / 308) * 100),
       cls: 'gold',
     });
   }
@@ -4120,7 +4015,7 @@ async function selectAndLoadLevel(chosenId, { focusMap = true } = {}) {
   if (leaderboardPanel && !leaderboardPanel.hidden && lbFilterLevelId !== 'overall') {
     refreshMenuLeaderboard();
   }
-  // v307 Live Biome Preview behind Borderless Home Screen: instant swap if cached, or debounced silent bake after 380ms
+  // v308 Live Biome Preview behind Borderless Home Screen: instant swap if cached, or debounced silent bake after 380ms
   const triggerBiomeSwapPulse = () => {
     if (!canvas) return;
     canvas.classList.remove('biome-swap');
@@ -6914,7 +6809,7 @@ function stepSimulation(dt) {
     dt,
   });
 
-  // v307 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
+  // v308 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
   const isCalmNominalCruise =
     !compactHudEnabled &&
     !session.endedState &&
@@ -7475,7 +7370,7 @@ async function bootGame() {
   initGitHubAuth();
   requestAnimationFrame(frame);
 
-  // v307 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
+  // v308 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
   try {
     const qs = new URLSearchParams(location.search || '');
     if (qs.get('codexTrial') === '1' && !INITIAL_ROOM_CODE) {

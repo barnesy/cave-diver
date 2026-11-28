@@ -935,6 +935,7 @@ export class CaveRenderer {
     const effCamY = this.camY + narcY - (diveLaunch?.active ? diveLaunch.camLiftM : 0);
     this._lastViewTransform = { viewCenterX, viewCenterY, camX: effCamX, camY: effCamY, scale, dpr };
     this._activeDiverScreenX = diver ? (viewCenterX + (diver.x - effCamX) * scale) : null;
+    this._activeSquadPeers = peerList;
     this._isInWaterDive = Boolean(diver && !isPhotoMode && !diveLaunch?.active && (diver.y || 0) > 0.25);
 
     const toScreenX = (wx) => viewCenterX + (wx - effCamX) * scale;
@@ -1182,7 +1183,20 @@ export class CaveRenderer {
     this._drawBuddyRescueTethers(ctx, diver, peerList, toScreenX, toScreenY, scale, timeSec, airShareBeams);
     const lairArmed = Boolean(secretLair?.combatMode && secretLair?.weaponEquipped && !secretLair?.bossDefeated);
     for (let i = 0; i < peerList.length; i++) {
-      this._drawDiver(ctx, peerList[i], toScreenX, toScreenY, scale, timeSec, true, lairArmed ? { hasSpeargun: true } : null);
+      const peer = peerList[i];
+      if (peer) peer._squadIdx = i;
+      const peerStagger = (i + 1) * 0.22;
+      if (diveLaunch?.active && i < 3) {
+        const pe = diveLaunch.elapsed - peerStagger;
+        if (pe < 2.04) continue;
+        const pAlpha = Math.min(1, (pe - 2.04) / 0.42);
+        ctx.save();
+        ctx.globalAlpha = pAlpha;
+        this._drawDiver(ctx, peer, toScreenX, toScreenY, scale, timeSec, true, lairArmed ? { hasSpeargun: true } : null);
+        ctx.restore();
+        continue;
+      }
+      this._drawDiver(ctx, peer, toScreenX, toScreenY, scale, timeSec, true, lairArmed ? { hasSpeargun: true } : null);
     }
     if (!diveLaunch?.diverHidden) {
       const emergeA = diveLaunch?.active ? diveLaunch.emergeAlpha : 1;

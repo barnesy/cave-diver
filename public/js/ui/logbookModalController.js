@@ -553,6 +553,25 @@ export function createLogbookModalController({
         return `<div class="lore-archive-card"><div class="lore-archive-head"><span>${it.icon} ${escapeHtml(rec.title || it.title)}</span><span class="lore-archive-badge">×${rec.count || 1}</span></div><div class="lore-archive-body">${escapeHtml(rec.sampleLore || '')}</div>${rec.firstSiteName ? `<div class="lore-archive-site">First logged: ${escapeHtml(rec.firstSiteName)}</div>` : ''}</div>`;
       }).join('');
     }
+    const albumWrap = document.getElementById('logbook-victory-album-wrap');
+    const albumHead = document.getElementById('logbook-victory-album-heading');
+    const albumGrid = document.getElementById('logbook-victory-album-grid');
+    if (albumWrap && albumGrid) {
+      const photos = Array.isArray(book.victoryPhotos) ? book.victoryPhotos : [];
+      albumWrap.hidden = photos.length === 0;
+      if (albumHead) albumHead.textContent = `📸 TOPSIDE VICTORY ALBUM (${photos.length})`;
+      if (photos.length > 0) {
+        albumGrid.innerHTML = photos.map((p) => `
+          <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.28);border-radius:10px;overflow:hidden;padding:6px">
+            ${p.dataUrl ? `<img src="${escapeHtml(p.dataUrl)}" alt="${escapeHtml(p.siteName)}" style="width:100%;height:auto;border-radius:6px;display:block;margin-bottom:5px" />` : ''}
+            <div style="font-weight:700;font-size:11.5px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.siteName)}</div>
+            <div style="font-size:10.5px;color:#94a3b8;display:flex;justify-content:space-between;margin-top:2px">
+              <span>Grade ${escapeHtml(p.grade)} · ${Number(p.score || 0).toLocaleString()}</span>
+              <span>${escapeHtml(p.takenAt || '')}</span>
+            </div>
+          </div>`).join('');
+      }
+    }
     if (logbookSitesEl) {
       const sitesHeading = document.getElementById('logbook-sites-heading');
       if (sitesHeading) sitesHeading.textContent = `EXPEDITION MASTERY (${LEVELS.length} SITES)`;
