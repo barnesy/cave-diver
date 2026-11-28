@@ -717,6 +717,18 @@ function traceMaleTorso(ctx, shoulderY, waistY, hipY, prof, s, chestX = 0, hipX 
 }
 
 /**
+ * Unified vertical bust bounce & elastic stretch transfer shared identically across Front, Side, and Back views (v311)
+ * so the up-and-down bounce amplitude, timing, and elasticity feel 100% consistent from every angle!
+ */
+function evalUnifiedBustBounceDy(rawY, s) {
+  return clamp(rawY * 0.48, -0.032 * s, 0.034 * s);
+}
+
+function evalUnifiedBustStretch(dy, s) {
+  return clamp((dy / Math.max(1, s)) * 2.6, -0.13, 0.16);
+}
+
+/**
  * Draw clean, ring-free, editorial-quality female bust & top styling across 6 distinct swim/resort
  * top styles (triangle-halter, balconette, bandeau, plunge-onepiece, sporty-crop, wrap-crisscross).
  * Every swimsuit cup clips/locks directly onto the exact breast silhouette and stretches elastically
@@ -752,13 +764,13 @@ function drawBouncingBust(
   const rawLx = indep ? indep.bLx : bbx;
   const rawRx = indep ? indep.bRx : bbx;
 
-  const dyL = clamp(rawLy * 0.48, -0.032 * s, 0.034 * s);
-  const dyR = clamp(rawRy * 0.48, -0.032 * s, 0.034 * s);
+  const dyL = evalUnifiedBustBounceDy(rawLy, s);
+  const dyR = evalUnifiedBustBounceDy(rawRy, s);
   const dxL = clamp(rawLx * 0.27, -0.021 * s, 0.021 * s);
   const dxR = clamp(rawRx * 0.27, -0.021 * s, 0.021 * s);
 
-  const stretchL = clamp((dyL / Math.max(1, s)) * 2.6, -0.13, 0.16);
-  const stretchR = clamp((dyR / Math.max(1, s)) * 2.6, -0.13, 0.16);
+  const stretchL = evalUnifiedBustStretch(dyL, s);
+  const stretchR = evalUnifiedBustStretch(dyR, s);
   const baseRx = prof.bust * 0.49 * Math.pow(cs, 0.70) * s;
   const baseRy = 0.098 * Math.pow(cs, 0.76) * s;
   const rxL = baseRx * (1 - stretchL * 0.18);
@@ -1539,38 +1551,39 @@ function drawSideBouncingBust(
   headY = shoulderY - 0.25 * s
 ) {
   const cs = bustScale || prof.cupScale || 1.0;
-  // Tightly contained elastic swimsuit bounce anchored onto exact curved ribcage!
-  const vBounce = clamp(bby * 0.48, -0.028 * s, 0.032 * s);
+  // Unified vertical bust bounce matching Front View 1:1 across up/down travel & elastic stretch (v311)!
+  const vBounce = evalUnifiedBustBounceDy(bby, s);
   const hLag = clamp(bbx * 0.14, -0.014 * s, 0.014 * s);
-  const stretch = clamp((vBounce / Math.max(1, s)) * 2.6, -0.14, 0.16);
+  const stretch = evalUnifiedBustStretch(vBounce, s);
   const torsoH = Math.max(0.18 * s, waistY - shoulderY);
 
   // Smooth anatomical upper chest-to-breast slope (tTop = 0.15 welds seamlessly into collarbone slope!)
+  // Total vertical travel of apex (0.65 + 0.35 = 1.00 * vBounce) & base (0.72 + 0.28 = 1.00 * vBounce) matches Front 1:1!
   const tTop = 0.15;
   const dropFrac = clamp(0.56 * Math.pow(cs, 0.62) * (1 + stretch * 0.32), 0.44, 0.66);
-  const tBase = clamp(tTop + dropFrac + (vBounce * 0.42) / torsoH, tTop + 0.38, 0.88);
-  const tApex = clamp(tTop + (tBase - tTop) * 0.62 + (vBounce * 0.50) / torsoH, tTop + 0.22, tBase - 0.12);
+  const tBase = clamp(tTop + dropFrac + (vBounce * 0.72) / torsoH, tTop + 0.36, 0.90);
+  const tApex = clamp(tTop + (tBase - tTop) * 0.62 + (vBounce * 0.65) / torsoH, tTop + 0.20, tBase - 0.11);
   const tCut = clamp(tTop + (tBase - tTop) * (topStyle === 'bandeau' ? 0.36 : 0.44), tTop + 0.14, tApex - 0.05);
 
   const rTop = evalSideTorsoAtT(tTop, chestX, hipX, shoulderY, waistY, prof, s);
   const topFrontX = rTop.frontX;
   const topBackX = rTop.backX;
-  const topY = rTop.y;
+  const topY = rTop.y + vBounce * 0.15;
 
   const rCut = evalSideTorsoAtT(tCut, chestX, hipX, shoulderY, waistY, prof, s);
   const cutFrontX = rCut.frontX;
   const cutBackX = rCut.backX;
-  const cutY = rCut.y;
+  const cutY = rCut.y + vBounce * 0.45;
 
   const rApex = evalSideTorsoAtT(tApex, chestX, hipX, shoulderY, waistY, prof, s);
   const midFrontX = rApex.frontX;
   const midBackX = rApex.backX;
-  const apexY = rApex.y + vBounce * 0.20;
+  const apexY = rApex.y + vBounce * 0.35;
 
   const rBase = evalSideTorsoAtT(tBase, chestX, hipX, shoulderY, waistY, prof, s);
   const baseFrontX = rBase.frontX;
   const baseBackX = rBase.backX;
-  const baseY = rBase.y + vBounce * 0.10;
+  const baseY = rBase.y + vBounce * 0.28;
 
   const dropH = Math.max(0.08 * s, baseY - topY);
   // Natural forward projection measured smoothly FROM the moving front chest wall (`midFrontX`)!
@@ -2003,15 +2016,16 @@ const _backBoobGeom = {
  * AND body-hugging back swimwear straps/cradles lock together with 0.0px mismatch across every
  * coupled L/R bounce frame (v307)!
  */
-function getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby, bTilt, bustScale = 1.0, indep = null) {
+function getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby, bTilt, bustScale = 1.0, indep = null, shTilt = 0) {
   const cs = Math.min(1.25, (prof.cupScale || 0.92) * (bustScale || 1.0));
+  const baseTilt = clamp(bTilt * 0.55, -0.020 * s, 0.020 * s);
   const rawLx = indep ? indep.bLx : bbx;
-  const rawLy = indep ? indep.bLy : (bby - bTilt);
+  const rawLy = indep ? indep.bLy : (bby + baseTilt);
   const rawRx = indep ? indep.bRx : bbx;
-  const rawRy = indep ? indep.bRy : (bby + bTilt);
-  // Gravity-weighted downward bounce travel so boobs hang & bounce naturally lower on the mid-lower ribcage (v309/v310)!
-  const vBounceL = clamp(rawLy * 0.54, -0.022 * s, 0.044 * s);
-  const vBounceR = clamp(rawRy * 0.54, -0.022 * s, 0.044 * s);
+  const rawRy = indep ? indep.bRy : (bby - baseTilt);
+  // Unified vertical bust bounce & shoulder-tilt follow matching Front & Side views 1:1 (v311)!
+  const vBounceL = evalUnifiedBustBounceDy(rawLy, s);
+  const vBounceR = evalUnifiedBustBounceDy(rawRy, s);
   const hLagL = clamp(rawLx * 0.20, -0.014 * s, 0.014 * s);
   const hLagR = clamp(rawRx * 0.20, -0.014 * s, 0.014 * s);
   const torsoH = Math.max(0.18 * s, waistY - shoulderY);
@@ -2021,16 +2035,16 @@ function getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby,
   const buYBase = shoulderY + torsoH * 0.58;
   const baseSideRx = prof.bust * (0.245 + 0.072 * cs) * s;
   const baseSideRy = torsoH * (0.215 + 0.056 * cs);
-  const stL = clamp((vBounceL / Math.max(1, s)) * 2.5, -0.11, 0.17);
-  const stR = clamp((vBounceR / Math.max(1, s)) * 2.5, -0.11, 0.17);
-  const sideRxL = baseSideRx * (1 - stL * 0.15);
+  const stL = evalUnifiedBustStretch(vBounceL, s);
+  const stR = evalUnifiedBustStretch(vBounceR, s);
+  const sideRxL = baseSideRx * (1 - stL * 0.18);
   const sideRyL = baseSideRy * (1 + stL);
-  const sideRxR = baseSideRx * (1 - stR * 0.15);
+  const sideRxR = baseSideRx * (1 - stR * 0.18);
   const sideRyR = baseSideRy * (1 + stR);
   // Closer anatomical spacing so inner half sits firmly inside the upper torso while outer teardrop curve swells cleanly!
   const outOff = prof.bust * (0.55 + 0.046 * cs) * s;
-  const ly = Math.min(waistY - sideRyL * 0.34, buYBase + vBounceL);
-  const ry = Math.min(waistY - sideRyR * 0.34, buYBase + vBounceR);
+  const ly = Math.min(waistY - sideRyL * 0.34, buYBase + vBounceL - shTilt * 0.42);
+  const ry = Math.min(waistY - sideRyR * 0.34, buYBase + vBounceR + shTilt * 0.42);
   const buY = (ly + ry) * 0.5;
   _backBoobGeom.ribCx = ribCx;
   _backBoobGeom.buY = buY;
@@ -2049,23 +2063,23 @@ function getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby,
 }
 
 /**
- * Draw natural lateral side-boob skin contours + lower-outer swimsuit cradle in Female Back View (v304/v307/v310)!
+ * Draw natural lateral side-boob skin contours + lower-outer swimsuit cradle in Female Back View (v304/v307/v310/v311)!
  * Uses a smooth teardrop silhouette anchored directly into the upper torso/underarm so the breasts sit
  * closer together and blend continuously out of the upper torso with ZERO detached side-bump pinch!
  * Rendered BEFORE Pass-1 arms so ALL arms stay anatomically in front of the boobs when facing away.
  */
-function drawBackViewSideBoob(ctx, chestX, hipX, shoulderY, waistY, prof, s, bbx, bby, bTilt, skin, skinShade, swim, topStyle, bustScale = 1.0, indep = null) {
-  const g = getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby, bTilt, bustScale, indep);
+function drawBackViewSideBoob(ctx, chestX, hipX, shoulderY, waistY, prof, s, bbx, bby, bTilt, skin, skinShade, swim, topStyle, bustScale = 1.0, indep = null, shTilt = 0) {
+  const g = getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby, bTilt, bustScale, indep, shTilt);
   const isBandeau = topStyle === 'bandeau';
   const isCrop = topStyle === 'sporty-crop';
   const isOnePiece = topStyle === 'plunge-onepiece';
   const torsoH = Math.max(0.18 * s, waistY - shoulderY);
-  const attachY = shoulderY + torsoH * 0.25;
 
   // Helper: trace a smooth C1-continuous teardrop outer-breast silhouette connected seamlessly to the upper torso!
   const traceConnectedSideBoob = (side, bx, by, sRx, sRy, pad = 1.0) => {
     const rX = sRx * pad;
     const rY = sRy * pad;
+    const attachY = shoulderY + torsoH * 0.25 + side * shTilt * 0.35;
     const topAttachX = g.ribCx + side * prof.bust * 0.66 * s;
     const botAttachX = g.ribCx + side * prof.waist * 0.50 * s;
     const outerApexX = bx + side * rX * 1.02;
@@ -2095,6 +2109,7 @@ function drawBackViewSideBoob(ctx, chestX, hipX, shoulderY, waistY, prof, s, bbx
     const by = side < 0 ? g.ly : g.ry;
     const sRx = side < 0 ? g.sideRxL : g.sideRxR;
     const sRy = side < 0 ? g.sideRyL : g.sideRyR;
+    const attachY = shoulderY + torsoH * 0.25 + side * shTilt * 0.35;
 
     // 1. Bare upper-torso-connected side-boob skin swell
     ctx.fillStyle = skin;
@@ -2211,7 +2226,7 @@ function drawFittedFemaleBackTop(
   headY = shoulderY - 0.25 * s,
   indep = null
 ) {
-  const g = getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby, bTilt, bustScale, indep);
+  const g = getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby, bTilt, bustScale, indep, shTilt);
   const { ribCx, buY, sideRx, sideRy, sideRxL, sideRyL, sideRxR, sideRyR, lx, ly, rx, ry } = g;
   const outerL = lx - sideRxL - 0.06 * s;
   const outerR = rx + sideRxR + 0.06 * s;
@@ -5437,7 +5452,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   // In Female Back View, side-boobs sit on the FRONT of the chest (furthest from camera!), so draw them
   // BEFORE Pass-1 arms — guaranteeing ALL arms are ALWAYS in front of the boobs when facing away (v299)!
   if (!isMale && isBackView && !isGear) {
-    drawBackViewSideBoob(ctx, chestShiftX, hipShiftX, shoulderY, waistY, prof, s, bbx, bby, bTilt, skin, skinShade, swim, topStyle, bustScale, _bustIndep);
+    drawBackViewSideBoob(ctx, chestShiftX, hipShiftX, shoulderY, waistY, prof, s, bbx, bby, bTilt, skin, skinShade, swim, topStyle, bustScale, _bustIndep, shTilt);
   }
 
   // Compute 2-pass depth-sorted arm pose BEFORE torso so far/back-layer arms tuck naturally behind torso!
