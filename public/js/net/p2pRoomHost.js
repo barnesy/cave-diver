@@ -28,6 +28,27 @@ function randomToken() {
   return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
 }
 
+function sanitizeAvatar(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const cleanId = (v) => (typeof v === 'string' ? v.replace(/[^a-z0-9_-]/gi, '').slice(0, 24) : '');
+  const clampInt = (v, lo, hi, fb) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : fb;
+  };
+  return {
+    configured: Boolean(raw.configured),
+    gender: raw.gender === 'male' ? 'male' : 'female',
+    bodyType: cleanId(raw.bodyType) || (raw.gender === 'male' ? 'athletic-m' : 'hourglass'),
+    skinIdx: clampInt(raw.skinIdx, 0, 12, 1),
+    hairIdx: clampInt(raw.hairIdx, 0, 12, 1),
+    hairStyle: cleanId(raw.hairStyle) || (raw.gender === 'male' ? 'fade' : 'waves'),
+    topStyle: cleanId(raw.topStyle) || 'triangle-halter',
+    swimIdx: clampInt(raw.swimIdx, 0, 12, 0),
+    swimPattern: cleanId(raw.swimPattern) || 'solid',
+    accessory: cleanId(raw.accessory) || 'none',
+  };
+}
+
 function sanitizePlayerState(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const num = (v, fallback = 0) => (Number.isFinite(v) ? v : fallback);
@@ -89,6 +110,7 @@ function sanitizePlayerState(raw) {
             return out;
           })()
         : null,
+    avatar: sanitizeAvatar(raw.avatar),
     alive: raw.alive !== false,
     carryingBody: Boolean(raw.carryingBody),
     rescueTargetId: typeof raw.rescueTargetId === 'string' ? raw.rescueTargetId.slice(0, 48) : '',
@@ -282,6 +304,7 @@ export class P2pRoomCoordinator {
         loadPct: Number.isFinite(p.loadPct) ? p.loadPct : 100,
         loadedLevelId: p.loadedLevelId || this.room.levelId,
         livery: p.livery || null,
+        avatar: p.avatar || null,
         crewRoleId: p.crewRoleId || 'balanced',
         stagingEmote: p.stagingEmote || null,
       })),
@@ -777,6 +800,13 @@ export class P2pRoomCoordinator {
           if (cleanId(msg.livery.visorId)) liv.visorId = cleanId(msg.livery.visorId);
           p.livery = liv;
           liveryChanged = true;
+        }
+        if (msg.avatar && typeof msg.avatar === 'object') {
+          const av = sanitizeAvatar(msg.avatar);
+          if (av) {
+            p.avatar = av;
+            liveryChanged = true;
+          }
         }
         if (
           !prevTracked ||

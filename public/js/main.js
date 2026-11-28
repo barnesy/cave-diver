@@ -47,8 +47,8 @@ import {
   createCelebrationConfettiParticles,
   renderDebriefCertificationsView,
 } from './ui/campaignsAndDebriefUi.js';
-import { triggerAvatarSiteJump } from './game/playerAvatar.js';
-import { getTopsideHypeEnergy, consumeTopsideCheerSound } from './game/renderers/topsidePropsRenderer.js';
+import { triggerAvatarSiteJump, getActivePlayerAvatar, cycleHomeDockAvatarDance } from './game/playerAvatar.js';
+import { getTopsideHypeEnergy, consumeTopsideCheerSound, triggerTopsideHype } from './game/renderers/topsidePropsRenderer.js';
 import { resolveBountyBoardState } from './game/bossBounties.js';
 import { createTrenchController } from './ui/trenchController.js';
 import { applyTrenchPerkToSession } from './game/abyssalTrench.js';
@@ -578,7 +578,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=311',
+  mapRasterUrl: './assets/map-expedition.jpg?v=312',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -2392,7 +2392,7 @@ const {
   applyProceduralLevelToMenu,
 } = sandboxCtrl;
 
-// === Multi-Dive Expedition Campaigns & Repetitive Surface Intervals (v160 / modularized v311) ===
+// === Multi-Dive Expedition Campaigns & Repetitive Surface Intervals (v160 / modularized v312) ===
 const debriefHighlightPillsEl = document.getElementById('debrief-highlight-pills');
 const debriefCampaignBoxEl = document.getElementById('debrief-campaign-box');
 let activeCampaignRun = null;
@@ -2435,6 +2435,29 @@ const rescueDrillsCtrl = createRescueDrillsController({
 const { drillsModal, openDrillsModal, closeDrillsModal } = rescueDrillsCtrl;
 
 const bountiesModal = document.getElementById('bounties-modal');
+const playTopsideJumpAudio = () => {
+  try {
+    audio.playCrowdCheer?.(0.5);
+    setTimeout(() => {
+      try { audio.playSplash?.(true); } catch {}
+    }, 1450);
+  } catch {}
+};
+const triggerHomeDeckDanceSwitch = () => {
+  const nextDance = cycleHomeDockAvatarDance();
+  triggerTopsideHype(renderer, 'splashdown', 1.0, activeLevel?.spawnX || 0, 0);
+  try { audio.playCrowdCheer?.(0.65); } catch {}
+  showToast?.(`💃 Dock Dance: ${nextDance.label}`, 1.8);
+};
+screenMenu?.addEventListener('click', (e) => {
+  if (mode !== 'menu' || e.target !== screenMenu) return;
+  triggerHomeDeckDanceSwitch();
+});
+document.getElementById('btn-home-dock-dance')?.addEventListener('click', () => {
+  setHomeMenuOpen(false);
+  triggerHomeDeckDanceSwitch();
+});
+
 const victoryPhotoCtrl = createVictoryPhotoController({
   showToast,
   onSaveToLogbook: (snap) => {
@@ -2442,8 +2465,21 @@ const victoryPhotoCtrl = createVictoryPhotoController({
     const next = recordVictoryPhotoInLogbook(book, snap);
     saveCareerLogbook(next);
   },
+  onPlayCheerSfx: (intensity = 0.7) => {
+    try { audio.playCrowdCheer?.(intensity); } catch {}
+  },
 });
-const avatarCreatorCtrl = createAvatarCreatorController({ setHomeMenuOpen: (v) => setHomeMenuOpen(v), showToast, getActiveLevelId: () => activeLevel?.id });
+const avatarCreatorCtrl = createAvatarCreatorController({
+  setHomeMenuOpen: (v) => setHomeMenuOpen(v),
+  showToast,
+  getActiveLevelId: () => activeLevel?.id,
+  onPlayJumpSfx: playTopsideJumpAudio,
+  onAvatarSaved: (saved) => {
+    if (lan.room) {
+      lan.setPlayerStatus({ livery: liveryWorkshop.getActiveRigLivery(), crewRoleId: activeCrewRoleId, avatar: saved });
+    }
+  },
+});
 const bountiesCtrl = createBountiesController({
   loadCareerLogbook,
   setHomeMenuOpen: (v) => setHomeMenuOpen(v),
@@ -3928,6 +3964,7 @@ function buildPlayerStatePayload(sess, overrides = {}) {
     dpvActive: Boolean(diver.dpvActive),
     dpvThrusting: Boolean(diver.dpvThrusting),
     livery: diver.livery ? { ...diver.livery } : null,
+    avatar: getActivePlayerAvatar(),
     alive: diveState.alive,
     carryingBody: Boolean(sess.carryingBody),
     rescueTargetId: sess.rescueTargetId || '',
@@ -4015,13 +4052,14 @@ async function selectAndLoadLevel(chosenId, { focusMap = true } = {}) {
   if (leaderboardPanel && !leaderboardPanel.hidden && lbFilterLevelId !== 'overall') {
     refreshMenuLeaderboard();
   }
-  // v311 Live Biome Preview behind Borderless Home Screen: instant swap if cached, or debounced silent bake after 380ms
+  // v312 Live Biome Preview behind Borderless Home Screen: instant swap if cached, or debounced silent bake after 380ms
   const triggerBiomeSwapPulse = () => {
     if (!canvas) return;
     canvas.classList.remove('biome-swap');
     void canvas.offsetWidth;
     canvas.classList.add('biome-swap');
     triggerAvatarSiteJump(nextLevel.id);
+    playTopsideJumpAudio();
   };
   if (renderer.isLevelCached(nextLevel.id)) {
     await ensureLevelLoaded(nextLevel.id, { showOverlay: false, silent: true });
@@ -4793,7 +4831,7 @@ function triggerStagingEmote(kind = 'ok') {
   if (!lan.room) return;
   stagingEmoteSeq += 1;
   localStagingEmote = { kind, seq: stagingEmoteSeq, at: Date.now() };
-  lan.setPlayerStatus({ stagingEmote: { kind, seq: stagingEmoteSeq }, crewRoleId: activeCrewRoleId, livery: liveryWorkshop.getActiveRigLivery() });
+  lan.setPlayerStatus({ stagingEmote: { kind, seq: stagingEmoteSeq }, crewRoleId: activeCrewRoleId, livery: liveryWorkshop.getActiveRigLivery(), avatar: getActivePlayerAvatar() });
   if (kind === 'torch') audio.playClick?.();
   else audio.playSignal?.(0);
 }
@@ -4803,7 +4841,7 @@ btnStageLobby?.addEventListener('click', async () => {
   btnStageLobby.disabled = true;
   try {
     await lan.createRoom(diverName, activeLevel.id, 4);
-    lan.setPlayerStatus({ livery: liveryWorkshop.getActiveRigLivery(), crewRoleId: activeCrewRoleId });
+    lan.setPlayerStatus({ livery: liveryWorkshop.getActiveRigLivery(), crewRoleId: activeCrewRoleId, avatar: getActivePlayerAvatar() });
     showToast(`🤿 Squad Staging Bay open! Share code ${lan.room?.code || ''} to invite crew.`, 3.2);
   } catch (err) {
     showToast(`Could not open Staging Lobby: ${err?.message || 'Offline'}`, 2.8);
@@ -5585,12 +5623,13 @@ lan.on('room_update', async (room) => {
   lanRoomBox.hidden = false;
   if (lanSetupControls) lanSetupControls.hidden = true;
   if (lanRoomsSection) lanRoomsSection.hidden = true;
-  // Sync custom rig livery & Crew Specialty Role into Co-op Lobby immediately (v213/v214)
+  // Sync custom rig livery, avatar & Crew Specialty Role into Co-op Lobby immediately (v213/v214/v312)
   const myLiv = liveryWorkshop.getActiveRigLivery();
-  const myLivJson = JSON.stringify({ l: myLiv || {}, r: activeCrewRoleId });
+  const myAv = getActivePlayerAvatar();
+  const myLivJson = JSON.stringify({ l: myLiv || {}, r: activeCrewRoleId, a: myAv || {} });
   if (justEnteredRoom || myLivJson !== lastBroadcastLiveryJson) {
     lastBroadcastLiveryJson = myLivJson;
-    lan.setPlayerStatus({ livery: myLiv, crewRoleId: activeCrewRoleId });
+    lan.setPlayerStatus({ livery: myLiv, crewRoleId: activeCrewRoleId, avatar: myAv });
   }
   if (lanSquadSynergyStrip) {
     const cov = summarizeSquadStagingCoverage(
@@ -6809,7 +6848,7 @@ function stepSimulation(dt) {
     dt,
   });
 
-  // v311 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
+  // v312 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
   const isCalmNominalCruise =
     !compactHudEnabled &&
     !session.endedState &&
@@ -7186,10 +7225,11 @@ function frame(nowMs) {
     const sCtx = lanStagingCanvas.getContext?.('2d');
     if (sCtx) {
       const myLiv = liveryWorkshop.getActiveRigLivery();
-      const myLivJson = JSON.stringify({ l: myLiv || {}, r: activeCrewRoleId });
+      const myAv = getActivePlayerAvatar();
+      const myLivJson = JSON.stringify({ l: myLiv || {}, r: activeCrewRoleId, a: myAv || {} });
       if (myLivJson !== lastBroadcastLiveryJson) {
         lastBroadcastLiveryJson = myLivJson;
-        lan.setPlayerStatus({ livery: myLiv, crewRoleId: activeCrewRoleId });
+        lan.setPlayerStatus({ livery: myLiv, crewRoleId: activeCrewRoleId, avatar: myAv });
       }
       const loadout = getEffectiveGearLoadout();
       const nowWall = Date.now();
@@ -7370,7 +7410,7 @@ async function bootGame() {
   initGitHubAuth();
   requestAnimationFrame(frame);
 
-  // v311 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
+  // v312 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
   try {
     const qs = new URLSearchParams(location.search || '');
     if (qs.get('codexTrial') === '1' && !INITIAL_ROOM_CODE) {

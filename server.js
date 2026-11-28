@@ -333,12 +333,34 @@ function sanitizePlayerState(raw) {
             patchId: typeof raw.livery.patchId === 'string' ? raw.livery.patchId.replace(/[^a-z0-9-]/gi, '').slice(0, 24) : '',
           }
         : null,
+    avatar: sanitizeAvatar(raw.avatar),
     alive: raw.alive !== false,
     carryingBody: Boolean(raw.carryingBody),
     rescueTargetId: typeof raw.rescueTargetId === 'string' ? raw.rescueTargetId.slice(0, 48) : '',
     rescuedBy: typeof raw.rescuedBy === 'string' ? raw.rescuedBy.slice(0, 48) : '',
     rescued: Boolean(raw.rescued),
     name: sanitizeName(raw.name),
+  };
+}
+
+function sanitizeAvatar(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const cleanId = (v) => (typeof v === 'string' ? v.replace(/[^a-z0-9_-]/gi, '').slice(0, 24) : '');
+  const clampInt = (v, lo, hi, fb) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : fb;
+  };
+  return {
+    configured: Boolean(raw.configured),
+    gender: raw.gender === 'male' ? 'male' : 'female',
+    bodyType: cleanId(raw.bodyType) || (raw.gender === 'male' ? 'athletic-m' : 'hourglass'),
+    skinIdx: clampInt(raw.skinIdx, 0, 12, 1),
+    hairIdx: clampInt(raw.hairIdx, 0, 12, 1),
+    hairStyle: cleanId(raw.hairStyle) || (raw.gender === 'male' ? 'fade' : 'waves'),
+    topStyle: cleanId(raw.topStyle) || 'triangle-halter',
+    swimIdx: clampInt(raw.swimIdx, 0, 12, 0),
+    swimPattern: cleanId(raw.swimPattern) || 'solid',
+    accessory: cleanId(raw.accessory) || 'none',
   };
 }
 
@@ -384,6 +406,7 @@ function serializeRoom(room) {
       loadPct: Number.isFinite(p.loadPct) ? p.loadPct : 100,
       loadedLevelId: p.loadedLevelId || room.levelId,
       livery: p.livery || null,
+      avatar: p.avatar || null,
       crewRoleId: p.crewRoleId || 'balanced',
       stagingEmote: p.stagingEmote || null,
     })),
@@ -879,6 +902,13 @@ wss.on('connection', (ws) => {
           if (cleanId(msg.livery.visorId)) liv.visorId = cleanId(msg.livery.visorId);
           p.livery = liv;
           stagingMetaChanged = true;
+        }
+        if (msg.avatar && typeof msg.avatar === 'object') {
+          const av = sanitizeAvatar(msg.avatar);
+          if (av) {
+            p.avatar = av;
+            stagingMetaChanged = true;
+          }
         }
         if (stagingMetaChanged && room.phase !== 'preparing') {
           broadcastRoom(room, { type: 'room_update', room: serializeRoom(room) });

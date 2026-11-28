@@ -11,6 +11,7 @@ import {
   AVATAR_SKIN_PRESETS,
   AVATAR_HAIR_PRESETS,
   AVATAR_ACCESSORIES,
+  AVATAR_SWIM_PATTERNS,
   AVATAR_FEMALE_HAIRSTYLES,
   AVATAR_MALE_HAIRSTYLES,
   AVATAR_FEMALE_BODIES,
@@ -35,6 +36,7 @@ export function createAvatarCreatorController({
   showToast = null,
   getActiveLevelId = () => '',
   onAvatarSaved = null,
+  onPlayJumpSfx = null,
 } = {}) {
   const modalEl = document.getElementById('avatar-creator-modal');
   const closeBtn = document.getElementById('btn-avatar-creator-close');
@@ -53,6 +55,7 @@ export function createAvatarCreatorController({
   const topHost = document.getElementById('avatar-top-pills');
   const swimLabelEl = document.getElementById('avatar-swim-label');
   const swimHost = document.getElementById('avatar-swim-swatches');
+  const patternHost = document.getElementById('avatar-pattern-pills');
 
   const firstPlayStrip = document.getElementById('first-play-avatar-strip');
   const firstPlayMiniCanvas = document.getElementById('first-play-avatar-mini');
@@ -173,6 +176,13 @@ export function createAvatarCreatorController({
           const bg = `linear-gradient(135deg, ${sw.primary} 0%, ${sw.primary} 62%, ${sw.accent} 62%, ${sw.accent} 100%)`;
           return `<button type="button" class="av-swim-chip${draft.swimIdx === idx ? ' active' : ''}" data-av-swim="${idx}" title="${sw.label}"><span class="av-swim-dot" style="background:${bg}"></span><span>${sw.label}</span></button>`;
         })
+        .join('');
+    }
+
+    // Swimwear print / pattern pills (v312)
+    if (patternHost) {
+      patternHost.innerHTML = AVATAR_SWIM_PATTERNS
+        .map((pat) => `<button type="button" class="av-pill${(draft.swimPattern || 'solid') === pat.id ? ' active' : ''}" data-av-pattern="${pat.id}">${pat.label}</button>`)
         .join('');
     }
   }
@@ -370,6 +380,13 @@ export function createAvatarCreatorController({
     renderControls();
   });
 
+  patternHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-pattern]');
+    if (!b) return;
+    draft = normalizePlayerAvatar({ ...draft, swimPattern: b.getAttribute('data-av-pattern') });
+    renderControls();
+  });
+
   cycleDanceBtn?.addEventListener('click', () => {
     previewJumpStartedAt = -99;
     previewDanceIdx = (previewDanceIdx + 1) % PREVIEW_DANCES.length;
@@ -378,6 +395,7 @@ export function createAvatarCreatorController({
 
   jumpTestBtn?.addEventListener('click', () => {
     previewJumpStartedAt = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
+    onPlayJumpSfx?.();
   });
 
   saveBtn?.addEventListener('click', () => {
@@ -386,6 +404,7 @@ export function createAvatarCreatorController({
     closeAvatarCreator();
     // Immediately let your newly created diver sprint out and jump into the live water!
     triggerAvatarSiteJump(getActiveLevelId?.() || '');
+    onPlayJumpSfx?.();
     onAvatarSaved?.(saved);
     showToast?.('✨ Diver Avatar saved! Watch them jump in!', { critical: true });
   });

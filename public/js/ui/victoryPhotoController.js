@@ -189,10 +189,11 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
   // depth scaling, velocity-based facing turns, moving foot shadows & Y-sorted painter's order!
   const squad = Array.isArray(state?.squad) ? state.squad.slice(0, 3) : [];
   const heroRoster = [
-    { name: state?.diverName || 'You', livery: state?.livery || null, isHero: true, seed: 0 },
+    { name: state?.diverName || 'You', livery: state?.livery || null, avatar: state?.avatar || null, isHero: true, seed: 0 },
     ...squad.map((s, idx) => ({
       name: s?.name || `Buddy ${idx + 1}`,
       livery: s?.livery || null,
+      avatar: s?.avatar || null,
       isHero: false,
       seed: idx + 4,
     })),
@@ -294,7 +295,7 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
         seed: member.seed,
         facing,
         hypeEnergy,
-        customSwim: livSpec.customSwim,
+        ...(member.avatar ? {} : { customSwim: livSpec.customSwim }),
         customWet: livSpec.customWet,
       });
     }
@@ -391,7 +392,7 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
 /**
  * Interactive DOM controller for the Post-Dive Topside Victory Photo & Emote Dance Floor (v284 / v308).
  */
-export function createVictoryPhotoController({ showToast, onSaveToLogbook = null } = {}) {
+export function createVictoryPhotoController({ showToast, onSaveToLogbook = null, onPlayCheerSfx = null } = {}) {
   const wrapEl = document.getElementById('debrief-victory-wrap');
   const canvasEl = document.getElementById('debrief-victory-canvas');
   const dancesEl = document.getElementById('debrief-victory-dances');
@@ -425,6 +426,7 @@ export function createVictoryPhotoController({ showToast, onSaveToLogbook = null
     activeState.danceMove = move;
     activeState.burstAt = (performance.now() - startMs) * 0.001;
     renderDanceButtons();
+    onPlayCheerSfx?.(0.45);
   });
 
   syncBtnEl?.addEventListener('click', () => {
@@ -432,12 +434,14 @@ export function createVictoryPhotoController({ showToast, onSaveToLogbook = null
     activeState.syncCrowd = !(activeState.syncCrowd !== false);
     activeState.burstAt = (performance.now() - startMs) * 0.001;
     renderDanceButtons();
+    onPlayCheerSfx?.(0.6);
     showToast?.(activeState.syncCrowd ? '🔥 Crowd synced to your dance move!' : '💃 Crowd freestyling!', 1.8);
   });
 
   cheerBtnEl?.addEventListener('click', () => {
     if (!activeState) return;
     activeState.burstAt = (performance.now() - startMs) * 0.001;
+    onPlayCheerSfx?.(0.85);
     showToast?.('🎉 Crowd erupts in celebration!', 1.6);
   });
 

@@ -36,6 +36,29 @@ export const AVATAR_ACCESSORIES = Object.freeze([
   { id: 'sport-wrap', label: 'Sport Visor' },
   { id: 'dive-mask', label: 'Dive Mask' },
   { id: 'sun-hat', label: 'Sun Hat' },
+  { id: 'flower-lei', label: '🌺 Flower Lei' },
+  { id: 'snorkel', label: '🤿 Snorkel' },
+  { id: 'visor-cap', label: '🧢 Visor Cap' },
+]);
+
+export const AVATAR_SWIM_PATTERNS = Object.freeze([
+  { id: 'solid', label: 'Solid' },
+  { id: 'stripes', label: 'Stripes' },
+  { id: 'tropical', label: 'Tropical' },
+  { id: 'sunset', label: 'Sunset Fade' },
+  { id: 'animal', label: 'Leopard' },
+  { id: 'metallic', label: 'Shimmer' },
+]);
+
+export const HOME_DOCK_DANCES = Object.freeze([
+  { id: 'kpop-hip-sway', label: '✨ K-Pop Sway' },
+  { id: 'kpop-point', label: '💜 K-Pop Point' },
+  { id: 'tiktok-wave', label: '🌊 TikTok Wave' },
+  { id: 'tiktok-hip-dip', label: '🔥 Hip Dip' },
+  { id: 'salsa', label: '💃 Salsa' },
+  { id: 'disco', label: '🕺 Disco' },
+  { id: 'twerk', label: '🍑 Twerk' },
+  { id: 'hula', label: '🌺 Hula' },
 ]);
 
 export const AVATAR_FEMALE_HAIRSTYLES = Object.freeze([
@@ -110,10 +133,32 @@ export const DEFAULT_PLAYER_AVATAR = Object.freeze({
   hairStyle: 'waves',
   topStyle: 'triangle-halter',
   swimIdx: 0,
+  swimPattern: 'solid',
   accessory: 'none',
 });
 
 let _cachedAvatar = null;
+let _homeDockDanceIdx = 0;
+
+export function getHomeDockAvatarDance() {
+  return HOME_DOCK_DANCES[_homeDockDanceIdx % HOME_DOCK_DANCES.length]?.id || 'kpop-hip-sway';
+}
+
+export function getHomeDockAvatarDanceMeta() {
+  return HOME_DOCK_DANCES[_homeDockDanceIdx % HOME_DOCK_DANCES.length] || HOME_DOCK_DANCES[0];
+}
+
+export function cycleHomeDockAvatarDance(explicitId = null) {
+  if (typeof explicitId === 'string' && explicitId) {
+    const found = HOME_DOCK_DANCES.findIndex((d) => d.id === explicitId);
+    if (found >= 0) {
+      _homeDockDanceIdx = found;
+      return HOME_DOCK_DANCES[_homeDockDanceIdx];
+    }
+  }
+  _homeDockDanceIdx = (_homeDockDanceIdx + 1) % HOME_DOCK_DANCES.length;
+  return HOME_DOCK_DANCES[_homeDockDanceIdx];
+}
 
 function _clampInt(v, lo, hi, fallback) {
   const n = Number(v);
@@ -137,6 +182,9 @@ export function normalizePlayerAvatar(raw = {}) {
   const accessory = AVATAR_ACCESSORIES.some((a) => a.id === raw?.accessory)
     ? raw.accessory
     : 'none';
+  const swimPattern = AVATAR_SWIM_PATTERNS.some((p) => p.id === raw?.swimPattern)
+    ? raw.swimPattern
+    : 'solid';
   const swimList = gender === 'male' ? AVATAR_MALE_SWIMS : AVATAR_FEMALE_SWIMS;
   return {
     configured: Boolean(raw?.configured),
@@ -147,6 +195,7 @@ export function normalizePlayerAvatar(raw = {}) {
     hairStyle,
     topStyle,
     swimIdx: _clampInt(raw?.swimIdx, 0, swimList.length - 1, 0),
+    swimPattern,
     accessory,
   };
 }
@@ -209,6 +258,7 @@ export function buildTopsideSpecFromAvatar(avatar = null, overrides = {}) {
       primary: swimPreset.primary,
       accent: swimPreset.accent,
       style: isOnePiece ? 'onepiece' : swimPreset.style,
+      pattern: av.swimPattern || 'solid',
     },
     ...overrides,
   };
@@ -257,6 +307,7 @@ export function buildSquadMemberAvatar(member = null, idx = 0) {
     hairStyle: hairs[(h >>> 7) % hairs.length].id,
     topStyle: AVATAR_FEMALE_TOP_STYLES[(h >>> 9) % AVATAR_FEMALE_TOP_STYLES.length].id,
     swimIdx: (h >>> 11) % swims.length,
+    swimPattern: AVATAR_SWIM_PATTERNS[(h >>> 15) % AVATAR_SWIM_PATTERNS.length].id,
     accessory: AVATAR_ACCESSORIES[(h >>> 13) % AVATAR_ACCESSORIES.length].id,
   });
 }

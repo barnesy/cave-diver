@@ -18,7 +18,7 @@ import {
   getTopsideHypeEnergy,
 } from './topsidePropsRenderer.js';
 import { getHyperRealSprite, HYPER_REAL_UMBRELLA_KEYS } from '../hyperRealSprites.js';
-import { buildTopsideSpecFromAvatar, buildSquadMemberAvatar, getAvatarSiteJumpState, getAvatarDiveLaunchState } from '../playerAvatar.js';
+import { buildTopsideSpecFromAvatar, buildSquadMemberAvatar, getAvatarSiteJumpState, getAvatarDiveLaunchState, getHomeDockAvatarDance } from '../playerAvatar.js';
 import { resolveDiverLiveryPalette } from '../rigLivery.js';
 
 const SKIN_TONES = Object.freeze([
@@ -734,6 +734,110 @@ function evalUnifiedBustStretch(dy, s) {
  * Every swimsuit cup clips/locks directly onto the exact breast silhouette and stretches elastically
  * with the moving ribcage (`chestX -> hipX`, `shTilt`) so fabric holds breasts in with ZERO independent drift!
  */
+/**
+ * Zero-allocation clipped swimwear print / pattern overlay (v312).
+ * Call ONLY while the Canvas2D clip region is already constrained to the swimsuit fabric silhouette!
+ */
+function drawSwimPatternOverlay(ctx, x, y, w, h, pattern, primary, accent, s) {
+  if (!pattern || pattern === 'solid' || s < 14 || w <= 1 || h <= 1) return;
+  ctx.save();
+  if (pattern === 'stripes') {
+    const step = Math.max(3.4, 0.056 * s);
+    ctx.strokeStyle = accent || '#ffffff';
+    ctx.globalAlpha = 0.42;
+    ctx.lineWidth = Math.max(1.1, 0.022 * s);
+    ctx.beginPath();
+    for (let sx = x - h; sx <= x + w + h; sx += step) {
+      ctx.moveTo(sx, y - 2);
+      ctx.lineTo(sx + h * 0.65, y + h + 2);
+    }
+    ctx.stroke();
+  } else if (pattern === 'tropical') {
+    const stepX = Math.max(6.5, 0.12 * s);
+    const stepY = Math.max(6.0, 0.105 * s);
+    const pr = Math.max(1.4, 0.026 * s);
+    let row = 0;
+    for (let py = y + stepY * 0.35; py <= y + h; py += stepY) {
+      const offX = (row & 1) ? stepX * 0.5 : 0;
+      for (let px = x + offX + stepX * 0.25; px <= x + w; px += stepX) {
+        ctx.fillStyle = ((row + Math.round(px)) & 1) === 0 ? (accent || '#fef08a') : '#4ade80';
+        ctx.globalAlpha = 0.56;
+        ctx.beginPath();
+        ctx.ellipse(px - pr * 0.6, py, pr * 1.1, pr * 0.45, -0.5, 0, Math.PI * 2);
+        ctx.ellipse(px + pr * 0.6, py, pr * 1.1, pr * 0.45, 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.arc(px, py, pr * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      row += 1;
+    }
+  } else if (pattern === 'sunset') {
+    if (typeof ctx.createLinearGradient === 'function') {
+      const g = ctx.createLinearGradient(x, y, x, y + h);
+      g.addColorStop(0, accent || '#fde047');
+      g.addColorStop(0.55, primary || '#f97316');
+      g.addColorStop(1, '#be185d');
+      ctx.globalAlpha = 0.62;
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, w, h);
+    } else {
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = accent || '#fde047';
+      ctx.fillRect(x, y, w, h * 0.45);
+    }
+  } else if (pattern === 'animal') {
+    const stepX = Math.max(5.8, 0.105 * s);
+    const stepY = Math.max(5.4, 0.095 * s);
+    const sr = Math.max(1.2, 0.022 * s);
+    let row = 0;
+    for (let py = y + stepY * 0.35; py <= y + h; py += stepY) {
+      const offX = (row & 1) ? stepX * 0.48 : 0;
+      for (let px = x + offX + stepX * 0.25; px <= x + w; px += stepX) {
+        ctx.fillStyle = 'rgba(28, 16, 8, 0.44)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, sr * 1.15, sr * 0.88, (row & 1) ? 0.35 : -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = accent || '#fde68a';
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.arc(px, py, sr * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      row += 1;
+    }
+  } else if (pattern === 'metallic') {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.30)';
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.12, y);
+    ctx.lineTo(x + w * 0.38, y);
+    ctx.lineTo(x + w * 0.18, y + h);
+    ctx.lineTo(x - w * 0.08, y + h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = accent || '#ffffff';
+    ctx.globalAlpha = 0.32;
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.62, y);
+    ctx.lineTo(x + w * 0.78, y);
+    ctx.lineTo(x + w * 0.58, y + h);
+    ctx.lineTo(x + w * 0.42, y + h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = 0.78;
+    const gR = Math.max(1.0, 0.017 * s);
+    ctx.beginPath();
+    ctx.arc(x + w * 0.28, y + h * 0.32, gR, 0, Math.PI * 2);
+    ctx.arc(x + w * 0.68, y + h * 0.54, gR * 0.85, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawBouncingBust(
   ctx,
   chestX,
@@ -754,7 +858,8 @@ function drawBouncingBust(
   shTilt = 0,
   neckX = chestX,
   headY = shoulderY - 0.25 * s,
-  indep = null
+  indep = null,
+  swimPattern = 'solid'
 ) {
   const cs = bustScale || prof.cupScale || 1.0;
   // Tightly contained coupled L/R elastic swimsuit bounce anchored onto exact spine/ribcage centerline (v307)!
@@ -893,8 +998,9 @@ function drawBouncingBust(
     ctx.ellipse(ax, ay - 0.014 * s, rx * 0.28, ry * 0.11, ax < cx ? -0.22 : 0.22, 0, Math.PI * 2);
     ctx.fill();
   };
-  const napeY = headY + 0.115 * s;
-  const neckHalf = 0.038 * s;
+  const napeX = chestX + (neckX - chestX) * 0.78;
+  const napeY = Math.min(shoulderY + 0.004 * s, headY + 0.124 * s);
+  const neckHalf = 0.036 * s;
 
   if (topStyle === 'plunge-onepiece') {
     // Tight-fitting sculpted one-piece bust volume clamped cleanly inside the ribcage contour!
@@ -902,6 +1008,13 @@ function drawBouncingBust(
     ctx.fillStyle = fillCol;
     traceTwinBreasts(opRx, ry * 0.98);
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      traceTwinBreasts(opRx, ry * 0.98);
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, lx - opRx, cy - ry, (rxPos - lx) + opRx * 2, ry * 2.1, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     drawUnderbustArc('#0f172a', 0.22, opRx);
     if (s >= 20) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
@@ -934,17 +1047,20 @@ function drawBouncingBust(
       ctx.stroke();
     }
   } else if (topStyle === 'balconette') {
-    // Taut elastic shoulder straps curving cleanly UP & OVER the shoulder crest (with subtle edge contrast so light straps read crisply!)
-    const shStrapL = chestX - prof.sh * 0.62 * s;
-    const shStrapR = chestX + prof.sh * 0.62 * s;
+    // Taut elastic shoulder straps curving cleanly UP & OVER the shoulder crest (locked strictly inside shoulder contour!)
+    const shStrapL = chestX - prof.sh * 0.58 * s;
+    const shStrapR = chestX + prof.sh * 0.58 * s;
+    const shCrestYL = shoulderY + 0.008 * s - shTilt * 0.56;
+    const shCrestYR = shoulderY + 0.008 * s + shTilt * 0.56;
     const drawBalcStraps = (col, lw) => {
       ctx.strokeStyle = col;
       ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(shStrapL, shoulderY - 0.002 * s - shTilt);
-      ctx.quadraticCurveTo(shStrapL - 0.006 * s, (shoulderY + ly) * 0.5, lx - rx * 0.32, ly - ry * 0.14);
-      ctx.moveTo(shStrapR, shoulderY - 0.002 * s + shTilt);
-      ctx.quadraticCurveTo(shStrapR + 0.006 * s, (shoulderY + ryPos) * 0.5, rxPos + rx * 0.32, ryPos - ry * 0.14);
+      ctx.moveTo(shStrapL, shCrestYL);
+      ctx.quadraticCurveTo(shStrapL - 0.004 * s, (shCrestYL + ly) * 0.5, lx - rxL * 0.32, ly - ryL * 0.16);
+      ctx.moveTo(shStrapR, shCrestYR);
+      ctx.quadraticCurveTo(shStrapR + 0.004 * s, (shCrestYR + ryPos) * 0.5, rxPos + rxR * 0.32, ryPos - ryR * 0.16);
       ctx.stroke();
     };
     if (s >= 18) drawBalcStraps('rgba(72, 28, 14, 0.20)', Math.max(1.25, 0.032 * s));
@@ -969,6 +1085,12 @@ function drawBouncingBust(
     ctx.lineTo(lx - rx * 1.2, cy + ry * 1.35);
     ctx.closePath();
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, lx - rx * 1.1, cy - ry * 0.45, (rxPos - lx) + rx * 2.2, ry * 1.65, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     if (rimCol && s >= 14) {
       ctx.strokeStyle = rimCol;
       ctx.lineWidth = Math.max(0.9, 0.021 * s);
@@ -1011,6 +1133,12 @@ function drawBouncingBust(
     ctx.lineTo(lx - rxL * 1.2, cy + ry * 1.35);
     ctx.closePath();
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, lx - rxL * 1.1, cy - ry * 0.68, (rxPos - lx) + rx * 2.2, ry * 1.85, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     ctx.restore();
 
     // Taut contoured center bandeau bridge lifting smoothly into the sternum (zero flat boxy bottom!)
@@ -1053,6 +1181,12 @@ function drawBouncingBust(
     ctx.bezierCurveTo(lx - rxL * 1.02, ly + ryL * 0.36, lx - rxL * 1.04, ly - ryL * 0.14, chestX - shIn, shoulderY + 0.004 * s - shTilt);
     ctx.closePath();
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, outL, shoulderY, outR - outL, Math.max(cupBotL, cupBotR) - shoulderY + 0.02 * s, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     drawUnderbustArc('#0f172a', 0.24);
     drawFabricApex(lx - rxL * 0.08, ly + ryL * 0.08);
     drawFabricApex(rxPos + rxR * 0.08, ryPos + ryR * 0.08);
@@ -1099,16 +1233,17 @@ function drawBouncingBust(
       ctx.stroke();
     }
   } else if (topStyle === 'wrap-crisscross') {
-    // Sleek criss-cross halter neck straps curving gracefully OVER the front neck & wrapping cleanly around both sides!
+    // Sleek criss-cross halter neck straps locked strictly to curved neck-spine `napeX` & sloping collarbone (v312)!
+    const cbMidX = chestX * 0.55 + napeX * 0.45;
     const drawWrapStraps = (col, lw) => {
       ctx.strokeStyle = col;
       ctx.lineWidth = lw;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(lx + rxL * 0.14, ly - ryL * 0.56);
-      ctx.quadraticCurveTo(chestX + 0.012 * s, shoulderY + 0.025 * s, neckX + neckHalf * 0.96, napeY);
+      ctx.quadraticCurveTo(cbMidX + 0.012 * s, shoulderY + 0.022 * s + shTilt * 0.22, napeX + neckHalf * 0.80, napeY);
       ctx.moveTo(rxPos - rxR * 0.14, ryPos - ryR * 0.56);
-      ctx.quadraticCurveTo(chestX - 0.012 * s, shoulderY + 0.025 * s, neckX - neckHalf * 0.96, napeY);
+      ctx.quadraticCurveTo(cbMidX - 0.012 * s, shoulderY + 0.022 * s - shTilt * 0.22, napeX - neckHalf * 0.80, napeY);
       ctx.stroke();
     };
     if (s >= 18) drawWrapStraps('rgba(72, 28, 14, 0.22)', Math.max(1.2, 0.028 * s));
@@ -1134,6 +1269,12 @@ function drawBouncingBust(
     ctx.lineTo(lx - rxL * 1.25, ly - ryL * 1.15);
     ctx.closePath();
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, lx - rxL * 1.1, ly - ryL, rxL * 2.1, ryL * 2.2, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     // Right wrap half leaving crisp center keyhole
     ctx.beginPath();
     ctx.moveTo(rxPos - rxR * 0.18, ryPos - ryR * 1.15);
@@ -1143,6 +1284,12 @@ function drawBouncingBust(
     ctx.lineTo(rxPos + rxR * 1.25, ryPos - ryR * 1.15);
     ctx.closePath();
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, rxPos - rxR, ryPos - ryR, rxR * 2.1, ryR * 2.2, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     ctx.restore();
 
     drawUnderbustArc('#0f172a', 0.22);
@@ -1179,16 +1326,17 @@ function drawBouncingBust(
       ctx.stroke();
     }
   } else {
-    // 'triangle-halter': Curved halter strings wrapping cleanly OVER the collarbone & around both sides of the neck!
+    // 'triangle-halter': Curved halter strings locked strictly to sloping collarbone & curved neck-spine `napeX` (v312)!
+    const cbMidX = chestX * 0.62 + napeX * 0.38;
     const drawHalterStraps = (col, lw) => {
       ctx.strokeStyle = col;
       ctx.lineWidth = lw;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(lx + rxL * 0.02, ly - ryL * 0.80);
-      ctx.quadraticCurveTo(chestX - 0.072 * s, shoulderY + 0.025 * s, neckX - neckHalf * 0.94, napeY);
+      ctx.quadraticCurveTo(cbMidX - 0.068 * s, shoulderY + 0.022 * s - shTilt * 0.38, napeX - neckHalf * 0.80, napeY);
       ctx.moveTo(rxPos - rxR * 0.02, ryPos - ryR * 0.80);
-      ctx.quadraticCurveTo(chestX + 0.072 * s, shoulderY + 0.025 * s, neckX + neckHalf * 0.94, napeY);
+      ctx.quadraticCurveTo(cbMidX + 0.068 * s, shoulderY + 0.022 * s + shTilt * 0.38, napeX + neckHalf * 0.80, napeY);
       ctx.stroke();
     };
     if (s >= 18) drawHalterStraps('rgba(72, 28, 14, 0.20)', Math.max(1.15, 0.027 * s));
@@ -1214,6 +1362,12 @@ function drawBouncingBust(
     ctx.lineTo(lx - rxL * 1.25, ly - ryL * 0.12);
     ctx.closePath();
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, lx - rxL * 1.1, ly - ryL, rxL * 2.1, ryL * 2.2, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     // Right halter triangle
     ctx.beginPath();
     ctx.moveTo(rxPos - rxR * 0.04, ryPos - ryR * 1.08);
@@ -1223,6 +1377,12 @@ function drawBouncingBust(
     ctx.lineTo(rxPos + rxR * 1.25, ryPos - ryR * 0.12);
     ctx.closePath();
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, rxPos - rxR, ryPos - ryR, rxR * 2.1, ryR * 2.2, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     ctx.restore();
 
     drawUnderbustArc('#0f172a', 0.20);
@@ -1548,7 +1708,8 @@ function drawSideBouncingBust(
   bustScale = 1.0,
   isWetsuit = false,
   neckX = chestX,
-  headY = shoulderY - 0.25 * s
+  headY = shoulderY - 0.25 * s,
+  swimPattern = 'solid'
 ) {
   const cs = bustScale || prof.cupScale || 1.0;
   // Unified vertical bust bounce matching Front View 1:1 across up/down travel & elastic stretch (v311)!
@@ -1695,6 +1856,12 @@ function drawSideBouncingBust(
     );
     ctx.closePath();
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, backFarX, shoulderY, (apexX + 0.08 * s) - backFarX, (waistY - shoulderY) + 0.12 * s, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     drawSoftCupShading();
     // Crisp subtle fabric binding shadow along the sculpted open-side armhole & scooped back!
     if (s >= 16) {
@@ -1730,6 +1897,12 @@ function drawSideBouncingBust(
     ctx.quadraticCurveTo(armDipX, armDipY, neckBackX, shoulderY - 0.03 * s);
     ctx.closePath();
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, backFarX, shoulderY, (apexX + 0.08 * s) - backFarX, (waistY - shoulderY) + 0.12 * s, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     drawSoftCupShading();
     // Slim 0.018*s contoured elastic underband hugging seamlessly from curved spine all the way under the breast!
     ctx.fillStyle = rimCol || '#ffffff';
@@ -1768,6 +1941,12 @@ function drawSideBouncingBust(
     ctx.quadraticCurveTo((baseBackX + baseFrontX) * 0.5, baseY + 0.008 * s, backFarX, baseY - 0.002 * s);
     ctx.closePath();
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, backFarX, shoulderY, (apexX + 0.08 * s) - backFarX, (waistY - shoulderY) + 0.12 * s, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     drawSoftCupShading();
     // Delicate slim curved top neckline piping + snug underbust seam!
     if (rimCol && s >= 15) {
@@ -1810,6 +1989,12 @@ function drawSideBouncingBust(
     ctx.quadraticCurveTo(ribMidX, bandBackBot + 0.006 * s, backFarX, bandBackBot);
     ctx.closePath();
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, backFarX, shoulderY, (apexX + 0.08 * s) - backFarX, (waistY - shoulderY) + 0.12 * s, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     drawSoftCupShading();
     // Delicate contrast top demi-cup edge + ultra-slim curved underwire cradling the entire lower breast curve!
     if (rimCol && s >= 15) {
@@ -1828,14 +2013,15 @@ function drawSideBouncingBust(
     }
     ctx.restore();
 
-    // Tailored nearly-vertical arched shoulder strap rising directly from cup corner up over the shoulder crest!
+    // Tailored nearly-vertical arched shoulder strap locked to exact upper shoulder contour (v312)!
+    const shCrestX = chestX * 0.68 + topFrontX * 0.32;
     const drawSideBalc = (col, lw) => {
       ctx.strokeStyle = col;
       ctx.lineWidth = lw;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(strapAttachX, strapAttachY + 0.008 * s);
-      ctx.quadraticCurveTo(strapAttachX - 0.012 * s, (shoulderY + strapAttachY) * 0.5, chestX + 0.016 * s, shoulderY + 0.002 * s);
+      ctx.quadraticCurveTo(strapAttachX * 0.55 + shCrestX * 0.45, (shoulderY + strapAttachY) * 0.5, shCrestX, shoulderY - 0.004 * s);
       ctx.stroke();
     };
     if (s >= 18) drawSideBalc('rgba(72, 28, 14, 0.20)', Math.max(1.1, 0.026 * s));
@@ -1879,6 +2065,12 @@ function drawSideBouncingBust(
     ctx.quadraticCurveTo(ribMidX, bandBackBot + 0.005 * s, backFarX, bandBackBot);
     ctx.closePath();
     ctx.fill();
+    if (swimPattern && swimPattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, backFarX, shoulderY, (apexX + 0.08 * s) - backFarX, (waistY - shoulderY) + 0.12 * s, swimPattern, fillCol, rimCol, s);
+      ctx.restore();
+    }
     drawSoftCupShading();
 
     // Subtle bare upper-lateral side-boob contour shadow tucked right beside the diagonal cup edge!
@@ -1918,35 +2110,41 @@ function drawSideBouncingBust(
     }
     ctx.restore();
 
-    // Curved halter / crisscross neck strap rising smoothly from cup peak over collarbone & around the nape!
+    // Curved halter / crisscross neck strap anchored strictly to collarbone & curved neck-spine contour (v312)!
     const strapCol = isWrap ? fillCol : (rimCol || fillCol);
+    const sideNapeX = chestX + (neckX - chestX) * 0.76 - 0.030 * s;
+    const sideNapeY = Math.min(shoulderY - 0.010 * s, napeY);
+    const cbX = topFrontX * 0.58 + chestX * 0.42;
     const drawSideHalter = (col, lw) => {
       ctx.strokeStyle = col;
       ctx.lineWidth = lw;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(peakX, peakY + 0.004 * s);
-      ctx.quadraticCurveTo(chestX + 0.042 * s, shoulderY + 0.014 * s, neckX - 0.032 * s, napeY);
+      ctx.quadraticCurveTo(cbX, shoulderY + 0.012 * s, sideNapeX, sideNapeY);
       ctx.stroke();
     };
     if (s >= 18) drawSideHalter('rgba(72, 28, 14, 0.20)', Math.max(1.1, 0.025 * s));
     drawSideHalter(strapCol, Math.max(0.85, 0.018 * s));
 
-    // Delicate back tie knot & trailing twin ribbons perched cleanly on the spine silhouette!
+    // Delicate back tie knot & curved dynamic trailing ribbons reacting live to bounce sway (v312)!
     if (s >= 18) {
       const knotX = baseBackX + 0.004 * s;
       const knotY = (bandBackTop + bandBackBot) * 0.5;
+      const ribLagX = clamp(bbx * 0.85, -0.042 * s, 0.042 * s);
+      const ribLagY = clamp(bby * 0.45, -0.020 * s, 0.028 * s);
       ctx.fillStyle = rimCol || fillCol;
       ctx.beginPath();
       ctx.arc(knotX, knotY, Math.max(1.1, 0.017 * s), 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rimCol || fillCol;
       ctx.lineWidth = Math.max(0.7, 0.013 * s);
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(knotX, knotY);
-      ctx.lineTo(knotX - 0.024 * s, knotY + 0.056 * s);
+      ctx.quadraticCurveTo(knotX - 0.014 * s + ribLagX * 0.45, knotY + 0.028 * s, knotX - 0.024 * s + ribLagX, knotY + 0.056 * s + ribLagY);
       ctx.moveTo(knotX, knotY);
-      ctx.lineTo(knotX - 0.010 * s, knotY + 0.062 * s);
+      ctx.quadraticCurveTo(knotX - 0.005 * s + ribLagX * 0.45, knotY + 0.032 * s, knotX - 0.010 * s + ribLagX * 0.85, knotY + 0.062 * s + ribLagY);
       ctx.stroke();
     }
   }
@@ -2311,6 +2509,12 @@ function drawFittedFemaleBackTop(
     ctx.quadraticCurveTo(chestX - prof.bust * 0.52 * s, ly - sideRy * 0.20, chestX - neckHalf, shoulderY + 0.01 * s - shTilt * 0.4);
     ctx.closePath();
     ctx.fill();
+    if (swim.pattern && swim.pattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, outerL, shoulderY, outerR - outerL, botY - shoulderY + 0.02 * s, swim.pattern, swim.primary, swim.accent, s);
+      ctx.restore();
+    }
     // Slim curved supportive contrast underband gripping ribcage (matching Front thin underband!)
     ctx.fillStyle = swim.accent;
     ctx.beginPath();
@@ -2370,6 +2574,12 @@ function drawFittedFemaleBackTop(
     );
     ctx.closePath();
     ctx.fill();
+    if (swim.pattern && swim.pattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, outerL, Math.min(wingTopY_L, wingTopY_R) - 0.01 * s, outerR - outerL, Math.max(wingBotY_L, wingBotY_R) - Math.min(wingTopY_L, wingTopY_R) + 0.02 * s, swim.pattern, swim.primary, swim.accent, s);
+      ctx.restore();
+    }
 
     // 3. Subtle accent elastic binding + taut horizontal fabric tension creases pulling toward the center clasp!
     if (s >= 18) {
@@ -2388,44 +2598,52 @@ function drawFittedFemaleBackTop(
       ctx.stroke();
     }
 
-    // 4. Contoured lifting straps pulling upward from the band over the shoulder crest!
+    // 4. Contoured lifting straps anchored flush inside BOTH shoulders & independently bouncing curved back band (v312)!
     if (topStyle === 'balconette') {
+      const bandAttachYL = centerTopY + (cradleY_L - centerTopY) * 0.42 + 0.005 * s;
+      const bandAttachYR = centerTopY + (cradleY_R - centerTopY) * 0.42 + 0.005 * s;
+      const shTopYL = shoulderY + 0.008 * s - shTilt * 0.56;
+      const shTopYR = shoulderY + 0.008 * s + shTilt * 0.56;
       const drawBackBalc = (col, lw) => {
         ctx.strokeStyle = col;
         ctx.lineWidth = lw;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(chestX - prof.sh * 0.56 * s, shoulderY - 0.008 * s - shTilt);
-        ctx.quadraticCurveTo(ribCx - prof.bust * 0.54 * s, (shoulderY + bandCenterY) * 0.5, ribCx - prof.bust * 0.48 * s, centerTopY + 0.006 * s);
-        ctx.moveTo(chestX + prof.sh * 0.56 * s, shoulderY - 0.008 * s + shTilt);
-        ctx.quadraticCurveTo(ribCx + prof.bust * 0.54 * s, (shoulderY + bandCenterY) * 0.5, ribCx + prof.bust * 0.48 * s, centerTopY + 0.006 * s);
+        ctx.moveTo(chestX - prof.sh * 0.56 * s, shTopYL);
+        ctx.quadraticCurveTo(ribCx - prof.bust * 0.52 * s, (shTopYL + bandAttachYL) * 0.5, ribCx - prof.bust * 0.46 * s, bandAttachYL);
+        ctx.moveTo(chestX + prof.sh * 0.56 * s, shTopYR);
+        ctx.quadraticCurveTo(ribCx + prof.bust * 0.52 * s, (shTopYR + bandAttachYR) * 0.5, ribCx + prof.bust * 0.46 * s, bandAttachYR);
         ctx.stroke();
       };
       if (s >= 18) drawBackBalc('rgba(72, 28, 14, 0.20)', Math.max(1.2, 0.031 * s));
       drawBackBalc(swim.primary, Math.max(1.0, 0.023 * s));
     }
 
-    // 5. Center-back tie knot & slim hanging ribbons (or sleek clasp) right at the cinched spine dip!
+    // 5. Center-back tie knot & curved dynamic hanging ribbons reacting live to dance sway (v312)!
     ctx.fillStyle = swim.accent;
     ctx.beginPath();
     ctx.arc(ribCx, bandCenterY, Math.max(1.2, 0.023 * s), 0, Math.PI * 2);
     ctx.fill();
     if ((topStyle === 'triangle-halter' || topStyle === 'wrap-crisscross') && s >= 18) {
+      const ribLagX = clamp(bbx * 0.85, -0.045 * s, 0.045 * s);
+      const ribLagY = clamp(bby * 0.45, -0.020 * s, 0.028 * s);
       ctx.strokeStyle = swim.accent;
       ctx.lineWidth = Math.max(0.8, 0.015 * s);
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(ribCx, bandCenterY);
-      ctx.lineTo(ribCx - 0.026 * s, bandCenterY + 0.068 * s);
+      ctx.quadraticCurveTo(ribCx - 0.014 * s + ribLagX * 0.45, bandCenterY + 0.034 * s, ribCx - 0.026 * s + ribLagX, bandCenterY + 0.068 * s + ribLagY);
       ctx.moveTo(ribCx, bandCenterY);
-      ctx.lineTo(ribCx + 0.026 * s, bandCenterY + 0.068 * s);
+      ctx.quadraticCurveTo(ribCx + 0.014 * s + ribLagX * 0.45, bandCenterY + 0.034 * s, ribCx + 0.026 * s + ribLagX, bandCenterY + 0.068 * s + ribLagY);
       ctx.stroke();
     }
   }
   ctx.restore();
 
-  // 6. Back-view Halter / Wrap neck straps & crisp nape tie bow drawn OUTSIDE torso clip so they wrap
-  //    smoothly OVER the bare neck skin (and naturally UNDER back hair drawn later in drawTopsideHead)!
+  // 6. Back-view Halter / Wrap neck straps & nape tie bow anchored strictly to curved neck-spine `napeX` (v312)!
   if (!isOnePiece && (topStyle === 'triangle-halter' || topStyle === 'wrap-crisscross')) {
     const strapCol = topStyle === 'wrap-crisscross' ? swim.primary : (swim.accent || swim.primary);
+    const napeX = chestX + (neckX - chestX) * 0.72;
     const napeY = Math.min(shoulderY - 0.012 * s, headY + 0.150 * s);
     const neckHalf = 0.048 * s;
     const drawNapeLoop = (col, lw) => {
@@ -2433,26 +2651,29 @@ function drawFittedFemaleBackTop(
       ctx.lineWidth = lw;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(neckX - neckHalf, napeY - 0.008 * s);
-      ctx.quadraticCurveTo(neckX - neckHalf * 0.45, napeY + 0.014 * s, neckX, napeY + 0.012 * s);
-      ctx.quadraticCurveTo(neckX + neckHalf * 0.45, napeY + 0.014 * s, neckX + neckHalf, napeY - 0.008 * s);
+      ctx.moveTo(napeX - neckHalf, napeY - 0.008 * s);
+      ctx.quadraticCurveTo(napeX - neckHalf * 0.45, napeY + 0.014 * s, napeX, napeY + 0.012 * s);
+      ctx.quadraticCurveTo(napeX + neckHalf * 0.45, napeY + 0.014 * s, napeX + neckHalf, napeY - 0.008 * s);
       ctx.stroke();
     };
     if (s >= 18) drawNapeLoop('rgba(72, 28, 14, 0.22)', Math.max(1.1, 0.026 * s));
     drawNapeLoop(strapCol, Math.max(0.85, 0.019 * s));
-    // Crisp tiny nape tie knot + twin delicate trailing ends down the upper back!
+    // Crisp tiny nape tie knot + softly swaying twin trailing ends down the upper back!
     ctx.fillStyle = strapCol;
     ctx.beginPath();
-    ctx.arc(neckX, napeY + 0.012 * s, Math.max(1.0, 0.016 * s), 0, Math.PI * 2);
+    ctx.arc(napeX, napeY + 0.012 * s, Math.max(1.0, 0.016 * s), 0, Math.PI * 2);
     ctx.fill();
     if (s >= 18) {
+      const nLagX = clamp(bbx * 0.70, -0.036 * s, 0.036 * s);
+      const nLagY = clamp(bby * 0.35, -0.016 * s, 0.024 * s);
       ctx.strokeStyle = strapCol;
       ctx.lineWidth = Math.max(0.7, 0.013 * s);
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(neckX, napeY + 0.014 * s);
-      ctx.lineTo(neckX - 0.022 * s, napeY + 0.058 * s);
-      ctx.moveTo(neckX, napeY + 0.014 * s);
-      ctx.lineTo(neckX + 0.022 * s, napeY + 0.058 * s);
+      ctx.moveTo(napeX, napeY + 0.014 * s);
+      ctx.quadraticCurveTo(napeX - 0.012 * s + nLagX * 0.45, napeY + 0.036 * s, napeX - 0.022 * s + nLagX, napeY + 0.058 * s + nLagY);
+      ctx.moveTo(napeX, napeY + 0.014 * s);
+      ctx.quadraticCurveTo(napeX + 0.012 * s + nLagX * 0.45, napeY + 0.036 * s, napeX + 0.022 * s + nLagX, napeY + 0.058 * s + nLagY);
       ctx.stroke();
     }
   }
@@ -2671,6 +2892,13 @@ function drawFittedFemaleBottoms(
     ctx.fillStyle = swim.primary;
     traceSideGarmentPath();
     ctx.fill();
+    if (swim.pattern && swim.pattern !== 'solid') {
+      ctx.save();
+      traceSideGarmentPath();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, cheekEdgeX, Math.min(backWaistY, cinchY) - 0.02 * s, (frontPelvisX - cheekEdgeX) + 0.06 * s, (frontPelvisY - Math.min(backWaistY, cinchY)) + 0.06 * s, swim.pattern, swim.primary, swim.accent, s);
+      ctx.restore();
+    }
 
     // Clip fabric highlight & taut cinch tension lines strictly INSIDE the garment (ZERO bleed onto bare cheek!)
     if (s >= 18) {
@@ -2804,6 +3032,12 @@ function drawFittedFemaleBottoms(
       ctx.quadraticCurveTo(lxCrest + hwCrest * 0.42 + lLegPull, bhyL + 0.032 * s, lxCrest - 0.04 * s, yCrest);
       ctx.closePath();
       ctx.fill();
+      if (swim.pattern && swim.pattern !== 'solid') {
+        ctx.save();
+        ctx.clip?.();
+        drawSwimPatternOverlay(ctx, lxCrest - 0.04 * s, yCrest, (rxCrest - lxCrest) + 0.08 * s, crotchY - yCrest + 0.02 * s, swim.pattern, swim.primary, swim.accent, s);
+        ctx.restore();
+      }
 
       // Accent elastic waistband trim flush along the high-hip V curve
       ctx.strokeStyle = swim.accent;
@@ -2905,6 +3139,12 @@ function drawFittedFemaleBottoms(
     ctx.quadraticCurveTo(lxCrest + hwCrest * 0.44 + lLegPull, hipY + 0.048 * s + gby * 0.45, lxCrest - 0.04 * s, yCrest);
     ctx.closePath();
     ctx.fill();
+    if (swim.pattern && swim.pattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, lxCrest - 0.04 * s, yCrest, (rxCrest - lxCrest) + 0.08 * s, crotchY - yCrest + 0.02 * s, swim.pattern, swim.primary, swim.accent, s);
+      ctx.restore();
+    }
 
     // Accent contrast elastic waistband hugging exact hip curve
     ctx.strokeStyle = swim.accent;
@@ -2970,7 +3210,7 @@ function drawFittedFemaleBottoms(
  * Draw one articulated boardshorts leg sleeve strictly aligned along the 2-bone IK thigh vector
  * (hx, hy) -> (kx, ky), with a curved tubular cuff hem, inner shadow, outer stripe & hip stride creases!
  */
-function drawShortsLegSleeve(ctx, hx, hy, kx, ky, topHalfW, hemHalfW, lenFrac, fillCol, accentCol, sideStripeDir, s, isDarkRear = false) {
+function drawShortsLegSleeve(ctx, hx, hy, kx, ky, topHalfW, hemHalfW, lenFrac, fillCol, accentCol, sideStripeDir, s, isDarkRear = false, swimPattern = 'solid') {
   const dx = kx - hx;
   const dy = ky - hy;
   const len = Math.hypot(dx, dy) || 1;
@@ -3005,6 +3245,14 @@ function drawShortsLegSleeve(ctx, hx, hy, kx, ky, topHalfW, hemHalfW, lenFrac, f
   ctx.quadraticCurveTo(ex + ux * 0.022 * s, ey + uy * 0.022 * s, ex - nx * hemHalfW, ey - ny * hemHalfW);
   ctx.closePath();
   ctx.fill();
+  if (swimPattern && swimPattern !== 'solid') {
+    ctx.save();
+    ctx.clip?.();
+    const minX = Math.min(sx0, ex) - Math.max(topHalfW, hemHalfW);
+    const minY = Math.min(sy0, ey) - 0.04 * s;
+    drawSwimPatternOverlay(ctx, minX, minY, Math.abs(ex - sx0) + Math.max(topHalfW, hemHalfW) * 2.2, Math.abs(ey - sy0) + 0.08 * s, swimPattern, fillCol, accentCol, s);
+    ctx.restore();
+  }
 
   // Depth shading on rear/far leg in side view so scissoring legs read unmistakably in 3D!
   if (isDarkRear) {
@@ -3109,6 +3357,9 @@ function drawArticulatedMaleShorts(
       ctx.clip?.();
       ctx.fillStyle = swim.primary;
       ctx.fillRect(hipX - prof.hip * 1.5 * s, topY, prof.hip * 3.0 * s + (prof.belly || 0) * s, 0.30 * s);
+      if (swim.pattern && swim.pattern !== 'solid') {
+        drawSwimPatternOverlay(ctx, hipX - prof.hip * 1.2 * s, topY, prof.hip * 2.4 * s + (prof.belly || 0) * s, 0.28 * s, swim.pattern, swim.primary, swim.accent, s);
+      }
       ctx.fillStyle = swim.accent;
       ctx.fillRect(hipX - prof.hip * 1.5 * s, topY, prof.hip * 3.0 * s + (prof.belly || 0) * s, 0.036 * s);
       if (s >= 18) {
@@ -3129,7 +3380,7 @@ function drawArticulatedMaleShorts(
     const thighHalfW = prof.thigh * 0.72 * s;
     const hemHalfW = thighHalfW * 0.92;
     // 1. Rear/far shorts leg pivoting cleanly with back thigh (shaded for 3D depth)
-    drawShortsLegSleeve(ctx, lHipX, legHipY, lKneeX, lKneeY, thighHalfW * 0.96, hemHalfW * 0.96, 0.56, swim.primary, swim.accent, 0, s, true);
+    drawShortsLegSleeve(ctx, lHipX, legHipY, lKneeX, lKneeY, thighHalfW * 0.96, hemHalfW * 0.96, 0.56, swim.primary, swim.accent, 0, s, true, swim.pattern);
 
     // 2. Body-clipped pelvis yoke + jiggling side glute contour hugging exact waist/belly/glute!
     ctx.save();
@@ -3139,6 +3390,9 @@ function drawArticulatedMaleShorts(
     ctx.clip?.();
     ctx.fillStyle = swim.primary;
     ctx.fillRect(hipX - prof.hip * 1.55 * s, topY, prof.hip * 3.1 * s + (prof.belly || 0) * s, 0.34 * s);
+    if (swim.pattern && swim.pattern !== 'solid') {
+      drawSwimPatternOverlay(ctx, hipX - prof.hip * 1.25 * s, topY, prof.hip * 2.5 * s + (prof.belly || 0) * s, 0.32 * s, swim.pattern, swim.primary, swim.accent, s);
+    }
     // Jiggling side-glute crest highlight & under-cheek seat crease!
     if (s >= 18) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
@@ -3161,7 +3415,7 @@ function drawArticulatedMaleShorts(
     ctx.restore();
 
     // 3. Front/near shorts leg pivoting live along the forward thigh axis (with lateral center side stripe!)
-    drawShortsLegSleeve(ctx, rHipX, legHipY, rKneeX, rKneeY, thighHalfW, hemHalfW, 0.57, swim.primary, swim.accent, 2, s, false);
+    drawShortsLegSleeve(ctx, rHipX, legHipY, rKneeX, rKneeY, thighHalfW, hemHalfW, 0.57, swim.primary, swim.accent, 2, s, false, swim.pattern);
     return;
   }
 
@@ -3207,6 +3461,12 @@ function drawArticulatedMaleShorts(
     ctx.quadraticCurveTo(hipX - prof.hip * 0.46 * s, hipY + 0.095 * s, hipX - prof.hip * 1.18 * s, topY);
     ctx.closePath();
     ctx.fill();
+    if (swim.pattern && swim.pattern !== 'solid') {
+      ctx.save();
+      ctx.clip?.();
+      drawSwimPatternOverlay(ctx, hipX - prof.hip * 1.1 * s, topY, prof.hip * 2.2 * s, 0.32 * s, swim.pattern, swim.primary, swim.accent, s);
+      ctx.restore();
+    }
     if (view === 'back' && s >= 16) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
       ctx.beginPath();
@@ -3229,8 +3489,8 @@ function drawArticulatedMaleShorts(
   const thighHalfW = prof.thigh * 0.70 * s;
   const hemHalfW = thighHalfW * 0.92;
   // 1. Both boardshorts legs pivot independently with the left & right 2-bone IK thighs!
-  drawShortsLegSleeve(ctx, lHipX, legHipY, lKneeX, lKneeY, thighHalfW, hemHalfW, 0.56, swim.primary, swim.accent, -1, s, false);
-  drawShortsLegSleeve(ctx, rHipX, legHipY, rKneeX, rKneeY, thighHalfW, hemHalfW, 0.56, swim.primary, swim.accent, 1, s, false);
+  drawShortsLegSleeve(ctx, lHipX, legHipY, lKneeX, lKneeY, thighHalfW, hemHalfW, 0.56, swim.primary, swim.accent, -1, s, false, swim.pattern);
+  drawShortsLegSleeve(ctx, rHipX, legHipY, rKneeX, rKneeY, thighHalfW, hemHalfW, 0.56, swim.primary, swim.accent, 1, s, false, swim.pattern);
 
   // 2. Body-clipped pelvis yoke bridging waistband cleanly into both pivoted legs (+ independent back cheeks!)
   ctx.save();
@@ -3244,6 +3504,9 @@ function drawArticulatedMaleShorts(
   ctx.clip?.();
   ctx.fillStyle = swim.primary;
   ctx.fillRect(hipX - prof.hip * 1.35 * s, topY, prof.hip * 2.7 * s, 0.34 * s);
+  if (swim.pattern && swim.pattern !== 'solid') {
+    drawSwimPatternOverlay(ctx, hipX - prof.hip * 1.15 * s, topY, prof.hip * 2.3 * s, 0.32 * s, swim.pattern, swim.primary, swim.accent, s);
+  }
   // Sculpted independently bouncing male glute cheek highlights & lower-cheek folds in Back View!
   if (view === 'back' && s >= 16) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
@@ -3474,6 +3737,9 @@ export function drawFestiveStringLights(ctx, x0, y0, x1, y1, scale, timeSec, sag
   const bulbR = Math.max(1.8, 0.075 * scale);
   const flagH = Math.max(3.2, 0.22 * scale);
   const flagW = Math.max(2.4, 0.14 * scale);
+  const beatPhase = timeSec * (116 / 60) * Math.PI * 2;
+  const beatThump = Math.pow(0.5 + 0.5 * Math.sin(beatPhase), 4);
+  const barBeat = Math.floor(timeSec * (116 / 60));
 
   for (let i = 1; i < count; i++) {
     const t = i / count;
@@ -3493,16 +3759,17 @@ export function drawFestiveStringLights(ctx, x0, y0, x1, y1, scale, timeSec, sag
       ctx.fill();
     } else {
       ctx.fillStyle = col;
+      const onBeat = (((i >> 1) + barBeat) & 1) === 0;
+      const pulse = onBeat ? (0.72 + 0.56 * beatThump) : (0.64 + 0.22 * (1 - beatThump));
       if (scale >= 18) {
-        const pulse = 0.72 + 0.28 * Math.sin(timeSec * 4.5 + i * 1.7);
-        ctx.globalAlpha = 0.28 * pulse;
+        ctx.globalAlpha = Math.min(0.52, 0.26 * pulse);
         ctx.beginPath();
-        ctx.arc(px, py + bulbR * 0.9, bulbR * 2.1, 0, Math.PI * 2);
+        ctx.arc(px, py + bulbR * 0.9, bulbR * (1.9 + (onBeat ? beatThump * 0.65 : 0)), 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.globalAlpha = 0.95;
+      ctx.globalAlpha = Math.min(1, 0.85 + (onBeat ? beatThump * 0.15 : 0));
       ctx.beginPath();
-      ctx.arc(px, py + bulbR * 0.9, bulbR, 0, Math.PI * 2);
+      ctx.arc(px, py + bulbR * 0.9, bulbR * (onBeat ? (1 + beatThump * 0.18) : 1), 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -3580,7 +3847,7 @@ export function drawPartyGearProps(ctx, x, groundY, scale, timeSec, mode = 'part
     ctx.ellipse(0.06 * scale, 0.02 * scale, 0.72 * scale, 0.1 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const beat = Math.abs(Math.sin(timeSec * 6.8));
+    const beat = Math.pow(0.5 + 0.5 * Math.sin(timeSec * (116 / 60) * Math.PI * 2), 4);
     if (partyImg) {
       const pw = 1.48 * scale;
       const ph = pw * ((partyImg.naturalHeight || partyImg.height) / Math.max(1, partyImg.naturalWidth || partyImg.width));
@@ -3724,7 +3991,9 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
   const shadeKind = acc === 'cat-eye' || acc === 'aviators' || acc === 'sport-wrap'
     ? acc
     : (!isMale ? 'cat-eye' : 'aviators');
-  const wearForeheadMask = isGearZip || isGearTank || acc === 'dive-mask';
+  const wearForeheadMask = isGearZip || isGearTank || acc === 'dive-mask' || acc === 'snorkel';
+  const wearSnorkel = acc === 'snorkel' && !isGearReady;
+  const wearVisorCap = acc === 'visor-cap' && !isGearReady;
   const hairPool = isMale ? MALE_HAIR_STYLES : FEMALE_HAIR_STYLES;
   const hairStyle = (typeof explicitHairStyle === 'string' && hairPool.includes(explicitHairStyle))
     ? explicitHairStyle
@@ -4026,7 +4295,7 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
         ctx.fill();
       }
     }
-    // Back-view accessories: Dive Mask silicone strap OR Resort Sun Hat!
+    // Back-view accessories: Dive Mask silicone strap, Snorkel tube, Visor Cap, OR Resort Sun Hat!
     if (wearForeheadMask) {
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = Math.max(1.4, 0.036 * s);
@@ -4034,6 +4303,29 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       ctx.moveTo(hx - hRx * 1.06, headY - 0.025 * s);
       ctx.quadraticCurveTo(hx, headY + 0.008 * s, hx + hRx * 1.06, headY - 0.025 * s);
       ctx.stroke();
+    }
+    if (wearSnorkel) {
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = Math.max(1.6, 0.036 * s);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(hx + hRx * 0.96, headY + hRy * 0.36);
+      ctx.quadraticCurveTo(hx + hRx * 1.24, headY + 0.01 * s, hx + hRx * 1.18, headY - hRy * 1.38);
+      ctx.stroke();
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = Math.max(1.7, 0.038 * s);
+      ctx.beginPath();
+      ctx.moveTo(hx + hRx * 1.18, headY - hRy * 1.10);
+      ctx.lineTo(hx + hRx * 1.18, headY - hRy * 1.44);
+      ctx.stroke();
+    }
+    if (wearVisorCap) {
+      ctx.fillStyle = swim.primary;
+      ctx.beginPath();
+      ctx.roundRect(hx - hRx * 1.08, headY - hRy * 0.72, hRx * 2.16, 0.048 * s, 0.018 * s);
+      ctx.fill();
+      ctx.fillStyle = swim.accent;
+      ctx.fillRect(hx - hRx * 0.32, headY - hRy * 0.66, hRx * 0.64, 0.020 * s);
     }
     if (allowSunHat) {
       ctx.fillStyle = '#fde68a';
@@ -4167,6 +4459,33 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       ctx.roundRect(hx - hRx * 0.76, headY - hRy * 0.92, hRx * 1.52, 0.068 * s, 0.022 * s);
       ctx.fill();
       ctx.stroke();
+    }
+    if (wearSnorkel) {
+      // Curved J-tube snorkel clipped to the left temple rising above crown with high-vis tip!
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = Math.max(1.6, 0.036 * s);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(hx - hRx * 0.35, headY + hRy * 0.44);
+      ctx.quadraticCurveTo(hx - hRx * 1.24, headY + hRy * 0.42, hx - hRx * 1.18, headY - hRy * 1.38);
+      ctx.stroke();
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = Math.max(1.7, 0.038 * s);
+      ctx.beginPath();
+      ctx.moveTo(hx - hRx * 1.18, headY - hRy * 1.08);
+      ctx.lineTo(hx - hRx * 1.18, headY - hRy * 1.44);
+      ctx.stroke();
+    }
+    if (wearVisorCap) {
+      // Open-crown sporty beach visor leaving hair & buns visible above the headband!
+      ctx.fillStyle = swim.primary;
+      ctx.beginPath();
+      ctx.roundRect(hx - hRx * 1.08, headY - hRy * 0.74, hRx * 2.16, 0.048 * s, 0.018 * s);
+      ctx.fill();
+      ctx.fillStyle = swim.accent;
+      ctx.beginPath();
+      ctx.ellipse(hx, headY - hRy * 0.48, hRx * 1.18, 0.036 * s, 0, Math.PI, 0);
+      ctx.fill();
     }
 
     // Selectable resort shades ('cat-eye' | 'aviators' | 'sport-wrap') OR refined expressive eyes & brows
@@ -4397,6 +4716,31 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
     ctx.fillStyle = swim.primary;
     ctx.fillRect(hx - 0.115 * s, headY - hRy * 1.0, 0.23 * s, 0.032 * s);
   }
+  if (wearVisorCap) {
+    ctx.fillStyle = swim.primary;
+    ctx.beginPath();
+    ctx.roundRect(hx - hRx * 0.96, headY - hRy * 0.74, hRx * 1.96, 0.048 * s, 0.018 * s);
+    ctx.fill();
+    ctx.fillStyle = swim.accent;
+    ctx.beginPath();
+    ctx.roundRect(hx + hRx * 0.42, headY - hRy * 0.62, hRx * 1.25, 0.036 * s, 0.016 * s);
+    ctx.fill();
+  }
+  if (wearSnorkel) {
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = Math.max(1.6, 0.036 * s);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(hx + hRx * 0.72, headY + hRy * 0.44);
+    ctx.quadraticCurveTo(hx + hRx * 0.12, headY + hRy * 0.44, hx + hRx * 0.02, headY - hRy * 1.38);
+    ctx.stroke();
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = Math.max(1.7, 0.038 * s);
+    ctx.beginPath();
+    ctx.moveTo(hx + hRx * 0.02, headY - hRy * 1.08);
+    ctx.lineTo(hx + hRx * 0.02, headY - hRy * 1.44);
+    ctx.stroke();
+  }
 
   if (wearShades) {
     ctx.fillStyle = shadeKind === 'sport-wrap' ? '#0ea5e9' : '#0f172a';
@@ -4427,6 +4771,61 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       ctx.stroke();
     }
   }
+}
+
+const LEI_PETAL_COLS = Object.freeze(['#fb7185', '#fef08a', '#f472b6', '#ffffff', '#fb923c', '#38bdf8']);
+
+/**
+ * Draw a vibrant tropical hibiscus/plumeria Flower Lei garland draped along the moving
+ * collarbone & shoulder contour (v312), swaying subtly with live secondary bounce physics!
+ */
+function drawTopsideFlowerLei(ctx, view, chestX, neckX, shoulderY, shTilt, prof, s, bbx = 0, bby = 0) {
+  if (s < 14) return;
+  const isSide = view === 'side';
+  const swayX = clamp(bbx * 0.35, -0.024 * s, 0.024 * s);
+  const swayY = clamp(bby * 0.28, -0.018 * s, 0.022 * s);
+  const r = Math.max(1.6, 0.032 * s);
+  const napeX = chestX + (neckX - chestX) * 0.65;
+  ctx.save();
+  if (isSide) {
+    const pts = 7;
+    for (let i = 0; i < pts; i++) {
+      const t = i / (pts - 1);
+      const px = (napeX - 0.06 * s) + (0.20 * s) * t + swayX * t;
+      const py = shoulderY + 0.012 * s + Math.sin(t * Math.PI * 0.85) * 0.13 * s + swayY * t;
+      ctx.fillStyle = LEI_PETAL_COLS[i % LEI_PETAL_COLS.length];
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (s >= 22) {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(px, py, r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else {
+    const halfW = Math.min(prof.sh * 0.56, 0.16) * s;
+    const dropY = view === 'back' ? 0.105 * s : 0.165 * s;
+    const pts = 9;
+    for (let i = 0; i < pts; i++) {
+      const u = (i / (pts - 1)) * 2 - 1; // -1 .. +1
+      const depth = 1 - u * u;
+      const px = napeX + u * halfW + swayX * depth;
+      const py = shoulderY + 0.016 * s + u * shTilt * 0.52 + depth * dropY + swayY * depth;
+      ctx.fillStyle = LEI_PETAL_COLS[i % LEI_PETAL_COLS.length];
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (s >= 22) {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(px, py, r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
 }
 
 // Zero-allocation scratch pose for 2-pass depth-sorted arm layering (far/back arms -> torso -> near/front arms)
@@ -5544,6 +5943,12 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
           ctx.lineTo(hipShiftX - prof.hip * 0.90 * s, hipY - 0.04 * s);
           ctx.closePath();
           ctx.fill();
+          if (swim.pattern && swim.pattern !== 'solid') {
+            ctx.save();
+            ctx.clip?.();
+            drawSwimPatternOverlay(ctx, chestShiftX - prof.sh * 0.90 * s, shoulderY, prof.sh * 1.6 * s, hipY - shoulderY, swim.pattern, swim.primary, swim.accent, s);
+            ctx.restore();
+          }
           ctx.fillStyle = swim.accent;
           ctx.fillRect(chestShiftX - prof.bust * 0.14 * s, shoulderY + 0.17 * s, prof.bust * 0.46 * s, 0.032 * s);
           ctx.restore();
@@ -5560,6 +5965,9 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
           ctx.save();
           traceSideMaleTorso(ctx, shoulderY, waistY, hipY, prof, s, chestShiftX, hipShiftX, gbx, gby);
           ctx.clip?.();
+          if (swim.pattern && swim.pattern !== 'solid') {
+            drawSwimPatternOverlay(ctx, chestShiftX - prof.sh * 0.9 * s, shoulderY, prof.sh * 1.8 * s, hipY - shoulderY, swim.pattern, swim.primary, swim.accent, s);
+          }
           ctx.fillStyle = swim.accent;
           ctx.fillRect(chestShiftX - prof.bust * 1.1 * s, shoulderY + 0.16 * s, prof.bust * 2.4 * s, 0.060 * s);
           ctx.restore();
@@ -5620,6 +6028,9 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
           ctx.save();
           traceMaleTorso(ctx, shoulderY, waistY, hipY, prof, s, chestShiftX, hipShiftX, shTilt, gbx, gby);
           ctx.clip?.();
+          if (swim.pattern && swim.pattern !== 'solid') {
+            drawSwimPatternOverlay(ctx, chestShiftX - prof.sh * 1.1 * s, shoulderY, prof.sh * 2.2 * s, hipY - shoulderY, swim.pattern, swim.primary, swim.accent, s);
+          }
           ctx.fillStyle = swim.accent;
           ctx.fillRect(chestShiftX - prof.bust * 1.2 * s, shoulderY + 0.16 * s, prof.bust * 2.4 * s, 0.058 * s);
           ctx.restore();
@@ -5685,6 +6096,12 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
           ctx.quadraticCurveTo(midX - prof.waist * 1.02 * s, waistY, chestShiftX - prof.sh * 0.94 * s, shoulderY + 0.01 * s - shTilt);
           ctx.closePath();
           ctx.fill();
+          if (swim.pattern && swim.pattern !== 'solid') {
+            ctx.save();
+            ctx.clip?.();
+            drawSwimPatternOverlay(ctx, chestShiftX - prof.sh * 1.05 * s, shoulderY, prof.sh * 1.1 * s, hipY - shoulderY, swim.pattern, swim.primary, swim.accent, s);
+            ctx.restore();
+          }
           // Right shirt panel
           ctx.beginPath();
           ctx.moveTo(chestShiftX + prof.sh * 0.94 * s, shoulderY + 0.01 * s + shTilt);
@@ -5695,6 +6112,12 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
           ctx.quadraticCurveTo(midX + prof.waist * 1.02 * s, waistY, chestShiftX + prof.sh * 0.94 * s, shoulderY + 0.01 * s + shTilt);
           ctx.closePath();
           ctx.fill();
+          if (swim.pattern && swim.pattern !== 'solid') {
+            ctx.save();
+            ctx.clip?.();
+            drawSwimPatternOverlay(ctx, chestShiftX, shoulderY, prof.sh * 1.1 * s, hipY - shoulderY, swim.pattern, swim.primary, swim.accent, s);
+            ctx.restore();
+          }
           // Angled camp-collar lapel folds + subtle chest pocket accents
           if (s >= 18) {
             ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
@@ -5719,6 +6142,9 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
           ctx.save();
           traceMaleTorso(ctx, shoulderY, waistY, hipY, prof, s, chestShiftX, hipShiftX, shTilt, gbx, gby);
           ctx.clip?.();
+          if (swim.pattern && swim.pattern !== 'solid') {
+            drawSwimPatternOverlay(ctx, chestShiftX - prof.sh * 1.1 * s, shoulderY, prof.sh * 2.2 * s, hipY - shoulderY, swim.pattern, swim.primary, swim.accent, s);
+          }
           ctx.fillStyle = swim.accent;
           ctx.fillRect(chestShiftX - prof.bust * 1.2 * s, shoulderY + 0.16 * s, prof.bust * 2.4 * s, 0.060 * s);
           ctx.restore();
@@ -5782,7 +6208,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
           lHipX, rHipX, lKneeX, rKneeX, prof, s, bbx, bby, gbx, gby, gTilt, shTilt,
           swim, skin, topStyle, false
         );
-        drawSideBouncingBust(ctx, chestShiftX, hipShiftX, shoulderY, waistY, prof, s, bbx, bby, swim.primary, swim.accent, skin, topStyle, bustScale, false, neckX, headY);
+        drawSideBouncingBust(ctx, chestShiftX, hipShiftX, shoulderY, waistY, prof, s, bbx, bby, swim.primary, swim.accent, skin, topStyle, bustScale, false, neckX, headY, swim.pattern);
       } else {
         // Side-profile designer high-cut monokini one-piece: torso-clipped waist seam (zero overhang!)
         const midX = (chestShiftX + hipShiftX) * 0.5;
@@ -5794,7 +6220,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
           lHipX, rHipX, lKneeX, rKneeX, prof, s, bbx, bby, gbx, gby, gTilt, shTilt,
           swim, skin, topStyle, true
         );
-        drawSideBouncingBust(ctx, chestShiftX, hipShiftX, shoulderY, waistY, prof, s, bbx, bby, swim.primary, swim.accent, skin, topStyle, bustScale, false, neckX, headY);
+        drawSideBouncingBust(ctx, chestShiftX, hipShiftX, shoulderY, waistY, prof, s, bbx, bby, swim.primary, swim.accent, skin, topStyle, bustScale, false, neckX, headY, swim.pattern);
         ctx.save();
         traceSideCurvyTorso(ctx, shoulderY, waistY, hipY, prof, s, chestShiftX, hipShiftX, bbx, bby, gbx, gby);
         ctx.clip?.();
@@ -5935,7 +6361,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
           lHipX, rHipX, lKneeX, rKneeX, prof, s, bbx, bby, gbx, gby, gTilt, shTilt,
           swim, skin, topStyle, false
         );
-        drawBouncingBust(ctx, chestShiftX, hipShiftX, shoulderY, waistY, prof, s, bbx, bby, bTilt, swim.primary, swim.accent, skin, topStyle, bustScale, false, shTilt, neckX, headY, _bustIndep);
+        drawBouncingBust(ctx, chestShiftX, hipShiftX, shoulderY, waistY, prof, s, bbx, bby, bTilt, swim.primary, swim.accent, skin, topStyle, bustScale, false, shTilt, neckX, headY, _bustIndep, swim.pattern);
       } else {
         // Designer high-cut French-leg deep-V plunge monokini one-piece clipped strictly to exact torso!
         const fhx = hipShiftX + gbx * 0.58;
@@ -5955,6 +6381,12 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
         ctx.quadraticCurveTo(eCrest.leftX + eCrest.halfW * 0.44, fhy + 0.048 * s, eCrest.leftX - 0.06 * s, eCrest.y);
         ctx.closePath();
         ctx.fill();
+        if (swim.pattern && swim.pattern !== 'solid') {
+          ctx.save();
+          ctx.clip?.();
+          drawSwimPatternOverlay(ctx, chestShiftX - prof.hip * 1.15 * s, shoulderY, prof.hip * 2.3 * s, (hipY - shoulderY) + 0.18 * s, swim.pattern, swim.primary, swim.accent, s);
+          ctx.restore();
+        }
         // Sleek torso-clipped waist trim hugging exact waist curve (zero overhang!)
         ctx.strokeStyle = swim.accent;
         ctx.lineWidth = Math.max(1.0, 0.026 * s);
@@ -5969,9 +6401,14 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
           swim, skin, topStyle, true
         );
         drawFemaleTorsoLandmarks(ctx, chestShiftX, hipShiftX, shoulderY, waistY, hipY, prof, s, skinShade, false);
-        drawBouncingBust(ctx, chestShiftX, hipShiftX, shoulderY, waistY, prof, s, bbx, bby, bTilt, swim.primary, swim.accent, skin, 'plunge-onepiece', bustScale, false, shTilt, neckX, headY, _bustIndep);
+        drawBouncingBust(ctx, chestShiftX, hipShiftX, shoulderY, waistY, prof, s, bbx, bby, bTilt, swim.primary, swim.accent, skin, 'plunge-onepiece', bustScale, false, shTilt, neckX, headY, _bustIndep, swim.pattern);
       }
     }
+  }
+
+  // 4b-2. Tropical Flower Lei accessory draped around collarbone/shoulders (v312)!
+  if (!isGearReady && spec.accessory === 'flower-lei') {
+    drawTopsideFlowerLei(ctx, view, chestShiftX, neckX, shoulderY, shTilt, prof, s, bbx, bby);
   }
 
   // 4c. Pass 2: Front/Near-Layer Articulated Arms (drawn cleanly OVER torso, BEFORE head/hair!)
@@ -6958,10 +7395,11 @@ export function drawShipwreckTopsideCrowd(ctx, boatX, visX0, visX1, toScreenX, t
       if (!renderer?._isInWaterDive) {
         const playerBoatX = bx - bw * 0.34;
         const playerBoatY = by + sternPlatY - scale * 0.04;
+        const dockMove = getHomeDockAvatarDance();
         drawTopsidePerson(ctx, playerBoatX, playerBoatY, scale * 0.94, timeSec, buildTopsideSpecFromAvatar(null, {
           id: 777002,
           role: 'party-dance',
-          danceMove: 'kpop-hip-sway',
+          danceMove: dockMove,
           view: 'front',
           seed: 11,
           facing: 1,
@@ -6974,7 +7412,7 @@ export function drawShipwreckTopsideCrowd(ctx, boatX, visX0, visX1, toScreenX, t
           drawTopsidePerson(ctx, bpx, playerBoatY, scale * 0.90, timeSec, buildTopsideSpecFromAvatar(buildSquadMemberAvatar(buddy, si), {
             id: 777040 + si,
             role: 'party-dance',
-            danceMove: si === 0 ? 'kpop-hip-sway' : 'disco',
+            danceMove: dockMove,
             view: 'front',
             seed: 14 + si * 3,
             facing: -1,
@@ -7092,10 +7530,11 @@ export function drawAllSiteTopsidePeople(renderer, ctx, visX0, visX1, toScreenX,
       );
       if (!dockJumpPlayed && !renderer?._isInWaterDive && inVis(waterLeft + 1.65)) {
         const px = toScreenX(waterLeft + 1.65);
+        const dockMove = getHomeDockAvatarDance();
         drawTopsidePerson(ctx, px, dockEdgeY, scale * 0.96, timeSec, buildTopsideSpecFromAvatar(null, {
           id: 777003,
           role: 'party-dance',
-          danceMove: 'kpop-hip-sway',
+          danceMove: dockMove,
           view: 'front',
           seed: 11,
           facing: 1,
@@ -7108,7 +7547,7 @@ export function drawAllSiteTopsidePeople(renderer, ctx, visX0, visX1, toScreenX,
           drawTopsidePerson(ctx, bpx, dockEdgeY, scale * 0.92, timeSec, buildTopsideSpecFromAvatar(buildSquadMemberAvatar(buddy, si), {
             id: 777060 + si,
             role: 'party-dance',
-            danceMove: si === 0 ? 'kpop-hip-sway' : 'disco',
+            danceMove: dockMove,
             view: 'front',
             seed: 14 + si * 3,
             facing: 1,

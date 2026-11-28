@@ -1706,3 +1706,95 @@ test('v221 GitHub Cloud Save explicit reset overwrites Private Gist cleanly with
   assert.equal(Object.keys(persisted.logbook.cleared).length, 0);
   assert.deepEqual(persisted.ghosts, {});
 });
+
+test('LAN server sanitizes and relays custom player avatar in room_update and peer_state (v312)', async () => {
+  const port = 3489;
+  const proc = spawn(process.execPath, ['server.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: { ...process.env, PORT: String(port) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Server start timeout')), 5000);
+      proc.stdout.on('data', (chunk) => {
+        if (chunk.toString().includes('LAN Server Ready')) {
+          clearTimeout(timeout);
+          resolve();
+        }
+      });
+      proc.stderr.on('data', (chunk) => {
+        clearTimeout(timeout);
+        reject(new Error(chunk.toString()));
+      });
+    });
+
+    const host = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const guest = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const nextMsg = (ws, pred) =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          ws.off('message', handler);
+          reject(new Error('Timed out waiting for WS message'));
+        }, 4000);
+        const handler = (raw) => {
+          const msg = JSON.parse(raw.toString());
+          if (pred(msg)) {
+            clearTimeout(timer);
+            ws.off('message', handler);
+            resolve(msg);
+          }
+        };
+        ws.on('message', handler);
+      });
+
+    await Promise.all([nextMsg(host, (m) => m.type === 'welcome'), nextMsg(guest, (m) => m.type === 'welcome')]);
+    host.send(JSON.stringify({ type: 'create_room', name: 'Host', levelId: 'level1', maxPlayers: 4 }));
+    const joinedHost = await nextMsg(host, (m) => m.type === 'room_joined');
+    guest.send(JSON.stringify({ type: 'join_room', code: joinedHost.room.code, name: 'Guest' }));
+    await nextMsg(guest, (m) => m.type === 'room_joined');
+
+    const updP = nextMsg(
+      guest,
+      (m) => m.type === 'room_update' && m.room?.players?.some((p) => p.name === 'Host' && p.avatar?.swimPattern === 'sunset')
+    );
+    host.send(JSON.stringify({
+      type: 'set_player_status',
+      avatar: {
+        configured: true,
+        gender: 'female',
+        bodyType: 'voluptuous',
+        skinIdx: 2,
+        hairIdx: 4,
+        hairStyle: 'ponytail',
+        topStyle: 'balconette',
+        swimIdx: 1,
+        swimPattern: 'sunset',
+        accessory: 'flower-lei',
+      },
+    }));
+    const upd = await updP;
+    const hostEntry = upd.room.players.find((p) => p.name === 'Host');
+    assert.ok(hostEntry?.avatar, 'Host avatar should be relayed in room_update');
+    assert.equal(hostEntry.avatar.swimPattern, 'sunset');
+    assert.equal(hostEntry.avatar.accessory, 'flower-lei');
+
+    const peerP = nextMsg(guest, (m) => m.type === 'peer_state' && m.state?.avatar?.swimPattern === 'metallic');
+    host.send(JSON.stringify({
+      type: 'player_state',
+      state: {
+        x: 10, y: 5, vx: 1, vy: 0, angle: 0, depthM: 5,
+        avatar: { configured: true, gender: 'male', swimPattern: 'metallic', accessory: 'snorkel' },
+      },
+    }));
+    const peerMsg = await peerP;
+    assert.equal(peerMsg.state.avatar.gender, 'male');
+    assert.equal(peerMsg.state.avatar.swimPattern, 'metallic');
+    assert.equal(peerMsg.state.avatar.accessory, 'snorkel');
+
+    host.close();
+    guest.close();
+  } finally {
+    proc.kill();
+  }
+});

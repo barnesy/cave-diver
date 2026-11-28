@@ -14944,7 +14944,7 @@ test('v308 hair/ribbon spring physics, avatar accessories, underwater hair/skin 
   const { createEmptyLogbook, recordVictoryPhotoInLogbook } = await import('../public/js/game/logbookModel.js');
   const { renderVictoryPhotoFrame } = await import('../public/js/ui/victoryPhotoController.js');
 
-  assert.equal(AVATAR_ACCESSORIES.length, 6);
+  assert.ok(AVATAR_ACCESSORIES.length >= 6);
   assert.ok(AVATAR_SKIN_PRESETS.length >= 6);
   assert.ok(AVATAR_HAIR_PRESETS.length >= 8);
 
@@ -15041,4 +15041,93 @@ test('v308 hair/ribbon spring physics, avatar accessories, underwater hair/skin 
   }
   assert.equal(book.victoryPhotos.length, 6);
   assert.equal(book.victoryPhotos[0].id, 'vp-8');
+});
+
+test('v312 swimwear patterns, extra beach cosmetics, contoured strings & interactive Home dock dance cycle', async () => {
+  const {
+    AVATAR_SWIM_PATTERNS,
+    AVATAR_ACCESSORIES,
+    HOME_DOCK_DANCES,
+    normalizePlayerAvatar,
+    buildTopsideSpecFromAvatar,
+    cycleHomeDockAvatarDance,
+    getHomeDockAvatarDance,
+  } = await import('../public/js/game/playerAvatar.js');
+  const {
+    drawTopsidePerson,
+    drawFestiveStringLights,
+    drawPartyGearProps,
+  } = await import('../public/js/game/renderers/topsidePeopleRenderer.js');
+  const { P2pRoomCoordinator } = await import('../public/js/net/p2pRoomHost.js');
+
+  assert.equal(AVATAR_SWIM_PATTERNS.length, 6);
+  assert.ok(AVATAR_ACCESSORIES.some((a) => a.id === 'flower-lei'));
+  assert.ok(AVATAR_ACCESSORIES.some((a) => a.id === 'snorkel'));
+  assert.ok(AVATAR_ACCESSORIES.some((a) => a.id === 'visor-cap'));
+
+  // Interactive Home dock dance cycling
+  const d0 = getHomeDockAvatarDance();
+  const d1 = cycleHomeDockAvatarDance();
+  assert.notEqual(d1.id, d0);
+  assert.equal(getHomeDockAvatarDance(), d1.id);
+  assert.ok(HOME_DOCK_DANCES.length >= 6);
+
+  // Render all 6 patterns, all 3 new cosmetics, and string-bearing tops across Front/Side/Back during dynamic dances
+  let ops = 0;
+  const mockCtx = {
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, clip() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {},
+    fill() { ops++; }, stroke() { ops++; }, fillRect() { ops++; }, strokeRect() { ops++; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+
+  for (const pat of AVATAR_SWIM_PATTERNS) {
+    const avF = normalizePlayerAvatar({
+      configured: true,
+      gender: 'female',
+      bodyType: 'hourglass',
+      topStyle: 'triangle-halter',
+      swimPattern: pat.id,
+      accessory: 'flower-lei',
+    });
+    const avM = normalizePlayerAvatar({
+      configured: true,
+      gender: 'male',
+      bodyType: 'athletic-m',
+      swimIdx: 2,
+      swimPattern: pat.id,
+      accessory: 'snorkel',
+    });
+    assert.equal(buildTopsideSpecFromAvatar(avF).customSwim.pattern, pat.id);
+    for (const view of ['front', 'side', 'back']) {
+      drawTopsidePerson(mockCtx, 120, 220, 48, 1.35, buildTopsideSpecFromAvatar(avF, { id: 901, role: 'party-dance', danceMove: 'twerk', view, seed: 3 }));
+      drawTopsidePerson(mockCtx, 220, 220, 48, 1.35, buildTopsideSpecFromAvatar(avM, { id: 902, role: 'party-dance', danceMove: 'disco', view, seed: 4 }));
+    }
+  }
+  for (const topStyle of ['triangle-halter', 'balconette', 'wrap-crisscross']) {
+    for (const acc of ['flower-lei', 'snorkel', 'visor-cap']) {
+      const av = normalizePlayerAvatar({ configured: true, gender: 'female', topStyle, accessory: acc, swimPattern: 'tropical' });
+      for (const view of ['front', 'side', 'back']) {
+        drawTopsidePerson(mockCtx, 160, 240, 52, 2.1, buildTopsideSpecFromAvatar(av, { id: 903, role: 'party-dance', danceMove: 'kpop-hip-sway', view, seed: 5 }));
+      }
+    }
+  }
+  drawFestiveStringLights(mockCtx, 10, 40, 320, 40, 42, 1.03);
+  drawPartyGearProps(mockCtx, 100, 180, 42, 1.03, 'party');
+  assert.ok(ops > 1500, `Expected rich v312 pattern/cosmetic/string render ops, got ${ops}`);
+
+  // P2P room coordinator sanitizes and relays player avatar in room_update & peer_state
+  const coord = new P2pRoomCoordinator({ code: 'AVTR', hostId: 'h1', hostName: 'Host' });
+  const received = [];
+  coord.bindPlayerSender('h1', (m) => received.push(m));
+  coord.handleMessage('h1', {
+    type: 'set_player_status',
+    avatar: { configured: true, gender: 'female', bodyType: 'hourglass', swimPattern: 'tropical', accessory: 'flower-lei', skinIdx: 2, hairIdx: 3, swimIdx: 1 },
+  });
+  const roomUpd = received.find((m) => m.type === 'room_update');
+  assert.ok(roomUpd, 'Expected room_update after avatar set_player_status');
+  assert.equal(roomUpd.room.players[0].avatar.swimPattern, 'tropical');
+  assert.equal(roomUpd.room.players[0].avatar.accessory, 'flower-lei');
 });

@@ -819,7 +819,9 @@ export function drawPartyDiveBoatEnhancements(ctx, cx, surfY, bw, bh, scale, tim
   if (!Number.isFinite(cx) || !Number.isFinite(surfY)) return;
   const isPhotoBoat = Boolean(opts?.isPhotoBoat);
   const s = scale;
-  const beat = Math.pow(0.5 + 0.5 * Math.sin(timeSec * (116 / 60) * Math.PI * 2), 2);
+  const beatPhase = timeSec * (116 / 60) * Math.PI * 2;
+  const beat = Math.pow(0.5 + 0.5 * Math.sin(beatPhase), 4);
+  const barBeat = Math.floor(timeSec * (116 / 60));
   ctx.save();
 
   const bulbCols = ['#fef08a', '#fb7185', '#38bdf8', '#4ade80', '#facc15', '#f472b6'];
@@ -852,11 +854,12 @@ export function drawPartyDiveBoatEnhancements(ctx, cx, surfY, bw, bh, scale, tim
         const t = (i + 0.5) / count;
         const bx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mx + t * t * x1;
         const by = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * my + t * t * y1;
-        const glow = 0.68 + 0.32 * Math.sin(timeSec * 5 + i * 1.1 + sp);
+        const isOnBeat = ((i + sp + barBeat) & 1) === 0;
+        const glow = Math.min(1, 0.58 + (isOnBeat ? beat * 0.42 : (1 - beat) * 0.24) + hypeEnergy * 0.14);
         ctx.fillStyle = bulbCols[(i + sp * 3) % bulbCols.length];
         ctx.globalAlpha = glow;
         ctx.beginPath();
-        ctx.arc(bx, by + s * 0.035, Math.max(1.7, s * (0.065 + hypeEnergy * 0.02)), 0, Math.PI * 2);
+        ctx.arc(bx, by + s * 0.035, Math.max(1.7, s * (0.062 + (isOnBeat ? beat * 0.022 : 0) + hypeEnergy * 0.02)), 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -905,11 +908,12 @@ export function drawPartyDiveBoatEnhancements(ctx, cx, surfY, bw, bh, scale, tim
     const t = (i + 0.5) / count;
     const bx = x0 + (x1 - x0) * t;
     const by = (1 - t) * (1 - t) * (deckY - bh * 0.22) + 2 * (1 - t) * t * yTop + t * t * (deckY - bh * 0.22);
-    const glow = 0.68 + 0.32 * Math.sin(timeSec * 5 + i * 1.1);
+    const isOnBeat = ((i + barBeat) & 1) === 0;
+    const glow = Math.min(1, 0.58 + (isOnBeat ? beat * 0.42 : (1 - beat) * 0.24) + hypeEnergy * 0.14);
     ctx.fillStyle = bulbCols[i % bulbCols.length];
     ctx.globalAlpha = glow;
     ctx.beginPath();
-    ctx.arc(bx, by + s * 0.04, Math.max(1.8, s * (0.075 + hypeEnergy * 0.025)), 0, Math.PI * 2);
+    ctx.arc(bx, by + s * 0.04, Math.max(1.8, s * (0.070 + (isOnBeat ? beat * 0.024 : 0) + hypeEnergy * 0.025)), 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;

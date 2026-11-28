@@ -41,7 +41,7 @@ const nowMs = () => (typeof performance !== 'undefined' && performance.now ? per
 let trysteroModulePromise = null;
 function loadTrystero() {
   if (!trysteroModulePromise) {
-    trysteroModulePromise = import('../vendor/trystero-nostr.min.js?v=311');
+    trysteroModulePromise = import('../vendor/trystero-nostr.min.js?v=312');
   }
   return trysteroModulePromise;
 }
@@ -1429,7 +1429,10 @@ export class LanClient {
             if (existingPeer && rp.connected && existingPeer._wasDisconnected) {
               existingPeer._rxSeq = 0;
             }
-            if (existingPeer) existingPeer._wasDisconnected = !rp.connected;
+            if (existingPeer) {
+              existingPeer._wasDisconnected = !rp.connected;
+              if (rp.avatar) existingPeer.avatar = rp.avatar;
+            }
           }
           for (const pid of this.peers.keys()) {
             if (!activeIds.has(pid)) this.peers.delete(pid);
@@ -1501,6 +1504,7 @@ export class LanClient {
               dpvActive: Boolean(msg.state.dpvActive),
               dpvThrusting: Boolean(msg.state.dpvThrusting),
               livery: msg.state.livery || null,
+              avatar: msg.state.avatar || this.room?.players?.find?.((rp) => rp.id === pid)?.avatar || null,
               targetX: msg.state.x,
               targetY: msg.state.y,
               targetAngle: msg.state.angle,
@@ -1535,6 +1539,7 @@ export class LanClient {
             p.dpvActive = Boolean(msg.state.dpvActive);
             p.dpvThrusting = Boolean(msg.state.dpvThrusting);
             if (msg.state.livery !== undefined) p.livery = msg.state.livery || null;
+            if (msg.state.avatar !== undefined) p.avatar = msg.state.avatar || null;
             p.vx = msg.state.vx;
             p.vy = msg.state.vy;
             p.gasId = msg.state.gasId;
