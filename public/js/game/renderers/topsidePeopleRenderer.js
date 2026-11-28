@@ -2009,26 +2009,26 @@ function getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby,
   const rawLy = indep ? indep.bLy : (bby - bTilt);
   const rawRx = indep ? indep.bRx : bbx;
   const rawRy = indep ? indep.bRy : (bby + bTilt);
-  // Gravity-weighted downward bounce travel so boobs hang & bounce naturally lower on the mid-lower ribcage (v309)!
-  const vBounceL = clamp(rawLy * 0.54, -0.024 * s, 0.044 * s);
-  const vBounceR = clamp(rawRy * 0.54, -0.024 * s, 0.044 * s);
-  const hLagL = clamp(rawLx * 0.22, -0.015 * s, 0.015 * s);
-  const hLagR = clamp(rawRx * 0.22, -0.015 * s, 0.015 * s);
+  // Gravity-weighted downward bounce travel so boobs hang & bounce naturally lower on the mid-lower ribcage (v309/v310)!
+  const vBounceL = clamp(rawLy * 0.54, -0.022 * s, 0.044 * s);
+  const vBounceR = clamp(rawRy * 0.54, -0.022 * s, 0.044 * s);
+  const hLagL = clamp(rawLx * 0.20, -0.014 * s, 0.014 * s);
+  const hLagR = clamp(rawRx * 0.20, -0.014 * s, 0.014 * s);
   const torsoH = Math.max(0.18 * s, waistY - shoulderY);
   const baseRibCx = chestX + (hipX - chestX) * 0.22;
   const ribCx = baseRibCx + (hLagL + hLagR) * 0.5;
-  // Natural anatomical lower-chest height matching Front View bust drop (no longer perched high near armpits!)
-  const buYBase = shoulderY + torsoH * 0.61;
-  // Project cleanly past the tapered mid-lower ribcage wall so rounded outer breast + cup cradle silhouette reads naturally!
-  const baseSideRx = prof.bust * (0.195 + 0.085 * cs) * s;
+  // Natural anatomical lower-chest height matching Front View bust drop, pulled closer inward onto the ribcage (v310)!
+  const buYBase = shoulderY + torsoH * 0.58;
+  const baseSideRx = prof.bust * (0.245 + 0.072 * cs) * s;
   const baseSideRy = torsoH * (0.215 + 0.056 * cs);
   const stL = clamp((vBounceL / Math.max(1, s)) * 2.5, -0.11, 0.17);
   const stR = clamp((vBounceR / Math.max(1, s)) * 2.5, -0.11, 0.17);
-  const sideRxL = baseSideRx * (1 - stL * 0.16);
+  const sideRxL = baseSideRx * (1 - stL * 0.15);
   const sideRyL = baseSideRy * (1 + stL);
-  const sideRxR = baseSideRx * (1 - stR * 0.16);
+  const sideRxR = baseSideRx * (1 - stR * 0.15);
   const sideRyR = baseSideRy * (1 + stR);
-  const outOff = prof.bust * (0.73 + 0.068 * cs) * s;
+  // Closer anatomical spacing so inner half sits firmly inside the upper torso while outer teardrop curve swells cleanly!
+  const outOff = prof.bust * (0.55 + 0.046 * cs) * s;
   const ly = Math.min(waistY - sideRyL * 0.34, buYBase + vBounceL);
   const ry = Math.min(waistY - sideRyR * 0.34, buYBase + vBounceR);
   const buY = (ly + ry) * 0.5;
@@ -2049,50 +2049,89 @@ function getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby,
 }
 
 /**
- * Draw natural lateral side-boob skin contours + lower-outer swimsuit cradle in Female Back View (v304/v307)!
- * Rendered BEFORE Pass-1 arms so ALL arms (both forward-reaching Pass-1 arms and side/overhead Pass-2 arms)
- * are ALWAYS anatomically in front of the front-chest side-boobs when the dancer faces away!
+ * Draw natural lateral side-boob skin contours + lower-outer swimsuit cradle in Female Back View (v304/v307/v310)!
+ * Uses a smooth teardrop silhouette anchored directly into the upper torso/underarm so the breasts sit
+ * closer together and blend continuously out of the upper torso with ZERO detached side-bump pinch!
+ * Rendered BEFORE Pass-1 arms so ALL arms stay anatomically in front of the boobs when facing away.
  */
 function drawBackViewSideBoob(ctx, chestX, hipX, shoulderY, waistY, prof, s, bbx, bby, bTilt, skin, skinShade, swim, topStyle, bustScale = 1.0, indep = null) {
   const g = getBackSideBoobGeom(chestX, hipX, shoulderY, waistY, prof, s, bbx, bby, bTilt, bustScale, indep);
   const isBandeau = topStyle === 'bandeau';
   const isCrop = topStyle === 'sporty-crop';
   const isOnePiece = topStyle === 'plunge-onepiece';
+  const torsoH = Math.max(0.18 * s, waistY - shoulderY);
+  const attachY = shoulderY + torsoH * 0.25;
+
+  // Helper: trace a smooth C1-continuous teardrop outer-breast silhouette connected seamlessly to the upper torso!
+  const traceConnectedSideBoob = (side, bx, by, sRx, sRy, pad = 1.0) => {
+    const rX = sRx * pad;
+    const rY = sRy * pad;
+    const topAttachX = g.ribCx + side * prof.bust * 0.66 * s;
+    const botAttachX = g.ribCx + side * prof.waist * 0.50 * s;
+    const outerApexX = bx + side * rX * 1.02;
+    const outerApexY = by + rY * 0.14;
+    const botY = by + rY * 1.02;
+
+    ctx.beginPath();
+    ctx.moveTo(topAttachX, attachY);
+    // Smooth slope downward & outward from upper torso/underarm into the fuller lower-outer breast curve
+    ctx.bezierCurveTo(
+      topAttachX + side * rX * 0.42, attachY + (outerApexY - attachY) * 0.36,
+      outerApexX + side * rX * 0.08, outerApexY - rY * 0.48,
+      outerApexX, outerApexY
+    );
+    // Full rounded lower-hanging breast bottom tucking cleanly back into the lower ribcage
+    ctx.bezierCurveTo(
+      outerApexX - side * rX * 0.04, botY + rY * 0.04,
+      bx + side * rX * 0.20, botY + rY * 0.08,
+      botAttachX, by + rY * 0.84
+    );
+    ctx.lineTo(g.ribCx + side * prof.waist * 0.28 * s, attachY);
+    ctx.closePath();
+  };
 
   for (const side of [-1, 1]) {
     const bx = side < 0 ? g.lx : g.rx;
     const by = side < 0 ? g.ly : g.ry;
     const sRx = side < 0 ? g.sideRxL : g.sideRxR;
     const sRy = side < 0 ? g.sideRyL : g.sideRyR;
-    const rot = side * 0.18;
 
-    // 1. Bare rounded outer side-boob peeking gracefully past the lateral ribcage
+    // 1. Bare upper-torso-connected side-boob skin swell
     ctx.fillStyle = skin;
-    ctx.beginPath();
-    ctx.ellipse(bx, by, sRx, sRy, rot, 0, Math.PI * 2);
+    traceConnectedSideBoob(side, bx, by, sRx, sRy, 1.0);
     ctx.fill();
 
-    // 2. Fitted lower-outer swimsuit cup cradle clipped strictly onto the peeking side-boob so the top visibly lifts & hugs it!
+    // 2. Fitted lower-outer swimsuit cup cradle clipped strictly onto the connected side-boob silhouette!
     ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(bx, by, sRx * 1.02, sRy * 1.02, rot, 0, Math.PI * 2);
+    traceConnectedSideBoob(side, bx, by, sRx, sRy, 1.02);
     ctx.clip?.();
-    const topFrac = isCrop ? -0.34 : isBandeau ? -0.28 : isOnePiece ? 0.04 : -0.06;
+    const topFrac = isCrop ? -0.34 : isBandeau ? -0.26 : isOnePiece ? 0.06 : -0.04;
     const cradleTopY = by + sRy * topFrac;
     ctx.fillStyle = swim.primary;
-    ctx.fillRect(bx - sRx * 1.35, cradleTopY, sRx * 2.7, sRy * 1.85);
-    // Matching contrast underband / trim hugging the curved bottom edge of the peeking cup!
+    ctx.fillRect(bx - sRx * 1.65, cradleTopY, sRx * 3.3, sRy * 2.0);
+
+    // Matching contrast underband / trim hugging the curved lower-outer cup bottom!
+    const topAttachX = g.ribCx + side * prof.bust * 0.66 * s;
+    const botAttachX = g.ribCx + side * prof.waist * 0.50 * s;
+    const outerApexX = bx + side * sRx * 1.02;
+    const outerApexY = by + sRy * 0.14;
+    const botY = by + sRy * 1.02;
+
     if (!isOnePiece && swim.accent && s >= 15) {
       ctx.strokeStyle = swim.accent;
       ctx.lineWidth = Math.max(0.75, 0.013 * s);
       ctx.beginPath();
-      ctx.ellipse(bx, by, sRx * 0.94, sRy * 0.92, rot, side > 0 ? 0.10 : Math.PI * 0.42, side > 0 ? Math.PI * 0.58 : Math.PI * 0.90);
+      ctx.moveTo(outerApexX, outerApexY + sRy * 0.04);
+      ctx.bezierCurveTo(
+        outerApexX - side * sRx * 0.04, botY - sRy * 0.02,
+        bx + side * sRx * 0.20, botY + sRy * 0.02,
+        botAttachX, by + sRy * 0.80
+      );
       ctx.stroke();
       if (isBandeau) {
-        // Matching bandeau top trim across the peeking outer edge
         ctx.beginPath();
-        ctx.moveTo(bx - sRx * 1.25, cradleTopY + 0.004 * s);
-        ctx.lineTo(bx + sRx * 1.25, cradleTopY + 0.004 * s);
+        ctx.moveTo(bx - sRx * 1.45, cradleTopY + 0.004 * s);
+        ctx.lineTo(bx + sRx * 1.45, cradleTopY + 0.004 * s);
         ctx.stroke();
       }
     }
@@ -2101,25 +2140,42 @@ function drawBackViewSideBoob(ctx, chestX, hipX, shoulderY, waistY, prof, s, bbx
       ctx.strokeStyle = 'rgba(72, 28, 14, 0.22)';
       ctx.lineWidth = Math.max(0.55, 0.010 * s);
       ctx.beginPath();
-      ctx.moveTo(bx - sRx * 1.25, cradleTopY);
-      ctx.lineTo(bx + sRx * 1.25, cradleTopY);
+      ctx.moveTo(bx - sRx * 1.45, cradleTopY);
+      ctx.lineTo(bx + sRx * 1.45, cradleTopY);
       ctx.stroke();
     }
     ctx.restore();
 
-    // 3. Crisp thin outer contour outline tracing BOTH the bare upper-outer breast curve AND the fitted cup curve!
+    // 3. Crisp hairline outer contour outline tracing BOTH the connected upper-slope skin curve AND lower cup curve!
     if (s >= 15) {
-      // Delicate skin-edge contour on the exposed upper-outer breast swell
-      ctx.strokeStyle = 'rgba(72, 28, 14, 0.24)';
-      ctx.lineWidth = Math.max(0.55, 0.010 * s);
+      const topAttachX = g.ribCx + side * prof.bust * 0.66 * s;
+      const botAttachX = g.ribCx + side * prof.waist * 0.50 * s;
+      const outerApexX = bx + side * sRx * 1.01;
+      const outerApexY = by + sRy * 0.14;
+      const botY = by + sRy * 1.01;
+
+      // Delicate skin-edge contour sloping down from upper torso into the outer breast apex
+      ctx.strokeStyle = 'rgba(72, 28, 14, 0.22)';
+      ctx.lineWidth = Math.max(0.55, 0.0095 * s);
       ctx.beginPath();
-      ctx.ellipse(bx, by, sRx * 0.98, sRy * 0.98, rot, side > 0 ? -Math.PI * 0.44 : Math.PI * 0.96, side > 0 ? Math.PI * 0.04 : Math.PI * 1.44);
+      ctx.moveTo(topAttachX, attachY);
+      ctx.bezierCurveTo(
+        topAttachX + side * sRx * 0.42, attachY + (outerApexY - attachY) * 0.36,
+        outerApexX + side * sRx * 0.08, outerApexY - sRy * 0.48,
+        outerApexX, outerApexY
+      );
       ctx.stroke();
-      // Crisp thin swimsuit-cup contour outline wrapping the lower-outer lifted breast silhouette
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.26)';
+
+      // Crisp thin swimsuit-cup contour outline wrapping the lower-hanging breast silhouette into the ribcage
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
       ctx.lineWidth = Math.max(0.55, 0.010 * s);
       ctx.beginPath();
-      ctx.ellipse(bx, by, sRx * 0.98, sRy * 0.98, rot, side > 0 ? -Math.PI * 0.02 : Math.PI * 0.42, side > 0 ? Math.PI * 0.58 : Math.PI * 1.02);
+      ctx.moveTo(outerApexX, outerApexY);
+      ctx.bezierCurveTo(
+        outerApexX - side * sRx * 0.04, botY + sRy * 0.04,
+        bx + side * sRx * 0.20, botY + sRy * 0.08,
+        botAttachX, by + sRy * 0.84
+      );
       ctx.stroke();
     }
   }
