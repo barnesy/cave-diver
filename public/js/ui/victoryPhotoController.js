@@ -14,7 +14,12 @@ import {
 } from '../game/renderers/topsidePropsRenderer.js';
 import { resolveDiverLiveryPalette } from '../game/rigLivery.js';
 import { getHyperRealSprite } from '../game/hyperRealSprites.js';
-import { buildTopsideSpecFromAvatar, buildSquadMemberAvatar } from '../game/playerAvatar.js';
+import {
+  buildTopsideSpecFromAvatar,
+  buildSquadMemberAvatar,
+  getTopsideLightingProfile,
+  cycleTopsideTimeOfDay,
+} from '../game/playerAvatar.js';
 
 export const VICTORY_DANCE_MOVES = Object.freeze([
   { id: 'kpop-hip-sway', icon: '✨', label: 'K-Pop Sway' },
@@ -82,20 +87,44 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
 
   ctx.save();
 
-  // 1. Biome Sky Gradient
+  // 1. Biome Sky Gradient (with Midday Sun · Golden Sunset · Starlight Party override, v316!)
+  const lightProf = getTopsideLightingProfile(state?.lightingId);
   const skyGrad = ctx.createLinearGradient?.(0, 0, 0, waterY);
   if (skyGrad && typeof skyGrad.addColorStop === 'function') {
-    skyGrad.addColorStop(0, sky[0]);
-    skyGrad.addColorStop(0.58, sky[1]);
-    skyGrad.addColorStop(1, sky[2]);
+    if (lightProf.skyStops) {
+      skyGrad.addColorStop(0, lightProf.skyStops[0]);
+      skyGrad.addColorStop(0.45, lightProf.skyStops[1]);
+      skyGrad.addColorStop(0.82, lightProf.skyStops[2]);
+      skyGrad.addColorStop(1, lightProf.skyStops[3]);
+    } else {
+      skyGrad.addColorStop(0, sky[0]);
+      skyGrad.addColorStop(0.58, sky[1]);
+      skyGrad.addColorStop(1, sky[2]);
+    }
     ctx.fillStyle = skyGrad;
   } else {
-    ctx.fillStyle = sky[1];
+    ctx.fillStyle = lightProf.skyStops ? lightProf.skyStops[1] : sky[1];
   }
   ctx.fillRect(0, 0, w, waterY);
 
-  // Sun halo or Polar Aurora ribbon
-  if (biome === 'polar') {
+  if (lightProf.starAlpha > 0.05) {
+    ctx.save();
+    ctx.fillStyle = '#f8fafc';
+    const starCount = lightProf.id === 'night' ? 32 : 12;
+    for (let si = 0; si < starCount; si++) {
+      const sx = (si * 97 + 23) % w;
+      const sy = (si * 31 + 11) % Math.max(18, Math.round(waterY * 0.68));
+      const tw = 0.42 + 0.58 * Math.sin(timeSec * 2.5 + si * 1.7);
+      ctx.globalAlpha = lightProf.starAlpha * tw;
+      ctx.beginPath();
+      ctx.arc(sx, sy, (si % 3 === 0) ? 1.8 : 1.05, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Sun halo / Crescent Moon / Polar Aurora ribbon
+  if (biome === 'polar' && lightProf.id === 'midday') {
     ctx.strokeStyle = 'rgba(74, 222, 128, 0.34)';
     ctx.lineWidth = Math.max(8, h * 0.06);
     ctx.beginPath();
@@ -104,15 +133,21 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
     ctx.stroke();
   } else {
     const sunX = w * 0.78;
-    const sunY = h * 0.24;
-    ctx.fillStyle = 'rgba(254, 240, 138, 0.22)';
+    const sunY = lightProf.id === 'sunset' ? h * 0.38 : h * 0.24;
+    ctx.fillStyle = lightProf.sunGlow;
     ctx.beginPath();
     ctx.arc(sunX, sunY, h * 0.18, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#fef08a';
+    ctx.fillStyle = lightProf.sunColor;
     ctx.beginPath();
     ctx.arc(sunX, sunY, h * 0.085, 0, Math.PI * 2);
     ctx.fill();
+    if (lightProf.id === 'night') {
+      ctx.fillStyle = lightProf.skyStops[1];
+      ctx.beginPath();
+      ctx.arc(sunX + h * 0.032, sunY - h * 0.016, h * 0.068, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // 2. Shimmering Horizon Water
@@ -125,6 +160,10 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
     ctx.fillStyle = sky[3];
   }
   ctx.fillRect(0, waterY, w, h - waterY);
+  if (lightProf.waterTint) {
+    ctx.fillStyle = lightProf.waterTint;
+    ctx.fillRect(0, waterY, w, h - waterY);
+  }
 
   // Water shimmer lines
   ctx.strokeStyle = 'rgba(224, 242, 254, 0.28)';
@@ -399,7 +438,14 @@ export function createVictoryPhotoController({ showToast, onSaveToLogbook = null
   const snapBtnEl = document.getElementById('btn-debrief-victory-snap');
   const syncBtnEl = document.getElementById('btn-debrief-victory-sync');
   const cheerBtnEl = document.getElementById('btn-debrief-victory-cheer');
+  const lightingBtnEl = document.getElementById('btn-debrief-victory-lighting');
   const ctx = canvasEl?.getContext?.('2d') || null;
+
+  function syncLightingBtn() {
+    if (!lightingBtnEl) return;
+    const lp = getTopsideLightingProfile();
+    lightingBtnEl.textContent = `${lp.icon} ${lp.label.split(' ')[0]}`;
+  }
 
   let rafId = 0;
   let startMs = 0;
@@ -443,6 +489,12 @@ export function createVictoryPhotoController({ showToast, onSaveToLogbook = null
     activeState.burstAt = (performance.now() - startMs) * 0.001;
     onPlayCheerSfx?.(0.85);
     showToast?.('🎉 Crowd erupts in celebration!', 1.6);
+  });
+
+  lightingBtnEl?.addEventListener('click', () => {
+    const next = cycleTopsideTimeOfDay();
+    syncLightingBtn();
+    showToast?.(`${next.icon} Stage Lighting: ${next.label}`, 1.7);
   });
 
   snapBtnEl?.addEventListener('click', () => {
@@ -525,6 +577,7 @@ export function createVictoryPhotoController({ showToast, onSaveToLogbook = null
     };
     wrapEl.hidden = false;
     startMs = performance.now();
+    syncLightingBtn();
     renderDanceButtons();
     renderVictoryPhotoFrame(ctx, canvasEl.width, canvasEl.height, activeState, 0.05);
     rafId = requestAnimationFrame(tick);

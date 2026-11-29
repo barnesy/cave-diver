@@ -1,5 +1,6 @@
 import { evaluateCaveSDF } from '../collision.js';
 import { CACHE_PX_PER_M } from './chunkBaker.js';
+import { getTopsideLightingProfile } from '../playerAvatar.js';
 
 const SKY_PALETTES = {
   'florida-cypress': ['#8aa6bd', '#dfd3bc', '#e6c999', 'rgba(253, 224, 158, 0.20)', 'rgba(252, 244, 224, 0.14)', 'rgba(48, 52, 58, 0.48)'],
@@ -153,6 +154,58 @@ export const surfaceRendererMethods = {
           const y0 = bandTop + Math.sin(c * 0.26 - phase * 0.8) * 14;
           ctx.globalAlpha = 0.24 + wave * 0.72;
           ctx.drawImage(stamp, sx, y0, colW, h);
+        }
+      }
+      ctx.restore();
+    }
+
+    // 1c. Dynamic Topside Time-of-Day Party Lighting (Golden Sunset / Starlight Party, v316 — cached grad, 0 allocs/frame)
+    const lightProf = getTopsideLightingProfile();
+    if (lightProf.skyStops) {
+      const todKey = `${lightProf.id}|${Math.round(skyBotY / 6)}`;
+      if (!this._todSkyGradCache || this._todSkyGradCache.key !== todKey) {
+        const g = ctx.createLinearGradient(0, 0, 0, Math.max(2, skyBotY));
+        g.addColorStop(0, lightProf.skyStops[0]);
+        g.addColorStop(0.45, lightProf.skyStops[1]);
+        g.addColorStop(0.82, lightProf.skyStops[2]);
+        g.addColorStop(1, lightProf.skyStops[3]);
+        this._todSkyGradCache = { key: todKey, grad: g };
+      }
+      ctx.save();
+      ctx.globalAlpha = lightProf.id === 'night' ? 0.78 : 0.56;
+      ctx.fillStyle = this._todSkyGradCache.grad;
+      ctx.fillRect(0, 0, cw, skyBotY);
+      if (lightProf.starAlpha > 0.05) {
+        ctx.fillStyle = '#f8fafc';
+        const starSpanY = Math.max(24, Math.min(skyBotY * 0.72, horizonY));
+        const starCount = lightProf.id === 'night' ? 38 : 14;
+        for (let si = 0; si < starCount; si++) {
+          const sx = (((si * 131 + 37 - parallaxCam * 0.015 * scale) % cw) + cw) % cw;
+          const sy = ((si * 53 + 17) % Math.max(20, Math.round(starSpanY)));
+          const tw = 0.42 + 0.58 * Math.sin(timeSec * 2.4 + si * 1.9);
+          ctx.globalAlpha = lightProf.starAlpha * tw;
+          ctx.beginPath();
+          ctx.arc(sx, sy, (si % 4 === 0) ? 1.85 : 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Luminous crescent moon for Starlight Night Party!
+        if (lightProf.id === 'night') {
+          const moonX = cw * 0.76 - parallaxCam * 0.02 * scale;
+          const moonY = Math.max(28, Math.min(horizonY - 2.6 * scale, skyBotY * 0.24));
+          ctx.globalAlpha = 0.26;
+          ctx.fillStyle = '#bae6fd';
+          ctx.beginPath();
+          ctx.arc(moonX, moonY, Math.max(18, 1.8 * scale), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.96;
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.arc(moonX, moonY, Math.max(10, 0.78 * scale), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(moonX + Math.max(3.5, 0.26 * scale), moonY - Math.max(1.5, 0.12 * scale), Math.max(8, 0.64 * scale), 0, Math.PI * 2);
+          ctx.fill();
         }
       }
       ctx.restore();

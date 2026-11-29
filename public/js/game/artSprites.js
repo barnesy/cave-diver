@@ -488,6 +488,27 @@ export function drawStyledTurtle(ctx, t, sx, sy, scale, timeSec) {
   ctx.restore();
 
   ctx.restore();
+
+  // Playful golden sparkle & rising bubble halo when greeted by an emoting diver (v316)!
+  if (t.excitedTimer > 0) {
+    const fade = Math.min(1, t.excitedTimer * 0.7);
+    ctx.save();
+    ctx.globalAlpha = fade * 0.9;
+    ctx.strokeStyle = '#bae6fd';
+    ctx.lineWidth = Math.max(1.2, scale * 0.045);
+    const lift = ((timeSec * 1.4 + t.phase) % 1) * scale * 0.85;
+    ctx.beginPath();
+    ctx.arc(sx + scale * 0.15, sy - scale * 0.45 - lift, Math.max(2.2, scale * 0.12), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    for (let k = 0; k < 2; k++) {
+      const ang = timeSec * 3.8 + k * Math.PI;
+      ctx.beginPath();
+      ctx.arc(sx + Math.cos(ang) * scale * 0.52, sy - scale * 0.35 + Math.sin(ang) * scale * 0.22, Math.max(1.6, scale * 0.06), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 
 /**
@@ -2364,6 +2385,29 @@ export function drawStyledMegafauna(ctx, m, sx, sy, scale, timeSec) {
       ctx.ellipse(bx, by - ry * 0.18, rx * 0.92, ry * 0.72, 0, Math.PI * 1.1, Math.PI * 1.9);
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  // 2b. Playful excited sparkle halo when greeted by an underwater diver emote (v316)!
+  if (m.excitedTimer > 0) {
+    const fade = Math.min(1, m.excitedTimer * 0.65);
+    ctx.save();
+    ctx.globalAlpha = fade * 0.92;
+    ctx.fillStyle = '#fde047';
+    for (let sp = 0; sp < 4; sp++) {
+      const ang = timeSec * 2.9 + sp * (Math.PI * 0.5);
+      const px = sx + Math.cos(ang) * sz * 0.78;
+      const py = sy - sz * 0.28 + Math.sin(ang) * sz * 0.36;
+      ctx.beginPath();
+      ctx.arc(px, py, Math.max(2.0, scale * 0.075), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.82)';
+    ctx.lineWidth = Math.max(1.4, scale * 0.055);
+    const rLift = ((timeSec * 1.1 + (m.phase || 0)) % 1) * sz * 0.75;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy - sz * 0.45 - rLift, Math.max(4, sz * 0.24), Math.max(1.8, sz * 0.085), 0, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   }
 

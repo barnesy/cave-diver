@@ -8,6 +8,40 @@
  */
 
 export const AVATAR_STORAGE_KEY = 'cave-diver-player-avatar-v1';
+export const AVATAR_OUTFITS_STORAGE_KEY = 'cave-diver-player-avatar-outfits-v1';
+export const TOPSIDE_LIGHTING_STORAGE_KEY = 'cave-diver-topside-lighting-v1';
+
+export const AVATAR_FACIAL_HAIR = Object.freeze([
+  { id: 'none', label: 'Clean' },
+  { id: 'stubble', label: 'Stubble' },
+  { id: 'full', label: 'Full Beard' },
+  { id: 'goatee', label: 'Goatee' },
+  { id: 'mustache', label: 'Mustache' },
+]);
+
+export const AVATAR_EYE_COLORS = Object.freeze([
+  { id: 'espresso', label: 'Espresso', color: '#1c120d' },
+  { id: 'hazel', label: 'Hazel', color: '#855827' },
+  { id: 'emerald', label: 'Emerald', color: '#15803d' },
+  { id: 'ocean', label: 'Ocean Blue', color: '#0284c7' },
+  { id: 'amber', label: 'Amber Gold', color: '#b45309' },
+  { id: 'violet', label: 'Reef Violet', color: '#7c3aed' },
+]);
+
+export const AVATAR_LIP_TINTS = Object.freeze([
+  { id: 'natural', label: 'Natural', color: 'rgba(190, 62, 72, 0.72)', swatch: '#be3e48' },
+  { id: 'coral', label: 'Coral', color: 'rgba(244, 96, 84, 0.84)', swatch: '#f46054' },
+  { id: 'rose', label: 'Soft Rose', color: 'rgba(219, 86, 128, 0.80)', swatch: '#db5680' },
+  { id: 'berry', label: 'Berry', color: 'rgba(159, 24, 92, 0.86)', swatch: '#9f185c' },
+  { id: 'ruby', label: 'Ruby Red', color: 'rgba(190, 18, 60, 0.90)', swatch: '#be123c' },
+  { id: 'nude', label: 'Warm Nude', color: 'rgba(176, 110, 92, 0.74)', swatch: '#b06e5c' },
+]);
+
+export const TOPSIDE_TIME_PRESETS = Object.freeze([
+  { id: 'midday', icon: '☀️', label: 'Midday Sun' },
+  { id: 'sunset', icon: '🌅', label: 'Golden Sunset' },
+  { id: 'night', icon: '🌙', label: 'Starlight Party' },
+]);
 
 export const AVATAR_SKIN_PRESETS = Object.freeze([
   { id: 'fair', label: 'Sunlit Fair', skin: '#f4cca4', shade: '#d4a373' },
@@ -199,11 +233,18 @@ export const DEFAULT_PLAYER_AVATAR = Object.freeze({
   hairStyle: 'waves',
   topStyle: 'triangle-halter',
   swimIdx: 0,
+  swimPrimaryHex: '',
+  swimAccentHex: '',
   swimPattern: 'solid',
   accessory: 'none',
+  facialHair: 'none',
+  eyeColor: 'espresso',
+  lipTint: 'natural',
 });
 
 let _cachedAvatar = null;
+let _cachedDiverAppearance = null;
+let _cachedTopsideBase = null;
 let _homeDockDanceIdx = 0;
 
 export function getHomeDockAvatarDance() {
@@ -251,6 +292,15 @@ export function normalizePlayerAvatar(raw = {}) {
   const swimPattern = AVATAR_SWIM_PATTERNS.some((p) => p.id === raw?.swimPattern)
     ? raw.swimPattern
     : 'solid';
+  const facialHair = AVATAR_FACIAL_HAIR.some((f) => f.id === raw?.facialHair)
+    ? raw.facialHair
+    : 'none';
+  const eyeColor = AVATAR_EYE_COLORS.some((e) => e.id === raw?.eyeColor)
+    ? raw.eyeColor
+    : 'espresso';
+  const lipTint = AVATAR_LIP_TINTS.some((l) => l.id === raw?.lipTint)
+    ? raw.lipTint
+    : 'natural';
   const swimList = gender === 'male' ? AVATAR_MALE_SWIMS : AVATAR_FEMALE_SWIMS;
   return {
     configured: Boolean(raw?.configured),
@@ -263,25 +313,132 @@ export function normalizePlayerAvatar(raw = {}) {
     hairStyle,
     topStyle,
     swimIdx: _clampInt(raw?.swimIdx, 0, swimList.length - 1, 0),
+    swimPrimaryHex: sanitizeHexColor(raw?.swimPrimaryHex),
+    swimAccentHex: sanitizeHexColor(raw?.swimAccentHex),
     swimPattern,
     accessory,
+    facialHair,
+    eyeColor,
+    lipTint,
   };
 }
 
-export function resolveAvatarSkinColors(avatar = null) {
-  const av = normalizePlayerAvatar(avatar || getActivePlayerAvatar());
-  if (av.skinHex) {
-    return { skin: av.skinHex, shade: deriveSkinShadeHex(av.skinHex) };
-  }
+function _resolveSkinFromNorm(av) {
+  if (av.skinHex) return { skin: av.skinHex, shade: deriveSkinShadeHex(av.skinHex) };
   const preset = AVATAR_SKIN_PRESETS[av.skinIdx] || AVATAR_SKIN_PRESETS[1];
   return { skin: preset.skin, shade: preset.shade };
 }
-
-export function resolveAvatarHairColor(avatar = null) {
-  const av = normalizePlayerAvatar(avatar || getActivePlayerAvatar());
+function _resolveHairFromNorm(av) {
   if (av.hairHex) return av.hairHex;
   const preset = AVATAR_HAIR_PRESETS[av.hairIdx] || AVATAR_HAIR_PRESETS[1];
   return preset.color;
+}
+function _resolveSwimFromNorm(av) {
+  const swimList = av.gender === 'male' ? AVATAR_MALE_SWIMS : AVATAR_FEMALE_SWIMS;
+  const swimPreset = swimList[av.swimIdx] || swimList[0];
+  const isOnePiece = av.gender === 'female' && av.topStyle === 'plunge-onepiece';
+  return {
+    primary: av.swimPrimaryHex || swimPreset.primary,
+    accent: av.swimAccentHex || swimPreset.accent,
+    style: isOnePiece ? 'onepiece' : swimPreset.style,
+    pattern: av.swimPattern || 'solid',
+  };
+}
+function _resolveEyeFromNorm(av) {
+  const found = AVATAR_EYE_COLORS.find((e) => e.id === av.eyeColor);
+  return found ? found.color : AVATAR_EYE_COLORS[0].color;
+}
+function _resolveLipFromNorm(av) {
+  const found = AVATAR_LIP_TINTS.find((l) => l.id === av.lipTint);
+  return found ? found.color : AVATAR_LIP_TINTS[0].color;
+}
+
+export function resolveAvatarSkinColors(avatar = null) {
+  return _resolveSkinFromNorm(avatar ? normalizePlayerAvatar(avatar) : getActivePlayerAvatar());
+}
+
+export function resolveAvatarHairColor(avatar = null) {
+  return _resolveHairFromNorm(avatar ? normalizePlayerAvatar(avatar) : getActivePlayerAvatar());
+}
+
+export function resolveAvatarSwimColors(avatar = null) {
+  return _resolveSwimFromNorm(avatar ? normalizePlayerAvatar(avatar) : getActivePlayerAvatar());
+}
+
+export function resolveAvatarEyeColor(avatar = null) {
+  return _resolveEyeFromNorm(avatar ? normalizePlayerAvatar(avatar) : getActivePlayerAvatar());
+}
+
+export function resolveAvatarLipColor(avatar = null) {
+  return _resolveLipFromNorm(avatar ? normalizePlayerAvatar(avatar) : getActivePlayerAvatar());
+}
+
+/**
+ * Load the 3 persisted custom avatar outfit slots from localStorage (v316).
+ */
+export function loadSavedAvatarOutfits() {
+  const slots = [null, null, null];
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(AVATAR_OUTFITS_STORAGE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          for (let i = 0; i < 3; i++) {
+            if (arr[i] && typeof arr[i] === 'object') {
+              slots[i] = normalizePlayerAvatar({ ...arr[i], configured: true });
+            }
+          }
+        }
+      }
+    }
+  } catch (_) {}
+  return slots;
+}
+
+/**
+ * Persist an avatar preset into outfit slot 0, 1, or 2 (v316).
+ */
+export function saveAvatarOutfitSlot(slotIdx, avatar) {
+  const idx = _clampInt(slotIdx, 0, 2, 0);
+  const slots = loadSavedAvatarOutfits();
+  slots[idx] = normalizePlayerAvatar({ ...(avatar || getActivePlayerAvatar()), configured: true });
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(AVATAR_OUTFITS_STORAGE_KEY, JSON.stringify(slots));
+    }
+  } catch (_) {}
+  return slots;
+}
+
+/**
+ * Generate a stylish randomized diver avatar preserving optional gender lock (v316).
+ */
+export function randomizePlayerAvatar(gender = null, rng = Math.random) {
+  const pick = (arr) => arr[Math.floor(rng() * arr.length) % arr.length];
+  const g = gender === 'male' || gender === 'female' ? gender : (rng() < 0.5 ? 'female' : 'male');
+  const bodies = g === 'male' ? AVATAR_MALE_BODIES : AVATAR_FEMALE_BODIES;
+  const hairs = g === 'male' ? AVATAR_MALE_HAIRSTYLES : AVATAR_FEMALE_HAIRSTYLES;
+  const swims = g === 'male' ? AVATAR_MALE_SWIMS : AVATAR_FEMALE_SWIMS;
+  return normalizePlayerAvatar({
+    configured: true,
+    gender: g,
+    bodyType: pick(bodies).id,
+    skinIdx: Math.floor(rng() * AVATAR_SKIN_PRESETS.length),
+    skinHex: '',
+    hairIdx: Math.floor(rng() * AVATAR_HAIR_PRESETS.length),
+    hairHex: '',
+    hairStyle: pick(hairs).id,
+    topStyle: pick(AVATAR_FEMALE_TOP_STYLES).id,
+    swimIdx: Math.floor(rng() * swims.length),
+    swimPrimaryHex: '',
+    swimAccentHex: '',
+    swimPattern: pick(AVATAR_SWIM_PATTERNS).id,
+    accessory: pick(AVATAR_ACCESSORIES).id,
+    facialHair: g === 'male' ? pick(AVATAR_FACIAL_HAIR).id : 'none',
+    eyeColor: pick(AVATAR_EYE_COLORS).id,
+    lipTint: g === 'female' ? pick(AVATAR_LIP_TINTS).id : 'natural',
+  });
 }
 
 export function loadPlayerAvatar() {
@@ -307,6 +464,8 @@ export function getActivePlayerAvatar() {
 export function savePlayerAvatar(next) {
   const clean = normalizePlayerAvatar(next);
   _cachedAvatar = clean;
+  _cachedDiverAppearance = null;
+  _cachedTopsideBase = null;
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(AVATAR_STORAGE_KEY, JSON.stringify(clean));
@@ -317,33 +476,48 @@ export function savePlayerAvatar(next) {
 
 export function resetPlayerAvatarCache() {
   _cachedAvatar = null;
+  _cachedDiverAppearance = null;
+  _cachedTopsideBase = null;
 }
 
 /**
  * Convert a player avatar profile into a ready-to-render `drawTopsidePerson(...)` spec.
  */
 export function buildTopsideSpecFromAvatar(avatar = null, overrides = {}) {
-  const av = normalizePlayerAvatar(avatar || getActivePlayerAvatar());
-  const skinCols = resolveAvatarSkinColors(av);
-  const hairCol = resolveAvatarHairColor(av);
-  const swimList = av.gender === 'male' ? AVATAR_MALE_SWIMS : AVATAR_FEMALE_SWIMS;
-  const swimPreset = swimList[av.swimIdx] || swimList[0];
-  const isOnePiece = av.gender === 'female' && av.topStyle === 'plunge-onepiece';
-
+  if (!avatar) {
+    if (!_cachedTopsideBase) {
+      const av = getActivePlayerAvatar();
+      const skinCols = _resolveSkinFromNorm(av);
+      _cachedTopsideBase = {
+        gender: av.gender,
+        bodyType: av.bodyType,
+        hairStyle: av.hairStyle,
+        accessory: av.accessory || 'none',
+        facialHair: av.gender === 'male' ? (av.facialHair || 'none') : 'none',
+        eyeColor: _resolveEyeFromNorm(av),
+        lipColor: _resolveLipFromNorm(av),
+        topStyle: av.gender === 'female' ? av.topStyle : undefined,
+        customSkin: { skin: skinCols.skin, shade: skinCols.shade },
+        customHair: _resolveHairFromNorm(av),
+        customSwim: _resolveSwimFromNorm(av),
+      };
+    }
+    return { ..._cachedTopsideBase, ...overrides };
+  }
+  const av = normalizePlayerAvatar(avatar);
+  const skinCols = _resolveSkinFromNorm(av);
   return {
     gender: av.gender,
     bodyType: av.bodyType,
     hairStyle: av.hairStyle,
     accessory: av.accessory || 'none',
+    facialHair: av.gender === 'male' ? (av.facialHair || 'none') : 'none',
+    eyeColor: _resolveEyeFromNorm(av),
+    lipColor: _resolveLipFromNorm(av),
     topStyle: av.gender === 'female' ? av.topStyle : undefined,
     customSkin: { skin: skinCols.skin, shade: skinCols.shade },
-    customHair: hairCol,
-    customSwim: {
-      primary: swimPreset.primary,
-      accent: swimPreset.accent,
-      style: isOnePiece ? 'onepiece' : swimPreset.style,
-      pattern: av.swimPattern || 'solid',
-    },
+    customHair: _resolveHairFromNorm(av),
+    customSwim: _resolveSwimFromNorm(av),
     ...overrides,
   };
 }
@@ -352,18 +526,20 @@ export function buildTopsideSpecFromAvatar(avatar = null, overrides = {}) {
  * Resolve skin tone, hair color & hairstyle for underwater diver rendering continuity (v308/v314).
  */
 export function getDiverAvatarAppearance(avatar = null) {
-  const av = normalizePlayerAvatar(avatar || getActivePlayerAvatar());
-  const skinCols = resolveAvatarSkinColors(av);
-  const hairCol = resolveAvatarHairColor(av);
-  return {
+  if (!avatar && _cachedDiverAppearance) return _cachedDiverAppearance;
+  const av = avatar ? normalizePlayerAvatar(avatar) : getActivePlayerAvatar();
+  const skinCols = _resolveSkinFromNorm(av);
+  const res = {
     gender: av.gender,
     bodyType: av.bodyType,
     skin: skinCols.skin,
     skinShade: skinCols.shade,
-    hair: hairCol,
+    hair: _resolveHairFromNorm(av),
     hairStyle: av.hairStyle,
     accessory: av.accessory || 'none',
   };
+  if (!avatar) _cachedDiverAppearance = res;
+  return res;
 }
 
 /**
@@ -430,12 +606,18 @@ export function triggerAvatarSiteJump(levelId = '') {
 /**
  * Inspect whether the player's avatar site-pick jump-in animation is currently active.
  */
+const _INACTIVE_JUMP = Object.freeze({ active: false, elapsed: -1, duration: 4.0, levelId: '', seq: 0 });
+const _INACTIVE_LAUNCH = Object.freeze({ active: false, elapsed: -1, duration: 2.95, levelId: '', livery: null, squad: Object.freeze([]), diverHidden: false, emergeAlpha: 1, camLiftM: 0, seq: 0 });
+const _INACTIVE_CANNONBALL = Object.freeze({ active: false, elapsed: -1, duration: 3.9, levelId: '', squad: Object.freeze([]), seq: 0 });
+
 export function getAvatarSiteJumpState(nowSec = _nowSec()) {
+  if (_jumpState.triggeredAt < 0) return _INACTIVE_JUMP;
   const elapsed = nowSec - _jumpState.triggeredAt;
   const active = elapsed >= 0 && elapsed < _jumpState.duration;
+  if (!active) return _INACTIVE_JUMP;
   return {
-    active,
-    elapsed: active ? elapsed : -1,
+    active: true,
+    elapsed,
     duration: _jumpState.duration,
     levelId: _jumpState.levelId,
     seq: _jumpState.seq,
@@ -480,22 +662,10 @@ export function cancelAvatarDiveLaunch() {
  *   2.04 -> 2.65s : Splashdown plume & smooth underwater diver emerge handoff
  */
 export function getAvatarDiveLaunchState(nowSec = _nowSec()) {
+  if (_launchState.triggeredAt < 0) return _INACTIVE_LAUNCH;
   const elapsed = nowSec - _launchState.triggeredAt;
   const active = elapsed >= 0 && elapsed < _launchState.duration;
-  if (!active) {
-    return {
-      active: false,
-      elapsed: -1,
-      duration: _launchState.duration,
-      levelId: _launchState.levelId,
-      livery: _launchState.livery,
-      squad: _launchState.squad,
-      diverHidden: false,
-      emergeAlpha: 1,
-      camLiftM: 0,
-      seq: _launchState.seq,
-    };
-  }
+  if (!active) return _INACTIVE_LAUNCH;
   const diverHidden = elapsed < 2.04;
   const emergeAlpha = diverHidden ? 0 : Math.min(1, (elapsed - 2.04) / 0.42);
   let camLiftM = 0;
@@ -520,4 +690,124 @@ export function getAvatarDiveLaunchState(nowSec = _nowSec()) {
     camLiftM,
     seq: _launchState.seq,
   };
+}
+
+// ── Squad Cannonball Flip Event (v316) ──
+const _cannonballState = {
+  triggeredAt: -99,
+  levelId: '',
+  squad: [],
+  duration: 3.9,
+  seq: 0,
+};
+
+/**
+ * Launch your custom avatar + active squadmates into a synchronized tucked cannonball flip off
+ * the dock or dive boat stern with a massive splash plume!
+ */
+export function triggerSquadCannonball(levelId = '', squad = []) {
+  _jumpState.triggeredAt = -99;
+  _launchState.triggeredAt = -99;
+  _cannonballState.triggeredAt = _nowSec();
+  _cannonballState.levelId = String(levelId || '');
+  _cannonballState.squad = Array.isArray(squad)
+    ? squad.slice(0, 3).map((m, idx) => ({
+        id: m?.id || `cb-${idx}`,
+        name: m?.name || `Buddy ${idx + 1}`,
+        avatar: buildSquadMemberAvatar(m, idx),
+      }))
+    : [];
+  _cannonballState.seq += 1;
+  return _cannonballState.seq;
+}
+
+export function getSquadCannonballState(nowSec = _nowSec()) {
+  if (_cannonballState.triggeredAt < 0) return _INACTIVE_CANNONBALL;
+  const elapsed = nowSec - _cannonballState.triggeredAt;
+  const active = elapsed >= 0 && elapsed < _cannonballState.duration;
+  if (!active) return _INACTIVE_CANNONBALL;
+  return {
+    active: true,
+    elapsed,
+    duration: _cannonballState.duration,
+    levelId: _cannonballState.levelId,
+    squad: _cannonballState.squad,
+    seq: _cannonballState.seq,
+  };
+}
+
+// ── Dynamic Topside Time-of-Day Party Lighting (Midday Sun · Golden Sunset · Starlight Party, v316) ──
+let _cachedTopsideTime = null;
+
+export function getTopsideTimeOfDay() {
+  if (_cachedTopsideTime) return _cachedTopsideTime;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(TOPSIDE_LIGHTING_STORAGE_KEY);
+      if (TOPSIDE_TIME_PRESETS.some((p) => p.id === saved)) {
+        _cachedTopsideTime = saved;
+        return saved;
+      }
+    }
+  } catch (_) {}
+  _cachedTopsideTime = 'midday';
+  return 'midday';
+}
+
+export function setTopsideTimeOfDay(id) {
+  const clean = TOPSIDE_TIME_PRESETS.some((p) => p.id === id) ? id : 'midday';
+  _cachedTopsideTime = clean;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(TOPSIDE_LIGHTING_STORAGE_KEY, clean);
+    }
+  } catch (_) {}
+  return TOPSIDE_TIME_PRESETS.find((p) => p.id === clean) || TOPSIDE_TIME_PRESETS[0];
+}
+
+export function cycleTopsideTimeOfDay() {
+  const cur = getTopsideTimeOfDay();
+  const idx = TOPSIDE_TIME_PRESETS.findIndex((p) => p.id === cur);
+  const next = TOPSIDE_TIME_PRESETS[(idx + 1) % TOPSIDE_TIME_PRESETS.length];
+  return setTopsideTimeOfDay(next.id);
+}
+
+const TOPSIDE_LIGHTING_PROFILES = Object.freeze({
+  midday: Object.freeze({
+    id: 'midday',
+    icon: '☀️',
+    label: 'Midday Sun',
+    skyStops: null,
+    waterTint: '',
+    bulbGlowBoost: 1.0,
+    starAlpha: 0,
+    sunColor: '#fef08a',
+    sunGlow: 'rgba(254, 240, 138, 0.22)',
+  }),
+  sunset: Object.freeze({
+    id: 'sunset',
+    icon: '🌅',
+    label: 'Golden Sunset',
+    skyStops: Object.freeze(['#312e81', '#db2777', '#fb923c', '#fde047']),
+    waterTint: 'rgba(251, 146, 60, 0.24)',
+    bulbGlowBoost: 1.55,
+    starAlpha: 0.22,
+    sunColor: '#fb923c',
+    sunGlow: 'rgba(251, 146, 60, 0.42)',
+  }),
+  night: Object.freeze({
+    id: 'night',
+    icon: '🌙',
+    label: 'Starlight Party',
+    skyStops: Object.freeze(['#020617', '#0f172a', '#1e1b4b', '#312e81']),
+    waterTint: 'rgba(15, 23, 42, 0.46)',
+    bulbGlowBoost: 2.35,
+    starAlpha: 0.94,
+    sunColor: '#e2e8f0',
+    sunGlow: 'rgba(186, 230, 253, 0.28)',
+  }),
+});
+
+export function getTopsideLightingProfile(id = getTopsideTimeOfDay()) {
+  return TOPSIDE_LIGHTING_PROFILES[id] || TOPSIDE_LIGHTING_PROFILES.midday;
 }

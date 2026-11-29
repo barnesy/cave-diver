@@ -18,7 +18,15 @@ import {
   getTopsideHypeEnergy,
 } from './topsidePropsRenderer.js';
 import { getHyperRealSprite, HYPER_REAL_UMBRELLA_KEYS } from '../hyperRealSprites.js';
-import { buildTopsideSpecFromAvatar, buildSquadMemberAvatar, getAvatarSiteJumpState, getAvatarDiveLaunchState, getHomeDockAvatarDance } from '../playerAvatar.js';
+import {
+  buildTopsideSpecFromAvatar,
+  buildSquadMemberAvatar,
+  getAvatarSiteJumpState,
+  getAvatarDiveLaunchState,
+  getSquadCannonballState,
+  getHomeDockAvatarDance,
+  getTopsideLightingProfile,
+} from '../playerAvatar.js';
 import { resolveDiverLiveryPalette } from '../rigLivery.js';
 
 const SKIN_TONES = Object.freeze([
@@ -3837,6 +3845,7 @@ export function drawFestiveStringLights(ctx, x0, y0, x1, y1, scale, timeSec, sag
   const beatPhase = timeSec * (116 / 60) * Math.PI * 2;
   const beatThump = Math.pow(0.5 + 0.5 * Math.sin(beatPhase), 4);
   const barBeat = Math.floor(timeSec * (116 / 60));
+  const glowBoost = getTopsideLightingProfile().bulbGlowBoost || 1.0;
 
   for (let i = 1; i < count; i++) {
     const t = i / count;
@@ -3858,10 +3867,10 @@ export function drawFestiveStringLights(ctx, x0, y0, x1, y1, scale, timeSec, sag
       ctx.fillStyle = col;
       const onBeat = (((i >> 1) + barBeat) & 1) === 0;
       const pulse = onBeat ? (0.72 + 0.56 * beatThump) : (0.64 + 0.22 * (1 - beatThump));
-      if (scale >= 18) {
-        ctx.globalAlpha = Math.min(0.52, 0.26 * pulse);
+      if (scale >= 18 || glowBoost > 1.2) {
+        ctx.globalAlpha = Math.min(0.68, 0.26 * pulse * glowBoost);
         ctx.beginPath();
-        ctx.arc(px, py + bulbR * 0.9, bulbR * (1.9 + (onBeat ? beatThump * 0.65 : 0)), 0, Math.PI * 2);
+        ctx.arc(px, py + bulbR * 0.9, bulbR * ((1.9 + (onBeat ? beatThump * 0.65 : 0)) * Math.min(1.65, Math.sqrt(glowBoost))), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = Math.min(1, 0.85 + (onBeat ? beatThump * 0.15 : 0));
@@ -3949,12 +3958,13 @@ export function drawPartyGearProps(ctx, x, groundY, scale, timeSec, mode = 'part
       const pw = 1.48 * scale;
       const ph = pw * ((partyImg.naturalHeight || partyImg.height) / Math.max(1, partyImg.naturalWidth || partyImg.width));
       ctx.drawImage(partyImg, -pw * 0.48, -ph + 0.04 * scale, pw, ph);
-      // Subtle beat-synced speaker LED pulse over the boombox woofers
-      if (beat > 0.35) {
-        ctx.fillStyle = `rgba(56, 189, 248, ${(beat * 0.36).toFixed(3)})`;
+      // Subtle beat-synced speaker LED pulse over the boombox woofers (boosted at Sunset & Starlight Night!)
+      const ledBoost = getTopsideLightingProfile().bulbGlowBoost || 1.0;
+      if (beat > 0.28 || ledBoost > 1.3) {
+        ctx.fillStyle = `rgba(56, 189, 248, ${Math.min(0.85, (0.24 + beat * 0.42) * Math.min(1.6, ledBoost)).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(pw * 0.16, -ph * 0.42, (0.06 + beat * 0.025) * scale, 0, Math.PI * 2);
-        ctx.arc(pw * 0.37, -ph * 0.42, (0.06 + beat * 0.025) * scale, 0, Math.PI * 2);
+        ctx.arc(pw * 0.16, -ph * 0.42, (0.06 + beat * 0.028) * scale * (ledBoost > 1.3 ? 1.25 : 1), 0, Math.PI * 2);
+        ctx.arc(pw * 0.37, -ph * 0.42, (0.06 + beat * 0.028) * scale * (ledBoost > 1.3 ? 1.25 : 1), 0, Math.PI * 2);
         ctx.fill();
       }
       const notePhase = (timeSec * 0.8) % 1;
@@ -4073,7 +4083,7 @@ function drawTopsideNeck(ctx, hx, headY, shoulderY, s, isMale, isBackView, skin,
   }
 }
 
-function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale, view, skin, skinShade, hair, swim, wet, isGearZip, isGearTank, isGearReady, isDance, skipNeck = false, explicitHairStyle = null, explicitAccessory = null, hairPhys = null) {
+function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale, view, skin, skinShade, hair, swim, wet, isGearZip, isGearTank, isGearReady, isDance, skipNeck = false, explicitHairStyle = null, explicitAccessory = null, hairPhys = null, faceOpts = null) {
   const isFrontView = view === 'front';
   const isBackView = view === 'back';
   const baseHairBounce = isDance ? Math.sin(timeSec * 6.4 + ph - 0.9) * 0.036 * s : Math.sin(timeSec * 3.0 + ph) * 0.018 * s;
@@ -4098,7 +4108,12 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
   const allowSunHat = acc
     ? (acc === 'sun-hat' && !isGearReady)
     : (!explicitHairStyle && !isMale && (seed % 5) === 0 && hairStyle === 'waves' && !isGearZip && !isGearTank);
-  const hasMaleBeard = isMale && !isGearReady && (seed % 3 === 2);
+  const facialHairStyle = isMale && !isGearReady
+    ? (typeof faceOpts?.facialHair === 'string' ? faceOpts.facialHair : ((seed % 3 === 2) ? 'full' : 'none'))
+    : 'none';
+  const hasMaleBeard = facialHairStyle === 'full' || facialHairStyle === 'goatee';
+  const eyeCol = typeof faceOpts?.eyeColor === 'string' && faceOpts.eyeColor ? faceOpts.eyeColor : '#0f172a';
+  const lipCol = typeof faceOpts?.lipColor === 'string' && faceOpts.lipColor ? faceOpts.lipColor : 'rgba(190, 62, 72, 0.72)';
 
   // Refined 7.5-head editorial oval dimensions (graceful heart-oval on women, crisp jaw on men)
   const hRx = isMale ? 0.136 * s : 0.126 * s;
@@ -4491,14 +4506,46 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
         ctx.ellipse(hx + 0.025 * s, headY - hRy * 0.96, 0.105 * s, 0.044 * s, -0.1, 0, Math.PI * 2);
         ctx.fill();
       }
-      if (hasMaleBeard) {
-        // Tailored sculpted jawline beard (men only!)
+      if (facialHairStyle === 'full') {
+        // Tailored sculpted full jawline beard
         ctx.fillStyle = hair;
         ctx.beginPath();
         ctx.moveTo(hx - hRx * 0.86, headY + hRy * 0.22);
         ctx.quadraticCurveTo(hx - hRx * 0.58, headY + hRy * 0.90, hx, headY + hRy * 1.04);
         ctx.quadraticCurveTo(hx + hRx * 0.58, headY + hRy * 0.90, hx + hRx * 0.86, headY + hRy * 0.22);
         ctx.quadraticCurveTo(hx, headY + hRy * 0.62, hx - hRx * 0.86, headY + hRy * 0.22);
+        ctx.closePath();
+        ctx.fill();
+      } else if (facialHairStyle === 'stubble') {
+        // Subtle 5-o'clock designer stubble shadow along jaw & chin
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        ctx.moveTo(hx - hRx * 0.82, headY + hRy * 0.28);
+        ctx.quadraticCurveTo(hx - hRx * 0.54, headY + hRy * 0.86, hx, headY + hRy * 1.00);
+        ctx.quadraticCurveTo(hx + hRx * 0.54, headY + hRy * 0.86, hx + hRx * 0.82, headY + hRy * 0.28);
+        ctx.quadraticCurveTo(hx, headY + hRy * 0.64, hx - hRx * 0.82, headY + hRy * 0.28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (facialHairStyle === 'goatee') {
+        // Neat chin goatee + upper lip mustache
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        ctx.ellipse(hx, headY + hRy * 0.72, hRx * 0.34, hRy * 0.32, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(hx, headY + hRy * 0.26, hRx * 0.34, hRy * 0.09, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+      } else if (facialHairStyle === 'mustache') {
+        // Classic sculpted surfer mustache
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        ctx.moveTo(hx - hRx * 0.42, headY + hRy * 0.32);
+        ctx.quadraticCurveTo(hx - hRx * 0.16, headY + hRy * 0.16, hx, headY + hRy * 0.24);
+        ctx.quadraticCurveTo(hx + hRx * 0.16, headY + hRy * 0.16, hx + hRx * 0.42, headY + hRy * 0.32);
+        ctx.quadraticCurveTo(hx, headY + hRy * 0.34, hx - hRx * 0.42, headY + hRy * 0.32);
         ctx.closePath();
         ctx.fill();
       }
@@ -4636,12 +4683,25 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
         ctx.fillRect(hx + hRx * 0.28, headY - 0.026 * s, 0.028 * s, 0.012 * s);
       }
     } else if (s >= 16) {
-      // Refined expressive eyes + subtle natural brows
-      ctx.fillStyle = '#0f172a';
+      // Refined expressive colored eyes + pupil catchlight + subtle natural brows (v316)
+      const eyeR = 0.017 * s;
+      ctx.fillStyle = eyeCol;
       ctx.beginPath();
-      ctx.arc(hx - hRx * 0.40, headY - 0.014 * s, 0.015 * s, 0, Math.PI * 2);
-      ctx.arc(hx + hRx * 0.40, headY - 0.014 * s, 0.015 * s, 0, Math.PI * 2);
+      ctx.arc(hx - hRx * 0.40, headY - 0.014 * s, eyeR, 0, Math.PI * 2);
+      ctx.arc(hx + hRx * 0.40, headY - 0.014 * s, eyeR, 0, Math.PI * 2);
       ctx.fill();
+      if (s >= 26) {
+        ctx.fillStyle = '#090d16';
+        ctx.beginPath();
+        ctx.arc(hx - hRx * 0.40, headY - 0.014 * s, eyeR * 0.48, 0, Math.PI * 2);
+        ctx.arc(hx + hRx * 0.40, headY - 0.014 * s, eyeR * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.beginPath();
+        ctx.arc(hx - hRx * 0.40 - eyeR * 0.28, headY - 0.014 * s - eyeR * 0.28, eyeR * 0.25, 0, Math.PI * 2);
+        ctx.arc(hx + hRx * 0.40 - eyeR * 0.28, headY - 0.014 * s - eyeR * 0.28, eyeR * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
       if (s >= 24) {
         ctx.strokeStyle = hair;
         ctx.lineWidth = Math.max(0.7, 0.014 * s);
@@ -4654,10 +4714,10 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       }
     }
 
-    // Subtle feminine coral/rose lip curve OR crisp confident male smile
+    // Selectable feminine lip tint OR crisp confident male smile (v316)
     if (s >= 18) {
       if (!isMale) {
-        ctx.fillStyle = 'rgba(190, 62, 72, 0.72)';
+        ctx.fillStyle = lipCol;
         ctx.beginPath();
         ctx.ellipse(hx, headY + hRy * 0.44, 0.030 * s, 0.013 * s, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -4734,11 +4794,30 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
         ctx.fill();
       }
     }
-    if (hasMaleBeard) {
+    if (facialHairStyle === 'full') {
       ctx.fillStyle = hair;
       ctx.beginPath();
       ctx.arc(hx + 0.032 * s, headY + 0.025 * s, hRx * 0.76, 0.08, Math.PI * 0.72);
       ctx.closePath();
+      ctx.fill();
+    } else if (facialHairStyle === 'stubble') {
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = hair;
+      ctx.beginPath();
+      ctx.arc(hx + 0.032 * s, headY + 0.028 * s, hRx * 0.72, 0.12, Math.PI * 0.70);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else if (facialHairStyle === 'goatee') {
+      ctx.fillStyle = hair;
+      ctx.beginPath();
+      ctx.ellipse(hx + hRx * 0.62, headY + hRy * 0.70, hRx * 0.28, hRy * 0.28, 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (facialHairStyle === 'mustache') {
+      ctx.fillStyle = hair;
+      ctx.beginPath();
+      ctx.ellipse(hx + hRx * 0.74, headY + hRy * 0.26, hRx * 0.24, hRy * 0.09, -0.1, 0, Math.PI * 2);
       ctx.fill();
     }
   } else {
@@ -4849,14 +4928,25 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       ctx.fillRect(hx + 0.042 * s, headY - 0.028 * s, 0.034 * s, 0.012 * s);
     }
   } else if (s >= 16) {
-    ctx.fillStyle = '#0f172a';
+    const eyeR = 0.017 * s;
+    ctx.fillStyle = eyeCol;
     ctx.beginPath();
-    ctx.arc(hx + hRx * 0.54, headY - 0.014 * s, 0.015 * s, 0, Math.PI * 2);
+    ctx.arc(hx + hRx * 0.54, headY - 0.014 * s, eyeR, 0, Math.PI * 2);
     ctx.fill();
+    if (s >= 26) {
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.arc(hx + hRx * 0.56, headY - 0.014 * s, eyeR * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+      ctx.beginPath();
+      ctx.arc(hx + hRx * 0.52, headY - 0.014 * s - eyeR * 0.28, eyeR * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   if (s >= 18) {
     if (!isMale) {
-      ctx.fillStyle = 'rgba(190, 62, 72, 0.72)';
+      ctx.fillStyle = lipCol;
       ctx.beginPath();
       ctx.ellipse(hx + hRx * 0.72, headY + hRy * 0.44, 0.022 * s, 0.012 * s, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -6567,7 +6657,8 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     true,
     spec.hairStyle || null,
     spec.accessory || null,
-    _hairPhys
+    _hairPhys,
+    spec
   );
 
   ctx.restore();
@@ -7339,6 +7430,138 @@ export function drawPlayerAvatarDiveLaunch(ctx, startX, edgeX, deckY, surfY, dir
 }
 
 /**
+ * Synchronized Squad Cannonball Flip off the dock/boat stern with towering splash plumes & water rings (v316)!
+ */
+export function drawSquadCannonballEvent(ctx, startX, edgeX, deckY, surfY, dir, scale, timeSec, opts = {}) {
+  const state = getSquadCannonballState();
+  const elapsed = Number.isFinite(opts.forcedElapsed) ? opts.forcedElapsed : state.elapsed;
+  const active = Number.isFinite(opts.forcedElapsed) ? (elapsed >= 0 && elapsed < 3.9) : state.active;
+  if (!active || elapsed < 0) return false;
+
+  const roster = [
+    { name: 'CANNONBALL!', avatar: opts.avatar || null, id: 778001, seed: 11, stagger: 0 },
+    ...(Array.isArray(opts.squad) && opts.squad.length > 0 ? opts.squad : (state.squad || [])).slice(0, 3).map((m, idx) => ({
+      name: m?.name ? String(m.name).slice(0, 10) : `Buddy ${idx + 1}`,
+      avatar: buildSquadMemberAvatar(m, idx),
+      id: 778010 + idx,
+      seed: 14 + idx * 3,
+      stagger: (idx + 1) * 0.24,
+    })),
+  ];
+
+  const smoother = (u) => {
+    const c = clamp(u, 0, 1);
+    return c * c * c * (c * (c * 6 - 15) + 10);
+  };
+
+  ctx.save();
+  for (let r = 0; r < roster.length; r++) {
+    const mem = roster[r];
+    const tMem = elapsed - mem.stagger;
+    if (tMem < 0 || tMem > 3.15) continue;
+
+    const shift = -dir * scale * (0.52 * r);
+    const sx0 = startX + shift;
+    const ex0 = edgeX + shift * 0.55;
+    const splashX = ex0 + dir * scale * (2.55 + r * 0.65);
+
+    const tRunEnd = 0.62;
+    const tAirEnd = 1.66;
+    const tEnd = 3.05;
+
+    if (tMem < tRunEnd) {
+      const u = smoother(tMem / tRunEnd);
+      const px = sx0 + (ex0 - sx0) * u;
+      const bounce = Math.abs(Math.sin(tMem * 14.5)) * scale * 0.14;
+      const avSpec = buildTopsideSpecFromAvatar(mem.avatar, {
+        id: mem.id,
+        role: 'party-dance',
+        danceMove: 'running-man',
+        view: 'side',
+        seed: mem.seed,
+        facing: dir,
+        hypeEnergy: 1.0,
+      });
+      drawTopsidePerson(ctx, px, deckY - bounce, scale * 0.94, timeSec * 1.45, avSpec);
+      if (r === 0) drawAvatarYouBadge(ctx, px, deckY - scale * 1.98, scale, 'CANNONBALL!');
+    } else if (tMem < tAirEnd) {
+      const u = clamp((tMem - tRunEnd) / (tAirEnd - tRunEnd), 0, 1);
+      const px = ex0 + (splashX - ex0) * u;
+      const arcH = Math.max(scale * 2.2, (surfY - deckY) * 0.85 + scale * 1.85);
+      const py = deckY + (surfY - deckY) * (u * u) - Math.sin(u * Math.PI) * arcH;
+      // Full tucked cannonball somersault rotation (1.65 spins forward!)
+      const spinRot = dir * u * Math.PI * 3.25;
+      const tuckScaleY = 1 - Math.sin(u * Math.PI) * 0.24;
+      const tuckScaleX = 1 + Math.sin(u * Math.PI) * 0.12;
+      ctx.save();
+      ctx.translate(px, py - scale * 0.55);
+      ctx.rotate(spinRot);
+      ctx.scale(tuckScaleX, tuckScaleY);
+      const avSpec = buildTopsideSpecFromAvatar(mem.avatar, {
+        id: mem.id,
+        role: 'party-dance',
+        danceMove: 'dab',
+        view: 'side',
+        seed: mem.seed,
+        facing: dir,
+        noShadow: true,
+      });
+      drawTopsidePerson(ctx, 0, scale * 0.78, scale * 0.92, timeSec, avSpec);
+      ctx.restore();
+      if (r === 0 && u < 0.85) drawAvatarYouBadge(ctx, px, py - scale * 1.45, scale, '💦 CANNONBALL!');
+    } else if (tMem <= tEnd) {
+      const spT = clamp((tMem - tAirEnd) / (tEnd - tAirEnd), 0, 1);
+      const fade = clamp(1 - Math.max(0, spT - 0.15) / 0.85, 0, 1);
+      // Giant multi-ring cannonball shockwaves
+      for (let k = 0; k < 3; k++) {
+        const rt = clamp((spT - k * 0.12) / 0.86, 0, 1);
+        if (rt <= 0 || rt >= 1) continue;
+        const ease = 1 - Math.pow(1 - rt, 2.2);
+        ctx.strokeStyle = k === 1
+          ? `rgba(103, 232, 249, ${((1 - rt) * 0.85).toFixed(3)})`
+          : `rgba(240, 249, 255, ${((1 - rt) * 0.95).toFixed(3)})`;
+        ctx.lineWidth = Math.max(1.5, scale * (0.11 - k * 0.022) * (1 - rt * 0.45));
+        ctx.beginPath();
+        ctx.ellipse(splashX, surfY + scale * 0.05, scale * (0.45 + ease * (2.35 - k * 0.28)), scale * (0.12 + ease * 0.16), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Towering whitewater geyser plume!
+      const surgeH = Math.sin(clamp(spT / 0.82, 0, 1) * Math.PI) * scale * 2.55;
+      const surgeW = scale * (0.52 + smoother(spT) * 1.15);
+      if (surgeH > 2) {
+        ctx.fillStyle = `rgba(224, 242, 254, ${(fade * 0.72).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(splashX - surgeW, surfY + scale * 0.05);
+        ctx.quadraticCurveTo(splashX - surgeW * 0.52, surfY - surgeH * 1.05, splashX - surgeW * 0.16, surfY - surgeH * 0.46);
+        ctx.quadraticCurveTo(splashX, surfY - surgeH * 1.24, splashX + surgeW * 0.16, surfY - surgeH * 0.46);
+        ctx.quadraticCurveTo(splashX + surgeW * 0.52, surfY - surgeH * 1.05, splashX + surgeW, surfY + scale * 0.05);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Ballistic spray droplets
+      const dtSec = tMem - tAirEnd;
+      const grav = scale * 8.4;
+      for (let d = 0; d < 14; d++) {
+        const frac = (d / 13) * 2 - 1;
+        const vx = frac * scale * (2.4 + (d % 3) * 0.48);
+        const vy0 = -scale * (4.1 + (1 - Math.abs(frac)) * 1.8 + (d % 2) * 0.45);
+        const dx = splashX + vx * dtSec;
+        const dy = surfY + vy0 * dtSec + 0.5 * grav * dtSec * dtSec;
+        if (dy > surfY + scale * 0.12) continue;
+        ctx.fillStyle = d % 2 === 0
+          ? `rgba(255, 255, 255, ${(fade * 0.94).toFixed(3)})`
+          : `rgba(125, 211, 252, ${(fade * 0.86).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, Math.max(1.8, scale * 0.13 * Math.max(0.25, fade)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+  return true;
+}
+
+/**
  * Draw lively co-ed crew & popular-dance partygoers directly on the Shipwreck dive charter
  * boat deck (synchronized with swell bob & pitch!), plus flanking party RIB rafts & floaters!
  */
@@ -7477,7 +7700,18 @@ export function drawShipwreckTopsideCrowd(ctx, boatX, visX0, visX1, toScreenX, t
       { targetSplashX: renderer?._activeDiverScreenX, squad: boatSquad }
     );
     // Player custom avatar runs off the boat stern & leaps into the ocean when a wreck site is picked (v296)!
-    const boatJumpPlayed = boatDiveLaunch || drawPlayerAvatarSiteJump(
+    const boatCannonball = drawSquadCannonballEvent(
+      ctx,
+      bx - bw * 0.16,
+      bx - bw * 0.44,
+      by + sternPlatY - scale * 0.04,
+      surfY,
+      -1,
+      scale,
+      timeSec,
+      { squad: boatSquad }
+    );
+    const boatJumpPlayed = boatDiveLaunch || boatCannonball || drawPlayerAvatarSiteJump(
       ctx,
       bx - bw * 0.16,
       bx - bw * 0.44,
@@ -7506,10 +7740,11 @@ export function drawShipwreckTopsideCrowd(ctx, boatX, visX0, visX1, toScreenX, t
         for (let si = 0; si < Math.min(2, boatSquad.length); si++) {
           const buddy = boatSquad[si];
           const bpx = playerBoatX + scale * (0.72 * (si + 1));
+          const buddyMove = (typeof buddy?.dockDance === 'string' && POPULAR_DANCE_MOVES.includes(buddy.dockDance)) ? buddy.dockDance : dockMove;
           drawTopsidePerson(ctx, bpx, playerBoatY, scale * 0.90, timeSec, buildTopsideSpecFromAvatar(buildSquadMemberAvatar(buddy, si), {
             id: 777040 + si,
             role: 'party-dance',
-            danceMove: dockMove,
+            danceMove: buddyMove,
             view: 'front',
             seed: 14 + si * 3,
             facing: -1,
@@ -7615,7 +7850,18 @@ export function drawAllSiteTopsidePeople(renderer, ctx, visX0, visX1, toScreenX,
         timeSec,
         { targetSplashX: renderer?._activeDiverScreenX, squad: dockSquad }
       );
-      const dockJumpPlayed = dockDiveLaunch || drawPlayerAvatarSiteJump(
+      const dockCannonball = drawSquadCannonballEvent(
+        ctx,
+        toScreenX(waterLeft - 0.15),
+        toScreenX(waterLeft + 1.82),
+        dockEdgeY,
+        surfY,
+        1,
+        scale,
+        timeSec,
+        { squad: dockSquad }
+      );
+      const dockJumpPlayed = dockDiveLaunch || dockCannonball || drawPlayerAvatarSiteJump(
         ctx,
         toScreenX(waterLeft - 0.15),
         toScreenX(waterLeft + 1.82),
@@ -7641,10 +7887,11 @@ export function drawAllSiteTopsidePeople(renderer, ctx, visX0, visX1, toScreenX,
         for (let si = 0; si < Math.min(2, dockSquad.length); si++) {
           const buddy = dockSquad[si];
           const bpx = px - scale * (0.68 * (si + 1));
+          const buddyMove = (typeof buddy?.dockDance === 'string' && POPULAR_DANCE_MOVES.includes(buddy.dockDance)) ? buddy.dockDance : dockMove;
           drawTopsidePerson(ctx, bpx, dockEdgeY, scale * 0.92, timeSec, buildTopsideSpecFromAvatar(buildSquadMemberAvatar(buddy, si), {
             id: 777060 + si,
             role: 'party-dance',
-            danceMove: dockMove,
+            danceMove: buddyMove,
             view: 'front',
             seed: 14 + si * 3,
             facing: 1,
@@ -8103,4 +8350,23 @@ export function drawDefaultBackdropTopsidePeople(ctx, cw, ch, timeSec) {
   });
 
   ctx.restore();
+}
+
+/**
+ * Render one co-op squadmate in their custom topside beach avatar for the Co-op Staging Bay (v316).
+ */
+export function drawStagingBeachAvatar(ctx, x, deckY, scale, member, idx, timeSec) {
+  const move = (typeof member?.dockDance === 'string' && POPULAR_DANCE_MOVES.includes(member.dockDance))
+    ? member.dockDance
+    : getHomeDockAvatarDance();
+  const av = member?.avatar || buildSquadMemberAvatar(member, idx);
+  drawTopsidePerson(ctx, x, deckY, scale, timeSec, buildTopsideSpecFromAvatar(av, {
+    id: 779000 + idx,
+    role: 'party-dance',
+    danceMove: move,
+    view: 'front',
+    seed: 14 + idx * 3,
+    facing: (idx % 2 === 0) ? 1 : -1,
+    hypeEnergy: 0.55,
+  }));
 }

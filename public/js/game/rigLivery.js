@@ -3698,56 +3698,98 @@ export function drawSquadStagingLineup(
   w,
   h,
   members = [],
-  { timeSec = 0, title = 'SQUAD STAGING BAY' } = {}
+  { timeSec = 0, title = 'SQUAD STAGING BAY', beachMode = false, drawBeachAvatarFn = null, lightProfile = null } = {}
 ) {
   if (!ctx || !w || !h) return;
   const crew = Array.isArray(members) && members.length > 0 ? members.slice(0, 4) : [];
+  const isBeach = Boolean(beachMode && typeof drawBeachAvatarFn === 'function');
   ctx.save();
   ctx.clearRect(0, 0, w, h);
 
-  // Deep illuminated aquatic staging bay backdrop
-  const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, '#04162c');
-  bg.addColorStop(0.55, '#072440');
-  bg.addColorStop(1, '#020b18');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
+  if (isBeach) {
+    // Beach Party Staging Deck backdrop (Midday Sun / Golden Sunset / Starlight Party aware, v316!)
+    const waterY = Math.round(h * 0.62);
+    const deckY = Math.round(h * 0.80);
+    const sky = ctx.createLinearGradient(0, 0, 0, waterY);
+    if (lightProfile?.skyStops) {
+      sky.addColorStop(0, lightProfile.skyStops[0]);
+      sky.addColorStop(0.5, lightProfile.skyStops[1]);
+      sky.addColorStop(1, lightProfile.skyStops[2]);
+    } else {
+      sky.addColorStop(0, '#0284c7');
+      sky.addColorStop(0.65, '#38bdf8');
+      sky.addColorStop(1, '#bae6fd');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, waterY);
 
-  // Soft overhead staging sunbeams
-  ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-  for (let i = 0; i < 4; i++) {
-    const bx = w * (0.14 + i * 0.24) + Math.sin(timeSec * 0.55 + i * 1.6) * 14;
-    const rg = ctx.createLinearGradient(bx, 0, bx + 28, h);
-    rg.addColorStop(0, 'rgba(125, 211, 252, 0.14)');
-    rg.addColorStop(1, 'rgba(125, 211, 252, 0)');
-    ctx.fillStyle = rg;
-    ctx.beginPath();
-    ctx.moveTo(bx - 18, 0);
-    ctx.lineTo(bx + 18, 0);
-    ctx.lineTo(bx + 46, h);
-    ctx.lineTo(bx - 2, h);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.restore();
+    if (lightProfile?.starAlpha > 0.05) {
+      ctx.fillStyle = '#f8fafc';
+      for (let s = 0; s < 18; s++) {
+        ctx.globalAlpha = lightProfile.starAlpha * (0.45 + 0.55 * Math.sin(timeSec * 2.5 + s));
+        ctx.beginPath();
+        ctx.arc((s * 59 + 17) % w, (s * 23 + 9) % Math.max(16, waterY - 8), (s % 3 === 0) ? 1.5 : 1.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
 
-  // Ambient rising micro-bubbles across the staging bay
-  for (let i = 0; i < 16; i++) {
-    const bx = (((i * 71 + Math.sin(timeSec * 1.4 + i) * 9) % w) + w) % w;
-    const by = (((i * 37 - timeSec * (12 + (i % 3) * 5)) % h) + h) % h;
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.24)';
-    ctx.beginPath();
-    ctx.arc(bx, by, 1.1 + (i % 2) * 0.8, 0, Math.PI * 2);
-    ctx.fill();
+    const sea = ctx.createLinearGradient(0, waterY, 0, deckY);
+    sea.addColorStop(0, '#0891b2');
+    sea.addColorStop(1, '#0e7490');
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, waterY, w, deckY - waterY);
+
+    // Sunlit wooden beach staging pier
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(0, deckY - 3, w, h - deckY + 3);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(0, deckY - 3, w, 3);
+  } else {
+    // Deep illuminated aquatic staging bay backdrop
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#04162c');
+    bg.addColorStop(0.55, '#072440');
+    bg.addColorStop(1, '#020b18');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Soft overhead staging sunbeams
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (let i = 0; i < 4; i++) {
+      const bx = w * (0.14 + i * 0.24) + Math.sin(timeSec * 0.55 + i * 1.6) * 14;
+      const rg = ctx.createLinearGradient(bx, 0, bx + 28, h);
+      rg.addColorStop(0, 'rgba(125, 211, 252, 0.14)');
+      rg.addColorStop(1, 'rgba(125, 211, 252, 0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(bx - 18, 0);
+      ctx.lineTo(bx + 18, 0);
+      ctx.lineTo(bx + 46, h);
+      ctx.lineTo(bx - 2, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Ambient rising micro-bubbles across the staging bay
+    for (let i = 0; i < 16; i++) {
+      const bx = (((i * 71 + Math.sin(timeSec * 1.4 + i) * 9) % w) + w) % w;
+      const by = (((i * 37 - timeSec * (12 + (i % 3) * 5)) % h) + h) % h;
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.24)';
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.1 + (i % 2) * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // Top-left staging header kicker
   ctx.font = '800 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillStyle = 'rgba(125, 211, 252, 0.82)';
+  ctx.fillStyle = isBeach ? 'rgba(254, 249, 195, 0.94)' : 'rgba(125, 211, 252, 0.82)';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(`🤿 ${title.toUpperCase()} · ${crew.length} DIVER${crew.length === 1 ? '' : 'S'}`, 10, 8);
+  ctx.fillText(`${isBeach ? '🏖️' : '🤿'} ${title.toUpperCase()} · ${crew.length} DIVER${crew.length === 1 ? '' : 'S'}`, 10, 8);
 
   const count = Math.max(1, crew.length);
   const slotW = w / count;
@@ -3761,65 +3803,72 @@ export function drawSquadStagingLineup(
     const cy = h * 0.50 + bob;
     const sweepAng = Math.sin(timeSec * 1.1 + i * 1.2) * 0.06;
 
-    // Subtle Set Synergy / Mythic aura glow behind each squad member
-    if (pal.wakeProfile?.active) {
-      const wp = pal.wakeProfile;
-      const ar = diverScale * (wp.isSetAura ? 1.15 : 0.9);
-      const ag = ctx.createRadialGradient(cx - diverScale * 0.12, cy, 4, cx - diverScale * 0.12, cy, ar);
-      ag.addColorStop(0, `rgba(${wp.auraRgb}, ${wp.isSetAura ? 0.28 : 0.16})`);
-      ag.addColorStop(1, `rgba(${wp.auraRgb}, 0)`);
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.fillStyle = ag;
-      ctx.beginPath();
-      ctx.arc(cx - diverScale * 0.12, cy, ar, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
     // Interactive Staging Bay Emote timing (v214: torch beam check & 👌 OK wave!)
     const nowMs = Number.isFinite(m.nowMs) ? m.nowMs : Date.now();
     const emoteAgeSec = m.stagingEmote?.at ? Math.max(0, (nowMs - m.stagingEmote.at) / 1000) : 99;
     const isTorchFlash = m.stagingEmote?.kind === 'torch' && emoteAgeSec < 2.2;
     const isOkWave = m.stagingEmote?.kind === 'ok' && emoteAgeSec < 2.4;
-    const activeSweep = isTorchFlash ? Math.sin(emoteAgeSec * 14) * 0.24 : sweepAng;
-    const flashBoost = isTorchFlash ? 1.55 + 0.45 * Math.abs(Math.sin(emoteAgeSec * 16)) : 1.0;
 
-    // Compact torch cone (flares dramatically on interactive Beam Check!)
-    const torchX = cx + (m.hasDpv ? 0.44 : 0.48) * diverScale + 0.18 * diverScale;
-    const torchY = cy + (m.hasDpv ? 0.16 : 0.21) * diverScale;
-    const coneLen = Math.min(slotW * 0.48, diverScale * 2.15 * (isTorchFlash ? 1.32 : 1)) * (pal.torch?.rangeMult || 1);
-    const cg = ctx.createRadialGradient(torchX, torchY, 2, torchX + coneLen * 0.45, torchY, coneLen * 0.78);
-    cg.addColorStop(0, `rgba(${pal.torch.coreRgb}, ${Math.min(0.98, 0.64 * flashBoost).toFixed(2)})`);
-    cg.addColorStop(0.45, `rgba(${pal.torch.shaftRgb}, ${Math.min(0.65, 0.22 * flashBoost).toFixed(2)})`);
-    cg.addColorStop(1, `rgba(${pal.torch.shaftRgb}, 0)`);
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    ctx.fillStyle = cg;
-    ctx.beginPath();
-    ctx.moveTo(torchX, torchY);
-    ctx.arc(torchX, torchY, coneLen, activeSweep - (isTorchFlash ? 0.31 : 0.24), activeSweep + (isTorchFlash ? 0.31 : 0.24));
-    ctx.closePath();
-    ctx.fill();
-    if (isTorchFlash) {
-      const fg = ctx.createRadialGradient(torchX, torchY, 1, torchX, torchY, diverScale * 0.72);
-      fg.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-      fg.addColorStop(0.45, `rgba(${pal.torch.coreRgb}, 0.52)`);
-      fg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = fg;
+    if (isBeach) {
+      const deckY = Math.round(h * 0.80);
+      const avScale = Math.max(22, Math.min(38, h * 0.285));
+      drawBeachAvatarFn(ctx, slotW * (i + 0.5), deckY, avScale, m, i, timeSec);
+    } else {
+      // Subtle Set Synergy / Mythic aura glow behind each squad member
+      if (pal.wakeProfile?.active) {
+        const wp = pal.wakeProfile;
+        const ar = diverScale * (wp.isSetAura ? 1.15 : 0.9);
+        const ag = ctx.createRadialGradient(cx - diverScale * 0.12, cy, 4, cx - diverScale * 0.12, cy, ar);
+        ag.addColorStop(0, `rgba(${wp.auraRgb}, ${wp.isSetAura ? 0.28 : 0.16})`);
+        ag.addColorStop(1, `rgba(${wp.auraRgb}, 0)`);
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = ag;
+        ctx.beginPath();
+        ctx.arc(cx - diverScale * 0.12, cy, ar, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const activeSweep = isTorchFlash ? Math.sin(emoteAgeSec * 14) * 0.24 : sweepAng;
+      const flashBoost = isTorchFlash ? 1.55 + 0.45 * Math.abs(Math.sin(emoteAgeSec * 16)) : 1.0;
+
+      // Compact torch cone (flares dramatically on interactive Beam Check!)
+      const torchX = cx + (m.hasDpv ? 0.44 : 0.48) * diverScale + 0.18 * diverScale;
+      const torchY = cy + (m.hasDpv ? 0.16 : 0.21) * diverScale;
+      const coneLen = Math.min(slotW * 0.48, diverScale * 2.15 * (isTorchFlash ? 1.32 : 1)) * (pal.torch?.rangeMult || 1);
+      const cg = ctx.createRadialGradient(torchX, torchY, 2, torchX + coneLen * 0.45, torchY, coneLen * 0.78);
+      cg.addColorStop(0, `rgba(${pal.torch.coreRgb}, ${Math.min(0.98, 0.64 * flashBoost).toFixed(2)})`);
+      cg.addColorStop(0.45, `rgba(${pal.torch.shaftRgb}, ${Math.min(0.65, 0.22 * flashBoost).toFixed(2)})`);
+      cg.addColorStop(1, `rgba(${pal.torch.shaftRgb}, 0)`);
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = cg;
       ctx.beginPath();
-      ctx.arc(torchX, torchY, diverScale * 0.72, 0, Math.PI * 2);
+      ctx.moveTo(torchX, torchY);
+      ctx.arc(torchX, torchY, coneLen, activeSweep - (isTorchFlash ? 0.31 : 0.24), activeSweep + (isTorchFlash ? 0.31 : 0.24));
+      ctx.closePath();
       ctx.fill();
-    }
-    ctx.restore();
+      if (isTorchFlash) {
+        const fg = ctx.createRadialGradient(torchX, torchY, 1, torchX, torchY, diverScale * 0.72);
+        fg.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+        fg.addColorStop(0.45, `rgba(${pal.torch.coreRgb}, 0.52)`);
+        fg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(torchX, torchY, diverScale * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
 
-    _drawArticulatedPreviewDiver(ctx, cx, cy, diverScale, pal, {
-      hasCcr: Boolean(m.hasCcr),
-      hasDpv: Boolean(m.hasDpv),
-      timeSec: timeSec + i * 0.7,
-      sweepAng: activeSweep,
-      animateKick: true,
-    });
+      _drawArticulatedPreviewDiver(ctx, cx, cy, diverScale, pal, {
+        hasCcr: Boolean(m.hasCcr),
+        hasDpv: Boolean(m.hasDpv),
+        timeSec: timeSec + i * 0.7,
+        sweepAng: activeSweep,
+        animateKick: true,
+      });
+    }
 
     // Floating emote pill above diver on interactive Wave OK or Beam Check
     if (isOkWave || isTorchFlash) {

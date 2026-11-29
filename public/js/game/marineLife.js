@@ -702,6 +702,8 @@ export function stepMarineEcosystem(eco, diver, dt, timeSec, level, opts = {}) {
   const isCalmDiver = hasDiver && diverSpeed <= calmSpeedCap && (!diver.dpvThrusting || stealthBonus >= 0.45) && siltDens < (0.3 + stealthBonus * 0.25);
   const isLoudDiver = hasDiver && stealthBonus < 0.5 && (diverSpeed > loudSpeedCap || Boolean(diver.dpvThrusting) || siltDens >= (0.42 + stealthBonus * 0.25));
   const lightLerp = Math.min(1, dt * 5.0);
+  const nowSigMs = Number.isFinite(opts?.nowMs) ? opts.nowMs : (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const isEmotingDiver = hasDiver && Number(diver.signalExpiresAt || 0) > nowSigMs;
 
   // Fish schooling + gentle swim-away near diver & torch-beam avoidance (distance-culled for distant chambers)
   for (let i = 0; i < eco.fish.length; i++) {
@@ -717,12 +719,25 @@ export function stepMarineEcosystem(eco, diver, dt, timeSec, level, opts = {}) {
     f.vy += (targetVy - f.vy) * lerp;
 
     if (hasDiver) {
+      if (f.excitedTimer > 0) f.excitedTimer = Math.max(0, f.excitedTimer - dt);
       const dx = f.x - divX;
       const dy = f.y - divY;
       const distSq = dx * dx + dy * dy;
       const wakeActive = Boolean(diver.dpvThrusting) || diverSpeed > 2.6;
+      if (isEmotingDiver && !wakeActive && distSq < 64) {
+        f.excitedTimer = Math.max(f.excitedTimer || 0, 3.6);
+      }
       const partRadius = wakeActive ? 5.8 : 3.0;
-      if (distSq > 0.0025 && distSq < partRadius * partRadius) {
+      if (f.excitedTimer > 0 && !wakeActive && distSq > 0.4 && distSq < 64) {
+        // Playful reef fish gather in a shimmering celebratory swirl around an emoting diver (v316)!
+        const dist = Math.sqrt(distSq);
+        const orbitAng = Math.atan2(dy, dx) + dt * 1.4;
+        const desiredR = 2.1 + (f.phase % 1.4);
+        const ox = divX + Math.cos(orbitAng) * desiredR;
+        const oy = Math.max(0.8, divY + Math.sin(orbitAng) * desiredR * 0.72);
+        f.vx += (ox - f.x) * 2.2 * dt;
+        f.vy += (oy - f.y) * 2.2 * dt;
+      } else if (distSq > 0.0025 && distSq < partRadius * partRadius) {
         const dist = Math.sqrt(distSq);
         const siltScatter = siltDens > 0.35 ? 1.85 : 1.0;
         const wakeMult = wakeActive ? 1.75 : 1.0;
@@ -795,6 +810,7 @@ export function stepMarineEcosystem(eco, diver, dt, timeSec, level, opts = {}) {
       const lit = computeTorchBeamExposure(diver, t.x, t.y, 12.0);
       t.litIntensity = (t.litIntensity || 0) + (lit - (t.litIntensity || 0)) * lightLerp;
     }
+    if (t.excitedTimer > 0) t.excitedTimer = Math.max(0, t.excitedTimer - dt);
     t.phase += dt * 0.44;
     let tx = t.homeX + Math.cos(t.phase) * 3.1;
     let ty = t.homeY + Math.sin(t.phase * 2) * 0.7;
@@ -802,9 +818,20 @@ export function stepMarineEcosystem(eco, diver, dt, timeSec, level, opts = {}) {
       const dx = t.x - divX;
       const dy = t.y - divY;
       const d = Math.hypot(dx, dy);
+      if (d < 12.5 && isEmotingDiver && !isLoudDiver) {
+        t.excitedTimer = Math.max(t.excitedTimer || 0, 4.8);
+      } else if (d < 7.2 && (t.litIntensity || 0) > 0.42 && isCalmDiver) {
+        t.excitedTimer = Math.max(t.excitedTimer || 0, 2.6);
+      }
       if (d < 4.5 && isLoudDiver && d > 0.05) {
         tx = t.x + (dx / d) * 2.2;
         ty = Math.max(0.8, t.y + (dy / d) * 1.1);
+        t.excitedTimer = 0;
+      } else if (t.excitedTimer > 0 && d < 14.5) {
+        // Playful curious turtle turns to swim happily alongside the diver (v316)!
+        const orbAng = timeSec * 0.75 + t.phase;
+        tx = divX + Math.cos(orbAng) * 2.4;
+        ty = Math.max(0.85, divY - 0.55 + Math.sin(orbAng * 1.2) * 0.85);
       } else if (d < 7.8 && d > 2.2 && isCalmDiver) {
         // Gentle curious turn toward a calm gliding diver
         tx = tx * 0.65 + (divX + (dx / d) * 2.6) * 0.35;
@@ -852,6 +879,7 @@ export function stepMarineEcosystem(eco, diver, dt, timeSec, level, opts = {}) {
       const m = eco.megafauna[i];
       if (!m.behavior) m.behavior = 'patrol';
       if (m.spookTimer > 0) m.spookTimer = Math.max(0, m.spookTimer - dt);
+      if (m.excitedTimer > 0) m.excitedTimer = Math.max(0, m.excitedTimer - dt);
       const canEscort = m.kind === 'shark' || m.kind === 'manta' || m.kind === 'beluga';
       let distToDiver = 999;
       if (hasDiver) {
@@ -873,6 +901,16 @@ export function stepMarineEcosystem(eco, diver, dt, timeSec, level, opts = {}) {
           m.behavior = 'spooked';
           m.spookTimer = 6.5;
           m.escortTimeSec = 0;
+          m.excitedTimer = 0;
+        } else if (m.spookTimer <= 0 && isEmotingDiver) {
+          // Playful manta/beluga immediately glides into an excited escort orbit when greeted with an emote (v316)!
+          m.excitedTimer = Math.max(m.excitedTimer || 0, 5.2);
+          m.escortTimeSec = Math.max(m.escortTimeSec || 0, 2.0);
+          m.behavior = 'escort';
+          if (!m.escortAwarded) {
+            m.escortAwarded = true;
+            opts?.onWildlifeEscort?.(m);
+          }
         } else if (m.spookTimer <= 0 && isCalmDiver) {
           m.escortTimeSec = (m.escortTimeSec || 0) + dt * (ccrSilent ? 2.0 : 1.0);
           if (m.escortTimeSec >= 1.4 && distToDiver <= (ccrSilent ? 16.0 : 12.5)) {

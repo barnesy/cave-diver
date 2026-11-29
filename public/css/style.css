@@ -16658,6 +16658,68 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   justify-content: space-between;
   gap: 8px;
 }
+.av-swim-pickers {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.av-rand-btn {
+  border-color: rgba(250, 204, 21, 0.45);
+  color: #fef08a;
+  background: rgba(250, 204, 21, 0.12);
+}
+.av-rand-btn:hover {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.24);
+}
+.av-outfit-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.av-outfit-slot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(15, 23, 42, 0.72);
+}
+.av-outfit-slot.has-data {
+  border-color: rgba(56, 189, 248, 0.42);
+}
+.av-outfit-load {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  color: #e2e8f0;
+  font-size: 0.70rem;
+  font-weight: 700;
+  padding: 2px 2px;
+  cursor: pointer;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.av-outfit-save {
+  flex: 0 0 auto;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 6px;
+  color: #bae6fd;
+  font-size: 0.68rem;
+  padding: 2px 5px;
+  cursor: pointer;
+}
+.av-outfit-save:hover {
+  background: rgba(56, 189, 248, 0.30);
+}
 .av-color-picker-btn {
   display: inline-flex;
   align-items: center;

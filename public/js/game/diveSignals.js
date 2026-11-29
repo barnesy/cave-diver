@@ -76,6 +76,46 @@ export const SCUBA_SIGNALS = [
     durationSec: 3.8,
     desc: 'Out-of-Air Emergency Sweep + Urgent Beacon',
   },
+  {
+    id: 'shaka',
+    text: '🤙 SHAKA',
+    shortLabel: 'SHAKA',
+    hotkey: '7',
+    torchPattern: 'shaka-wave',
+    color: '#facc15',
+    bgRgba: 'rgba(66, 32, 6, 0.94)',
+    textColor: '#fef9c3',
+    durationSec: 3.2,
+    isEmote: true,
+    desc: 'Hang-Loose Reef Shaka — Wildlife Greeting!',
+  },
+  {
+    id: 'peace',
+    text: '✌️ PEACE',
+    shortLabel: 'PEACE',
+    hotkey: '8',
+    torchPattern: 'peace-sparkle',
+    color: '#f472b6',
+    bgRgba: 'rgba(80, 7, 36, 0.94)',
+    textColor: '#fce7f3',
+    durationSec: 3.2,
+    isEmote: true,
+    desc: 'Victory Peace Pose — Rising Bubble Sparkles!',
+  },
+  {
+    id: 'spin',
+    text: '🌀 BARREL SPIN',
+    shortLabel: 'SPIN',
+    hotkey: '9',
+    torchPattern: 'spin',
+    color: '#22d3ee',
+    bgRgba: 'rgba(8, 51, 68, 0.94)',
+    textColor: '#cffafe',
+    durationSec: 3.2,
+    isEmote: true,
+    isSpin: true,
+    desc: '360° Celebratory Underwater Barrel Spin!',
+  },
 ];
 
 const SIGNAL_BY_ID = new Map(SCUBA_SIGNALS.map((s) => [s.id, s]));
@@ -89,6 +129,9 @@ export function getScubaSignalById(idOrText) {
   const direct = SIGNAL_BY_ID.get(idOrText.trim().toLowerCase());
   if (direct) return direct;
   const up = idOrText.toUpperCase();
+  if (up.includes('SHAKA')) return SIGNAL_BY_ID.get('shaka');
+  if (up.includes('PEACE')) return SIGNAL_BY_ID.get('peace');
+  if (up.includes('SPIN') || up.includes('BARREL')) return SIGNAL_BY_ID.get('spin');
   if (up.includes('SHARE') || up.includes('OUT OF AIR') || up.includes('SOS')) return SIGNAL_BY_ID.get('share-air');
   if (up.includes('GAS') || up.includes('BAR')) return SIGNAL_BY_ID.get('low-gas');
   if (up.includes('HOLD') || up.includes('STOP') || up.includes('DECO')) return SIGNAL_BY_ID.get('hold');
@@ -125,12 +168,28 @@ export function computeTorchSignalGesture(signalSpec, elapsedSec) {
   const env = Math.min(1, elapsedSec / 0.16) * Math.min(1, (gestureDur - elapsedSec) / 0.28);
   const pat = signalSpec.torchPattern || 'wave';
 
-  if (pat === 'circle') {
-    // Smooth cave-diving "O" light circle oscillation
+  if (pat === 'circle' || pat === 'peace-sparkle') {
+    // Smooth cave-diving "O" light circle oscillation (or celebratory peace halo!)
     return {
       pattern: pat,
       angleOffsetRad: Math.sin(elapsedSec * Math.PI * 2.2) * 0.24 * env,
       strobeMod: 0.92 + 0.08 * Math.cos(elapsedSec * Math.PI * 2.2),
+      envelope: env,
+    };
+  }
+  if (pat === 'shaka-wave') {
+    return {
+      pattern: pat,
+      angleOffsetRad: Math.sin(elapsedSec * Math.PI * 4.4) * 0.34 * env,
+      strobeMod: 0.90 + 0.10 * Math.sin(elapsedSec * Math.PI * 6.0),
+      envelope: env,
+    };
+  }
+  if (pat === 'spin') {
+    return {
+      pattern: pat,
+      angleOffsetRad: (elapsedSec / 1.5) * Math.PI * 2 * env,
+      strobeMod: 0.86 + 0.14 * Math.cos(elapsedSec * Math.PI * 5.0),
       envelope: env,
     };
   }

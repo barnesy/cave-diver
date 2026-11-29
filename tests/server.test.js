@@ -1796,6 +1796,29 @@ test('LAN server sanitizes and relays custom player avatar in room_update and pe
     assert.equal(peerMsg.state.avatar.swimPattern, 'metallic');
     assert.equal(peerMsg.state.avatar.accessory, 'snorkel');
 
+    // v316: LAN server relays expanded avatar fields (custom swim hexes, facialHair, eyeColor, lipTint) + live dockDance!
+    const danceUpdP = nextMsg(guest, (m) => m.type === 'room_update' && m.room?.players?.some((p) => p.dockDance === 'tiktok-wave'));
+    host.send(JSON.stringify({
+      type: 'set_player_status',
+      dockDance: 'tiktok-wave',
+      avatar: {
+        configured: true,
+        gender: 'male',
+        swimPrimaryHex: '#10b981',
+        swimAccentHex: '#facc15',
+        facialHair: 'mustache',
+        eyeColor: 'emerald',
+        lipTint: 'natural',
+      },
+    }));
+    const danceUpd = await danceUpdP;
+    const hV316 = danceUpd.room.players.find((p) => p.name === 'Host');
+    assert.equal(hV316.dockDance, 'tiktok-wave');
+    assert.equal(hV316.avatar.swimPrimaryHex, '#10b981');
+    assert.equal(hV316.avatar.swimAccentHex, '#facc15');
+    assert.equal(hV316.avatar.facialHair, 'mustache');
+    assert.equal(hV316.avatar.eyeColor, 'emerald');
+
     host.close();
     guest.close();
   } finally {

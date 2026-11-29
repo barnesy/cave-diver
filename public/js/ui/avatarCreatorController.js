@@ -13,6 +13,9 @@ import {
   AVATAR_HAIR_PRESETS,
   AVATAR_ACCESSORIES,
   AVATAR_SWIM_PATTERNS,
+  AVATAR_FACIAL_HAIR,
+  AVATAR_EYE_COLORS,
+  AVATAR_LIP_TINTS,
   AVATAR_FEMALE_HAIRSTYLES,
   AVATAR_MALE_HAIRSTYLES,
   AVATAR_FEMALE_BODIES,
@@ -22,12 +25,17 @@ import {
   AVATAR_MALE_SWIMS,
   loadPlayerAvatar,
   savePlayerAvatar,
+  loadSavedAvatarOutfits,
+  saveAvatarOutfitSlot,
+  randomizePlayerAvatar,
   normalizePlayerAvatar,
   resolveAvatarSkinColors,
   resolveAvatarHairColor,
+  resolveAvatarSwimColors,
   sampleSkinToneSpectrum,
   buildTopsideSpecFromAvatar,
   triggerAvatarSiteJump,
+  getTopsideLightingProfile,
 } from '../game/playerAvatar.js';
 import {
   drawTopsidePerson,
@@ -58,10 +66,19 @@ export function createAvatarCreatorController({
   const hairHost = document.getElementById('avatar-hair-swatches');
   const hairPicker = document.getElementById('avatar-hair-picker');
   const hairStyleHost = document.getElementById('avatar-hairstyle-pills');
+  const facialSection = document.getElementById('avatar-facial-section');
+  const facialHost = document.getElementById('avatar-facial-pills');
+  const eyeHost = document.getElementById('avatar-eye-swatches');
+  const lipSection = document.getElementById('avatar-lip-section');
+  const lipHost = document.getElementById('avatar-lip-swatches');
+  const outfitSlotsHost = document.getElementById('avatar-outfit-slots');
+  const randomizeBtn = document.getElementById('btn-avatar-randomize');
   const accessoryHost = document.getElementById('avatar-accessory-pills');
   const topSection = document.getElementById('avatar-top-section');
   const topHost = document.getElementById('avatar-top-pills');
   const swimLabelEl = document.getElementById('avatar-swim-label');
+  const swimPrimaryPicker = document.getElementById('avatar-swim-primary-picker');
+  const swimAccentPicker = document.getElementById('avatar-swim-accent-picker');
   const swimHost = document.getElementById('avatar-swim-swatches');
   const patternHost = document.getElementById('avatar-pattern-pills');
 
@@ -178,6 +195,54 @@ export function createAvatarCreatorController({
         .join('');
     }
 
+    // Saved Outfit Slots (3 localStorage presets, v316)
+    if (outfitSlotsHost) {
+      const slots = loadSavedAvatarOutfits();
+      outfitSlotsHost.innerHTML = slots
+        .map((slot, idx) => {
+          const sw = slot ? resolveAvatarSwimColors(slot) : null;
+          const dotBg = sw
+            ? `linear-gradient(135deg, ${sw.primary} 0%, ${sw.primary} 55%, ${sw.accent} 55%, ${sw.accent} 100%)`
+            : 'rgba(148,163,184,0.25)';
+          const lbl = slot ? `${slot.gender === 'male' ? '♂' : '♀'} Outfit ${idx + 1}` : `Slot ${idx + 1}`;
+          return `<div class="av-outfit-slot${slot ? ' has-data' : ''}">` +
+            `<button type="button" class="av-outfit-load" data-av-load-slot="${idx}" title="${slot ? `Load Outfit ${idx + 1}` : `Empty Slot ${idx + 1} — tap 💾 to save current look`}">` +
+            `<span class="av-swim-dot" style="background:${dotBg}"></span><span>${lbl}</span></button>` +
+            `<button type="button" class="av-outfit-save" data-av-save-slot="${idx}" title="Save current look to Slot ${idx + 1}" aria-label="Save to Slot ${idx + 1}">💾</button>` +
+            `</div>`;
+        })
+        .join('');
+    }
+
+    // Male Facial Hair pills (v316)
+    if (facialSection && facialHost) {
+      const isMale = draft.gender === 'male';
+      facialSection.hidden = !isMale;
+      if (isMale) {
+        facialHost.innerHTML = AVATAR_FACIAL_HAIR
+          .map((fh) => `<button type="button" class="av-pill${(draft.facialHair || 'none') === fh.id ? ' active' : ''}" data-av-facial="${fh.id}">${fh.label}</button>`)
+          .join('');
+      }
+    }
+
+    // Eye Color swatches (v316)
+    if (eyeHost) {
+      eyeHost.innerHTML = AVATAR_EYE_COLORS
+        .map((ey) => `<button type="button" class="av-swatch${(draft.eyeColor || 'espresso') === ey.id ? ' active' : ''}" data-av-eye="${ey.id}" title="${ey.label}" aria-label="${ey.label}" style="background:${ey.color}"></button>`)
+        .join('');
+    }
+
+    // Female Lip Tint swatches (v316)
+    if (lipSection && lipHost) {
+      const isFemale = draft.gender === 'female';
+      lipSection.hidden = !isFemale;
+      if (isFemale) {
+        lipHost.innerHTML = AVATAR_LIP_TINTS
+          .map((lp) => `<button type="button" class="av-swatch${(draft.lipTint || 'natural') === lp.id ? ' active' : ''}" data-av-lip="${lp.id}" title="${lp.label}" aria-label="${lp.label}" style="background:${lp.swatch}"></button>`)
+          .join('');
+      }
+    }
+
     // Accessories & shades pills
     if (accessoryHost) {
       accessoryHost.innerHTML = AVATAR_ACCESSORIES
@@ -196,7 +261,17 @@ export function createAvatarCreatorController({
       }
     }
 
-    // Swimsuit colors (female) OR boardshorts/rashguard/shirt styles (male)
+    // Swimsuit colors (female) OR boardshorts/rashguard/shirt styles (male) + custom Main/Trim pickers (v316)
+    const activeSwimCols = resolveAvatarSwimColors(draft);
+    const hasCustomSwim = Boolean(draft.swimPrimaryHex || draft.swimAccentHex);
+    if (swimPrimaryPicker) {
+      swimPrimaryPicker.value = activeSwimCols.primary;
+      swimPrimaryPicker.closest?.('.av-color-picker-btn')?.classList.toggle('active', Boolean(draft.swimPrimaryHex));
+    }
+    if (swimAccentPicker) {
+      swimAccentPicker.value = activeSwimCols.accent;
+      swimAccentPicker.closest?.('.av-color-picker-btn')?.classList.toggle('active', Boolean(draft.swimAccentHex));
+    }
     if (swimHost) {
       const isMale = draft.gender === 'male';
       if (swimLabelEl) swimLabelEl.textContent = isMale ? 'Swimwear & Colors' : 'Bathing Suit Color';
@@ -204,7 +279,7 @@ export function createAvatarCreatorController({
       swimHost.innerHTML = list
         .map((sw, idx) => {
           const bg = `linear-gradient(135deg, ${sw.primary} 0%, ${sw.primary} 62%, ${sw.accent} 62%, ${sw.accent} 100%)`;
-          return `<button type="button" class="av-swim-chip${draft.swimIdx === idx ? ' active' : ''}" data-av-swim="${idx}" title="${sw.label}"><span class="av-swim-dot" style="background:${bg}"></span><span>${sw.label}</span></button>`;
+          return `<button type="button" class="av-swim-chip${!hasCustomSwim && draft.swimIdx === idx ? ' active' : ''}" data-av-swim="${idx}" title="${sw.label}"><span class="av-swim-dot" style="background:${bg}"></span><span>${sw.label}</span></button>`;
         })
         .join('');
     }
@@ -230,20 +305,42 @@ export function createAvatarCreatorController({
       const waterY = Math.round(h * 0.78);
       const dockY = Math.round(h * 0.74);
 
-      // Sunlit tropical sky & shimmering turquoise water backdrop
+      // Dynamic topside lighting backdrop (Midday Sun · Golden Sunset · Starlight Party, v316)
+      const lightProf = getTopsideLightingProfile();
       const sky = ctx.createLinearGradient(0, 0, 0, waterY);
-      sky.addColorStop(0, '#0284c7');
-      sky.addColorStop(0.62, '#38bdf8');
-      sky.addColorStop(1, '#bae6fd');
+      if (lightProf.skyStops) {
+        sky.addColorStop(0, lightProf.skyStops[0]);
+        sky.addColorStop(0.45, lightProf.skyStops[1]);
+        sky.addColorStop(0.82, lightProf.skyStops[2]);
+        sky.addColorStop(1, lightProf.skyStops[3]);
+      } else {
+        sky.addColorStop(0, '#0284c7');
+        sky.addColorStop(0.62, '#38bdf8');
+        sky.addColorStop(1, '#bae6fd');
+      }
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, w, waterY);
 
-      // Warm golden sun halo in upper right sky
-      ctx.fillStyle = 'rgba(254, 240, 138, 0.20)';
+      if (lightProf.starAlpha > 0.05) {
+        ctx.fillStyle = '#f8fafc';
+        for (let si = 0; si < 24; si++) {
+          const sx = ((si * 67 + 19) % w);
+          const sy = ((si * 37 + 11) % Math.max(20, Math.round(waterY * 0.65)));
+          const tw = 0.45 + 0.55 * Math.sin(t * 2.6 + si * 1.7);
+          ctx.globalAlpha = lightProf.starAlpha * tw;
+          ctx.beginPath();
+          ctx.arc(sx, sy, (si % 3 === 0) ? 1.8 : 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Warm golden sun halo OR glowing moon in upper right sky
+      ctx.fillStyle = lightProf.sunGlow;
       ctx.beginPath();
       ctx.arc(w * 0.82, h * 0.17, Math.min(w, h) * 0.14, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fef08a';
+      ctx.fillStyle = lightProf.sunColor;
       ctx.beginPath();
       ctx.arc(w * 0.82, h * 0.17, Math.min(w, h) * 0.068, 0, Math.PI * 2);
       ctx.fill();
@@ -435,8 +532,74 @@ export function createAvatarCreatorController({
   swimHost?.addEventListener('click', (e) => {
     const b = e.target?.closest?.('[data-av-swim]');
     if (!b) return;
-    draft = normalizePlayerAvatar({ ...draft, swimIdx: Number(b.getAttribute('data-av-swim')) });
+    draft = normalizePlayerAvatar({
+      ...draft,
+      swimIdx: Number(b.getAttribute('data-av-swim')),
+      swimPrimaryHex: '',
+      swimAccentHex: '',
+    });
     renderControls();
+  });
+
+  swimPrimaryPicker?.addEventListener('input', (e) => {
+    draft = normalizePlayerAvatar({ ...draft, swimPrimaryHex: e.target?.value || '' });
+    renderControls();
+  });
+
+  swimAccentPicker?.addEventListener('input', (e) => {
+    draft = normalizePlayerAvatar({ ...draft, swimAccentHex: e.target?.value || '' });
+    renderControls();
+  });
+
+  facialHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-facial]');
+    if (!b) return;
+    draft = normalizePlayerAvatar({ ...draft, facialHair: b.getAttribute('data-av-facial') });
+    renderControls();
+  });
+
+  eyeHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-eye]');
+    if (!b) return;
+    draft = normalizePlayerAvatar({ ...draft, eyeColor: b.getAttribute('data-av-eye') });
+    renderControls();
+  });
+
+  lipHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-lip]');
+    if (!b) return;
+    draft = normalizePlayerAvatar({ ...draft, lipTint: b.getAttribute('data-av-lip') });
+    renderControls();
+  });
+
+  randomizeBtn?.addEventListener('click', () => {
+    draft = randomizePlayerAvatar(draft.gender);
+    renderControls();
+  });
+
+  outfitSlotsHost?.addEventListener('click', (e) => {
+    const saveBtnEl = e.target?.closest?.('[data-av-save-slot]');
+    if (saveBtnEl) {
+      const idx = Number(saveBtnEl.getAttribute('data-av-save-slot'));
+      saveAvatarOutfitSlot(idx, draft);
+      renderControls();
+      showToast?.(`💾 Saved look to Outfit Slot ${idx + 1}!`, 1.8);
+      return;
+    }
+    const loadBtnEl = e.target?.closest?.('[data-av-load-slot]');
+    if (loadBtnEl) {
+      const idx = Number(loadBtnEl.getAttribute('data-av-load-slot'));
+      const slots = loadSavedAvatarOutfits();
+      if (slots[idx]) {
+        draft = normalizePlayerAvatar(slots[idx]);
+        renderControls();
+        showToast?.(`✨ Loaded Outfit Slot ${idx + 1}!`, 1.6);
+      } else {
+        saveAvatarOutfitSlot(idx, draft);
+        renderControls();
+        showToast?.(`💾 Saved current look to Slot ${idx + 1}!`, 1.8);
+      }
+    }
   });
 
   patternHost?.addEventListener('click', (e) => {

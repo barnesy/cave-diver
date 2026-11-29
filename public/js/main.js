@@ -47,7 +47,16 @@ import {
   createCelebrationConfettiParticles,
   renderDebriefCertificationsView,
 } from './ui/campaignsAndDebriefUi.js';
-import { triggerAvatarSiteJump, getActivePlayerAvatar, cycleHomeDockAvatarDance } from './game/playerAvatar.js';
+import {
+  triggerAvatarSiteJump,
+  triggerSquadCannonball,
+  getActivePlayerAvatar,
+  getHomeDockAvatarDance,
+  cycleHomeDockAvatarDance,
+  cycleTopsideTimeOfDay,
+  getTopsideLightingProfile,
+} from './game/playerAvatar.js';
+import { drawStagingBeachAvatar } from './game/renderers/topsidePeopleRenderer.js';
 import { getTopsideHypeEnergy, consumeTopsideCheerSound, triggerTopsideHype } from './game/renderers/topsidePropsRenderer.js';
 import { resolveBountyBoardState } from './game/bossBounties.js';
 import { createTrenchController } from './ui/trenchController.js';
@@ -315,6 +324,12 @@ const btnStageLobby = document.getElementById('btn-stage-lobby');
 const btnStageFlash = document.getElementById('btn-stage-flash');
 const btnStageOk = document.getElementById('btn-stage-ok');
 const btnStageRole = document.getElementById('btn-stage-role');
+const btnStageMode = document.getElementById('btn-stage-mode');
+let stagingBeachMode = false;
+btnStageMode?.addEventListener('click', () => {
+  stagingBeachMode = !stagingBeachMode;
+  btnStageMode.textContent = stagingBeachMode ? '🤿 Gear' : '🏖️ Beach';
+});
 let lastBroadcastLiveryJson = '';
 let localStagingEmote = null;
 let stagingEmoteSeq = 0;
@@ -578,7 +593,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=315',
+  mapRasterUrl: './assets/map-expedition.jpg?v=316',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -2392,7 +2407,7 @@ const {
   applyProceduralLevelToMenu,
 } = sandboxCtrl;
 
-// === Multi-Dive Expedition Campaigns & Repetitive Surface Intervals (v160 / modularized v315) ===
+// === Multi-Dive Expedition Campaigns & Repetitive Surface Intervals (v160 / modularized v316) ===
 const debriefHighlightPillsEl = document.getElementById('debrief-highlight-pills');
 const debriefCampaignBoxEl = document.getElementById('debrief-campaign-box');
 let activeCampaignRun = null;
@@ -2445,6 +2460,7 @@ const playTopsideJumpAudio = () => {
 };
 const triggerHomeDeckDanceSwitch = () => {
   const nextDance = cycleHomeDockAvatarDance();
+  if (lan?.roomCode) lan.setPlayerStatus({ dockDance: nextDance.id });
   triggerTopsideHype(renderer, 'splashdown', 1.0, activeLevel?.spawnX || 0, 0);
   try { audio.playCrowdCheer?.(0.65); } catch {}
   showToast?.(`💃 Dock Dance: ${nextDance.label}`, 1.8);
@@ -2456,6 +2472,26 @@ screenMenu?.addEventListener('click', (e) => {
 document.getElementById('btn-home-dock-dance')?.addEventListener('click', () => {
   setHomeMenuOpen(false);
   triggerHomeDeckDanceSwitch();
+});
+document.getElementById('btn-home-cannonball')?.addEventListener('click', () => {
+  setHomeMenuOpen(false);
+  const sq = (lan?.room?.players || []).filter((p) => p && p.id !== lan.clientId);
+  triggerSquadCannonball(activeLevel?.id || '', sq);
+  triggerTopsideHype(renderer, 'splashdown', 1.0, activeLevel?.spawnX || 0, 0);
+  playTopsideJumpAudio();
+  showToast?.('💦 CANNONBALL!! Squad incoming!', 2.2);
+});
+const homeLightLbl = document.getElementById('home-lighting-label');
+const syncHomeLightLbl = () => {
+  if (!homeLightLbl) return;
+  const lp = getTopsideLightingProfile();
+  homeLightLbl.textContent = `${lp.icon} Lighting: ${lp.label.split(' ')[0]}`;
+};
+syncHomeLightLbl();
+document.getElementById('btn-home-lighting')?.addEventListener('click', () => {
+  const next = cycleTopsideTimeOfDay();
+  syncHomeLightLbl();
+  showToast?.(`${next.icon} Topside Lighting: ${next.label}`, 1.9);
 });
 
 const victoryPhotoCtrl = createVictoryPhotoController({
@@ -4052,7 +4088,7 @@ async function selectAndLoadLevel(chosenId, { focusMap = true } = {}) {
   if (leaderboardPanel && !leaderboardPanel.hidden && lbFilterLevelId !== 'overall') {
     refreshMenuLeaderboard();
   }
-  // v315 Live Biome Preview behind Borderless Home Screen: instant swap if cached, or debounced silent bake after 380ms
+  // v316 Live Biome Preview behind Borderless Home Screen: instant swap if cached, or debounced silent bake after 380ms
   const triggerBiomeSwapPulse = () => {
     if (!canvas) return;
     canvas.classList.remove('biome-swap');
@@ -5623,7 +5659,7 @@ lan.on('room_update', async (room) => {
   lanRoomBox.hidden = false;
   if (lanSetupControls) lanSetupControls.hidden = true;
   if (lanRoomsSection) lanRoomsSection.hidden = true;
-  // Sync custom rig livery, avatar & Crew Specialty Role into Co-op Lobby immediately (v213/v214/v315)
+  // Sync custom rig livery, avatar & Crew Specialty Role into Co-op Lobby immediately (v213/v214/v316)
   const myLiv = liveryWorkshop.getActiveRigLivery();
   const myAv = getActivePlayerAvatar();
   const myLivJson = JSON.stringify({ l: myLiv || {}, r: activeCrewRoleId, a: myAv || {} });
@@ -6848,7 +6884,7 @@ function stepSimulation(dt) {
     dt,
   });
 
-  // v315 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
+  // v316 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
   const isCalmNominalCruise =
     !compactHudEnabled &&
     !session.endedState &&
@@ -7221,15 +7257,17 @@ function frame(nowMs) {
   if (liveryModalEl && !liveryModalEl.hidden) {
     renderLiveryPreviewFrame(menuTimeSec);
   }
-  if (lanStagingCanvas && lanRoomBox && !lanRoomBox.hidden && lan.room?.players) {
+  if (lanStagingCanvas && lanRoomBox && !lanRoomBox.hidden && lan.room?.players && (menuTimeSec - (lanStagingCanvas._lastDrawSec || -1) >= 0.04)) {
+    lanStagingCanvas._lastDrawSec = menuTimeSec;
     const sCtx = lanStagingCanvas.getContext?.('2d');
     if (sCtx) {
       const myLiv = liveryWorkshop.getActiveRigLivery();
       const myAv = getActivePlayerAvatar();
-      const myLivJson = JSON.stringify({ l: myLiv || {}, r: activeCrewRoleId, a: myAv || {} });
+      const myDance = getHomeDockAvatarDance();
+      const myLivJson = JSON.stringify({ l: myLiv || {}, r: activeCrewRoleId, a: myAv || {}, d: myDance });
       if (myLivJson !== lastBroadcastLiveryJson) {
         lastBroadcastLiveryJson = myLivJson;
-        lan.setPlayerStatus({ livery: myLiv, crewRoleId: activeCrewRoleId, avatar: myAv });
+        lan.setPlayerStatus({ livery: myLiv, crewRoleId: activeCrewRoleId, avatar: myAv, dockDance: myDance });
       }
       const loadout = getEffectiveGearLoadout();
       const nowWall = Date.now();
@@ -7238,6 +7276,8 @@ function frame(nowMs) {
         isHost: Boolean(p.isHost),
         ready: p.ready !== false,
         livery: p.id === lan.clientId ? myLiv : (p.livery || null),
+        avatar: p.id === lan.clientId ? myAv : (p.avatar || null),
+        dockDance: p.id === lan.clientId ? myDance : (p.dockDance || ''),
         crewRoleId: p.id === lan.clientId ? activeCrewRoleId : (p.crewRoleId || 'balanced'),
         stagingEmote: p.id === lan.clientId ? (localStagingEmote || p.stagingEmote || null) : (p.stagingEmote || null),
         nowMs: nowWall,
@@ -7247,6 +7287,9 @@ function frame(nowMs) {
       drawSquadStagingLineup(sCtx, lanStagingCanvas.width, lanStagingCanvas.height, members, {
         timeSec: menuTimeSec,
         title: `ROOM ${lan.room.code || 'CO-OP'} STAGING`,
+        beachMode: stagingBeachMode,
+        drawBeachAvatarFn: drawStagingBeachAvatar,
+        lightProfile: getTopsideLightingProfile(),
       });
     }
   }
@@ -7410,7 +7453,7 @@ async function bootGame() {
   initGitHubAuth();
   requestAnimationFrame(frame);
 
-  // v315 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
+  // v316 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
   try {
     const qs = new URLSearchParams(location.search || '');
     if (qs.get('codexTrial') === '1' && !INITIAL_ROOM_CODE) {

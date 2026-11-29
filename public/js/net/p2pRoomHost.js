@@ -51,8 +51,13 @@ function sanitizeAvatar(raw) {
     hairStyle: cleanId(raw.hairStyle) || (raw.gender === 'male' ? 'fade' : 'waves'),
     topStyle: cleanId(raw.topStyle) || 'triangle-halter',
     swimIdx: clampInt(raw.swimIdx, 0, 12, 0),
+    swimPrimaryHex: cleanHex(raw.swimPrimaryHex),
+    swimAccentHex: cleanHex(raw.swimAccentHex),
     swimPattern: cleanId(raw.swimPattern) || 'solid',
     accessory: cleanId(raw.accessory) || 'none',
+    facialHair: cleanId(raw.facialHair) || 'none',
+    eyeColor: cleanId(raw.eyeColor) || 'espresso',
+    lipTint: cleanId(raw.lipTint) || 'natural',
   };
 }
 
@@ -118,6 +123,7 @@ function sanitizePlayerState(raw) {
           })()
         : null,
     avatar: sanitizeAvatar(raw.avatar),
+    dockDance: typeof raw.dockDance === 'string' ? raw.dockDance.replace(/[^a-z0-9-]/gi, '').slice(0, 24) : '',
     alive: raw.alive !== false,
     carryingBody: Boolean(raw.carryingBody),
     rescueTargetId: typeof raw.rescueTargetId === 'string' ? raw.rescueTargetId.slice(0, 48) : '',
@@ -312,6 +318,7 @@ export class P2pRoomCoordinator {
         loadedLevelId: p.loadedLevelId || this.room.levelId,
         livery: p.livery || null,
         avatar: p.avatar || null,
+        dockDance: p.dockDance || '',
         crewRoleId: p.crewRoleId || 'balanced',
         stagingEmote: p.stagingEmote || null,
       })),
@@ -812,6 +819,13 @@ export class P2pRoomCoordinator {
           const av = sanitizeAvatar(msg.avatar);
           if (av) {
             p.avatar = av;
+            liveryChanged = true;
+          }
+        }
+        if (typeof msg.dockDance === 'string') {
+          const cleanDance = msg.dockDance.replace(/[^a-z0-9-]/gi, '').slice(0, 24);
+          if (cleanDance && p.dockDance !== cleanDance) {
+            p.dockDance = cleanDance;
             liveryChanged = true;
           }
         }

@@ -805,10 +805,20 @@ export const diverAndSquadRendererMethods = {
       ctx.fill();
     }
 
-    // 3. Rigid Rig & Head oriented to torsoAngle + smooth roll (artSprites)
+    // 3. Rigid Rig & Head oriented to torsoAngle + smooth roll (plus 360° Barrel Spin emote, v316!)
+    const nowSigMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let emoteSpinAng = 0;
+    if (diver.signalId === 'spin' && Number.isFinite(diver.signalStartedAt)) {
+      const spEl = (nowSigMs - diver.signalStartedAt) * 0.001;
+      if (spEl >= 0 && spEl < 1.55) {
+        const su = spEl / 1.55;
+        const ease = su * su * (3 - 2 * su);
+        emoteSpinAng = (facingLeft ? -1 : 1) * ease * Math.PI * 2;
+      }
+    }
     ctx.save();
     ctx.translate(sx, sy);
-    ctx.rotate(torsoAngle);
+    ctx.rotate(torsoAngle + emoteSpinAng);
     if (facingLeft) ctx.scale(1, -1);
 
     const u = scale * 0.55;
@@ -1151,6 +1161,23 @@ export const diverAndSquadRendererMethods = {
             ctx.moveTo(sx - cwHalf, cy + 0.18 * scale);
             ctx.lineTo(sx, cy - 0.12 * scale);
             ctx.lineTo(sx + cwHalf, cy + 0.18 * scale);
+            ctx.stroke();
+          }
+        } else if (sigSpec.isEmote) {
+          // Celebratory underwater emote bubble rings & twinkling sparkles (Shaka / Peace / Barrel Spin, v316!)
+          for (let sp = 0; sp < 6; sp++) {
+            const ang = (sp / 6) * Math.PI * 2 + sigElapsed * (sigSpec.isSpin ? 5.2 : 2.1);
+            const rad = (0.72 + Math.min(1.15, sigElapsed * 0.65) + (sp % 2) * 0.25) * scale;
+            const px = sx + Math.cos(ang) * rad;
+            const py = sy + Math.sin(ang) * rad - sigElapsed * 0.32 * scale;
+            ctx.fillStyle = sp % 2 === 0 ? accentColor : '#e0f2fe';
+            ctx.beginPath();
+            ctx.arc(px, py, Math.max(1.8, (0.065 + (sp % 2) * 0.035) * scale), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (sigSpec.isSpin) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, (0.95 + Math.sin(sigElapsed * 6) * 0.18) * scale, sigElapsed * 6, sigElapsed * 6 + Math.PI * 1.35);
             ctx.stroke();
           }
         }

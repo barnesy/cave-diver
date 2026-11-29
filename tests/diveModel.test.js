@@ -4794,7 +4794,7 @@ test('v126 Shearwater-Style Technical Dive Computer: ZH-L16C tissue bars, GF99%,
 });
 
 test('v127 Co-op Scuba Hand-Signals & Torch Light-Signaling: catalog, animated torch gestures, session & post-lighting renderer', () => {
-  assert.equal(SCUBA_SIGNALS.length, 6);
+  assert.ok(SCUBA_SIGNALS.length >= 6);
   assert.equal(getScubaSignalById('ok')?.torchPattern, 'circle');
   assert.equal(getScubaSignalById('🆘 SHARE AIR!')?.id, 'share-air');
   assert.equal(getScubaSignalById('LOW GAS')?.id, 'low-gas');
@@ -15247,4 +15247,131 @@ test('v315 side-view triangle/wrap/balconette/bandeau/crop cup coverage across a
     }
   }
   assert.ok(ops > 3500, `Expected full v315 18-dance x 6-top side render ops, got ${ops}`);
+});
+
+test('v316 all 4 pillars: Avatar Wardrobe/Face Studio, Squad Cannonball & Beach Staging, Golden Sunset/Starlight Lighting, Underwater Emotes & Wildlife Reactions', async () => {
+  const {
+    AVATAR_FACIAL_HAIR,
+    AVATAR_EYE_COLORS,
+    AVATAR_LIP_TINTS,
+    TOPSIDE_TIME_PRESETS,
+    normalizePlayerAvatar,
+    resolveAvatarSwimColors,
+    resolveAvatarEyeColor,
+    resolveAvatarLipColor,
+    randomizePlayerAvatar,
+    buildTopsideSpecFromAvatar,
+    triggerSquadCannonball,
+    getSquadCannonballState,
+    setTopsideTimeOfDay,
+    cycleTopsideTimeOfDay,
+    getTopsideLightingProfile,
+  } = await import('../public/js/game/playerAvatar.js');
+  const {
+    drawTopsidePerson,
+    drawSquadCannonballEvent,
+    drawStagingBeachAvatar,
+  } = await import('../public/js/game/renderers/topsidePeopleRenderer.js');
+  const { drawSquadStagingLineup } = await import('../public/js/game/rigLivery.js');
+  const { renderVictoryPhotoFrame } = await import('../public/js/ui/victoryPhotoController.js');
+  const { SCUBA_SIGNALS, getScubaSignalById, triggerDiverSignal, computeTorchSignalGesture } = await import('../public/js/game/diveSignals.js');
+  const { createMarineEcosystem, stepMarineEcosystem } = await import('../public/js/game/marineLife.js');
+  const { P2pRoomCoordinator } = await import('../public/js/net/p2pRoomHost.js');
+
+  // Pillar 1: Custom swimwear primary/accent pickers, facial hair, eye color, lip tint, randomize
+  assert.ok(AVATAR_FACIAL_HAIR.length >= 5);
+  assert.ok(AVATAR_EYE_COLORS.length >= 6);
+  assert.ok(AVATAR_LIP_TINTS.length >= 6);
+  const customMale = normalizePlayerAvatar({
+    configured: true,
+    gender: 'male',
+    swimPrimaryHex: '#10B981',
+    swimAccentHex: '#FACC15',
+    facialHair: 'goatee',
+    eyeColor: 'ocean',
+  });
+  assert.equal(customMale.swimPrimaryHex, '#10b981');
+  assert.equal(customMale.swimAccentHex, '#facc15');
+  assert.equal(resolveAvatarSwimColors(customMale).primary, '#10b981');
+  assert.equal(resolveAvatarEyeColor(customMale), '#0284c7');
+  const customFemale = normalizePlayerAvatar({ configured: true, gender: 'female', lipTint: 'ruby', eyeColor: 'emerald' });
+  assert.ok(resolveAvatarLipColor(customFemale).includes('190, 18, 60'));
+  const randAv = randomizePlayerAvatar('female', () => 0.42);
+  assert.equal(randAv.gender, 'female');
+  assert.equal(randAv.configured, true);
+
+  // Pillar 2: Squad Cannonball + Co-op Beach Staging Bay + P2P dockDance & face/swim sync
+  const seq = triggerSquadCannonball('cenote-dos-ojos', [{ id: 'b1', name: 'Maya' }]);
+  assert.ok(seq >= 1);
+  assert.equal(getSquadCannonballState().active, true);
+  let ops = 0;
+  const mockCtx = {
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, clip() {}, clearRect() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {},
+    fill() { ops++; }, stroke() { ops++; }, fillRect() { ops++; }, strokeRect() { ops++; }, fillText() { ops++; },
+    measureText() { return { width: 40 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+  for (const fh of AVATAR_FACIAL_HAIR) {
+    drawTopsidePerson(mockCtx, 100, 200, 90, 1.0, buildTopsideSpecFromAvatar({ ...customMale, facialHair: fh.id }, { id: 960, role: 'party-dance', danceMove: 'disco', view: 'front' }));
+    drawTopsidePerson(mockCtx, 100, 200, 90, 1.0, buildTopsideSpecFromAvatar({ ...customMale, facialHair: fh.id }, { id: 961, role: 'party-dance', danceMove: 'disco', view: 'side' }));
+  }
+  assert.equal(drawSquadCannonballEvent(mockCtx, 60, 140, 120, 180, 1, 40, 1.0, { forcedElapsed: 1.1, squad: [{ name: 'Maya' }] }), true);
+  assert.equal(drawSquadCannonballEvent(mockCtx, 60, 140, 120, 180, 1, 40, 1.0, { forcedElapsed: 2.1, squad: [{ name: 'Maya' }] }), true);
+  drawSquadStagingLineup(mockCtx, 560, 142, [{ name: 'Chris', avatar: customMale, dockDance: 'salsa' }, { name: 'Maya', avatar: customFemale, dockDance: 'kpop-point' }], {
+    timeSec: 1.2,
+    beachMode: true,
+    drawBeachAvatarFn: drawStagingBeachAvatar,
+    lightProfile: getTopsideLightingProfile('sunset'),
+  });
+
+  const coord = new P2pRoomCoordinator({ code: 'V316', hostId: 'h1', hostName: 'Chris' });
+  const out = [];
+  coord.bindPlayerSender('h1', (m) => out.push(m));
+  coord.handleMessage('h1', {
+    type: 'set_player_status',
+    dockDance: 'kpop-point',
+    avatar: customMale,
+  });
+  const roomUpd = out.find((m) => m.type === 'room_update');
+  assert.equal(roomUpd.room.players[0].dockDance, 'kpop-point');
+  assert.equal(roomUpd.room.players[0].avatar.swimPrimaryHex, '#10b981');
+  assert.equal(roomUpd.room.players[0].avatar.facialHair, 'goatee');
+
+  // Pillar 3: Dynamic Topside Golden Sunset / Starlight Party lighting
+  assert.equal(TOPSIDE_TIME_PRESETS.length, 3);
+  setTopsideTimeOfDay('midday');
+  assert.equal(cycleTopsideTimeOfDay().id, 'sunset');
+  assert.ok(getTopsideLightingProfile('sunset').bulbGlowBoost > 1.4);
+  assert.equal(cycleTopsideTimeOfDay().id, 'night');
+  assert.ok(getTopsideLightingProfile('night').starAlpha > 0.8);
+  renderVictoryPhotoFrame(mockCtx, 640, 236, { level: LEVEL_1, danceMove: 'kpop-hip-sway', lightingId: 'night', avatar: customFemale }, 2.0);
+  setTopsideTimeOfDay('midday');
+
+  // Pillar 4: Expressive underwater emotes & playful wildlife reactions
+  assert.ok(SCUBA_SIGNALS.some((s) => s.id === 'shaka'));
+  assert.ok(SCUBA_SIGNALS.some((s) => s.id === 'peace'));
+  assert.ok(SCUBA_SIGNALS.some((s) => s.id === 'spin' && s.isSpin));
+  assert.equal(getScubaSignalById('🤙 SHAKA')?.id, 'shaka');
+  assert.equal(getScubaSignalById('🌀 BARREL SPIN')?.id, 'spin');
+  const testDiver = { x: 10, y: 6, vx: 0.1, vy: 0, angle: 0, torchOn: true, torchAngle: 0 };
+  const sig = triggerDiverSignal(testDiver, 'shaka', 1000);
+  assert.equal(sig.id, 'shaka');
+  assert.ok(computeTorchSignalGesture(sig, 0.5)?.angleOffsetRad !== undefined);
+
+  const eco = createMarineEcosystem(LEVEL_1);
+  if (eco.turtles.length > 0) {
+    eco.turtles[0].x = testDiver.x + 3.0;
+    eco.turtles[0].y = testDiver.y;
+    eco.turtles[0].homeX = testDiver.x + 3.0;
+    eco.turtles[0].homeY = testDiver.y;
+  }
+  stepMarineEcosystem(eco, testDiver, 0.1, 2.0, LEVEL_1, { nowMs: 1200 });
+  if (eco.turtles.length > 0) {
+    assert.ok(eco.turtles[0].excitedTimer > 3.0, 'Nearby turtle must get excited when diver triggers Shaka emote');
+  }
+  assert.ok(ops > 500);
 });
