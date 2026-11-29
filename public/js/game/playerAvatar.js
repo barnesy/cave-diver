@@ -37,6 +37,56 @@ export const AVATAR_LIP_TINTS = Object.freeze([
   { id: 'nude', label: 'Warm Nude', color: 'rgba(176, 110, 92, 0.74)', swatch: '#b06e5c' },
 ]);
 
+export const AVATAR_EXPRESSIONS = Object.freeze([
+  { id: 'smile', icon: '😊', label: 'Smile' },
+  { id: 'wink', icon: '😉', label: 'Wink' },
+  { id: 'smirk', icon: '😎', label: 'Smirk' },
+  { id: 'hyped', icon: '🤩', label: 'Hyped' },
+  { id: 'calm', icon: '😌', label: 'Calm' },
+  { id: 'bliss', icon: '🥰', label: 'Bliss' },
+  { id: 'angry', icon: '😠', label: 'Angry' },
+  { id: 'worried', icon: '😟', label: 'Worried' },
+  { id: 'sad', icon: '😢', label: 'Sad' },
+  { id: 'surprised', icon: '😮', label: 'Surprised' },
+]);
+
+export const AVATAR_EYE_SHAPES = Object.freeze([
+  { id: 'round', label: 'Round' },
+  { id: 'almond', label: 'Almond' },
+  { id: 'wide', label: 'Wide' },
+  { id: 'relaxed', label: 'Relaxed' },
+]);
+
+export const AVATAR_NOSE_STYLES = Object.freeze([
+  { id: 'button', label: 'Button' },
+  { id: 'classic', label: 'Classic' },
+  { id: 'sculpted', label: 'Sculpted' },
+  { id: 'soft', label: 'Soft' },
+]);
+
+export const AVATAR_MOUTH_STYLES = Object.freeze([
+  { id: 'classic', label: 'Classic' },
+  { id: 'full', label: 'Full' },
+  { id: 'grin', label: 'Wide Grin' },
+  { id: 'soft', label: 'Subtle' },
+]);
+
+export const AVATAR_SKIN_DETAILS = Object.freeze([
+  { id: 'none', label: 'Clean' },
+  { id: 'freckles', label: '✨ Freckles' },
+  { id: 'blush', label: '🌸 Sun-Kissed' },
+  { id: 'wave-tat', label: '🌊 Wave Tat' },
+  { id: 'compass-tat', label: '🧭 Compass Tat' },
+  { id: 'tribal-tat', label: '🦈 Reef Band' },
+]);
+
+export const AVATAR_BEACH_PROPS = Object.freeze([
+  { id: 'none', label: 'Hands Free' },
+  { id: 'drink', label: '🍹 Tropical Drink' },
+  { id: 'surfboard', label: '🏄 Surfboard' },
+  { id: 'beach-ball', label: '🏐 Beach Ball' },
+]);
+
 export const TOPSIDE_TIME_PRESETS = Object.freeze([
   { id: 'midday', icon: '☀️', label: 'Midday Sun' },
   { id: 'sunset', icon: '🌅', label: 'Golden Sunset' },
@@ -240,6 +290,12 @@ export const DEFAULT_PLAYER_AVATAR = Object.freeze({
   facialHair: 'none',
   eyeColor: 'espresso',
   lipTint: 'natural',
+  expression: 'smile',
+  eyeShape: 'round',
+  noseStyle: 'classic',
+  mouthStyle: 'classic',
+  skinDetail: 'none',
+  beachProp: 'none',
 });
 
 let _cachedAvatar = null;
@@ -301,6 +357,24 @@ export function normalizePlayerAvatar(raw = {}) {
   const lipTint = AVATAR_LIP_TINTS.some((l) => l.id === raw?.lipTint)
     ? raw.lipTint
     : 'natural';
+  const expression = AVATAR_EXPRESSIONS.some((ex) => ex.id === raw?.expression)
+    ? raw.expression
+    : 'smile';
+  const eyeShape = AVATAR_EYE_SHAPES.some((es) => es.id === raw?.eyeShape)
+    ? raw.eyeShape
+    : 'round';
+  const noseStyle = AVATAR_NOSE_STYLES.some((ns) => ns.id === raw?.noseStyle)
+    ? raw.noseStyle
+    : 'classic';
+  const mouthStyle = AVATAR_MOUTH_STYLES.some((ms) => ms.id === raw?.mouthStyle)
+    ? raw.mouthStyle
+    : 'classic';
+  const skinDetail = AVATAR_SKIN_DETAILS.some((sd) => sd.id === raw?.skinDetail)
+    ? raw.skinDetail
+    : 'none';
+  const beachProp = AVATAR_BEACH_PROPS.some((bp) => bp.id === raw?.beachProp)
+    ? raw.beachProp
+    : 'none';
   const swimList = gender === 'male' ? AVATAR_MALE_SWIMS : AVATAR_FEMALE_SWIMS;
   return {
     configured: Boolean(raw?.configured),
@@ -320,6 +394,12 @@ export function normalizePlayerAvatar(raw = {}) {
     facialHair,
     eyeColor,
     lipTint,
+    expression,
+    eyeShape,
+    noseStyle,
+    mouthStyle,
+    skinDetail,
+    beachProp,
   };
 }
 
@@ -438,7 +518,101 @@ export function randomizePlayerAvatar(gender = null, rng = Math.random) {
     facialHair: g === 'male' ? pick(AVATAR_FACIAL_HAIR).id : 'none',
     eyeColor: pick(AVATAR_EYE_COLORS).id,
     lipTint: g === 'female' ? pick(AVATAR_LIP_TINTS).id : 'natural',
+    expression: pick(AVATAR_EXPRESSIONS).id,
+    eyeShape: pick(AVATAR_EYE_SHAPES).id,
+    noseStyle: pick(AVATAR_NOSE_STYLES).id,
+    mouthStyle: pick(AVATAR_MOUTH_STYLES).id,
+    skinDetail: pick(AVATAR_SKIN_DETAILS).id,
+    beachProp: pick(AVATAR_BEACH_PROPS).id,
   });
+}
+
+/**
+ * Encode any diver avatar profile into a compact, friend-shareable `DIVE-...` code (v318).
+ */
+export function encodeAvatarShareCode(avatar = null) {
+  const av = normalizePlayerAvatar(avatar || getActivePlayerAvatar());
+  const payload = {
+    g: av.gender === 'male' ? 'm' : 'f',
+    b: av.bodyType,
+    sk: av.skinIdx,
+    sh: av.skinHex || undefined,
+    hr: av.hairIdx,
+    hh: av.hairHex || undefined,
+    hs: av.hairStyle,
+    ts: av.topStyle,
+    sw: av.swimIdx,
+    sp: av.swimPrimaryHex || undefined,
+    sa: av.swimAccentHex || undefined,
+    pt: av.swimPattern,
+    ac: av.accessory,
+    fh: av.facialHair,
+    ec: av.eyeColor,
+    lt: av.lipTint,
+    ex: av.expression,
+    es: av.eyeShape,
+    ns: av.noseStyle,
+    ms: av.mouthStyle,
+    sd: av.skinDetail,
+    bp: av.beachProp,
+  };
+  const json = JSON.stringify(payload);
+  let b64 = '';
+  if (typeof btoa === 'function') {
+    b64 = btoa(unescape(encodeURIComponent(json)));
+  } else if (typeof Buffer !== 'undefined') {
+    b64 = Buffer.from(json, 'utf8').toString('base64');
+  }
+  return `DIVE-${b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')}`;
+}
+
+/**
+ * Decode a `DIVE-...` avatar share code back into a normalized player avatar (or null if invalid).
+ */
+export function decodeAvatarShareCode(rawCode) {
+  if (typeof rawCode !== 'string') return null;
+  const trimmed = rawCode.trim();
+  const body = trimmed.startsWith('DIVE-') ? trimmed.slice(5) : trimmed;
+  if (!body || body.length > 1024) return null;
+  try {
+    let b64 = body.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    let json = '';
+    if (typeof atob === 'function') {
+      json = decodeURIComponent(escape(atob(b64)));
+    } else if (typeof Buffer !== 'undefined') {
+      json = Buffer.from(b64, 'base64').toString('utf8');
+    }
+    const p = JSON.parse(json);
+    if (!p || typeof p !== 'object') return null;
+    return normalizePlayerAvatar({
+      configured: true,
+      gender: p.g === 'm' ? 'male' : 'female',
+      bodyType: p.b,
+      skinIdx: p.sk,
+      skinHex: p.sh || '',
+      hairIdx: p.hr,
+      hairHex: p.hh || '',
+      hairStyle: p.hs,
+      topStyle: p.ts,
+      swimIdx: p.sw,
+      swimPrimaryHex: p.sp || '',
+      swimAccentHex: p.sa || '',
+      swimPattern: p.pt,
+      accessory: p.ac,
+      facialHair: p.fh,
+      eyeColor: p.ec,
+      lipTint: p.lt,
+      expression: p.ex,
+      eyeShape: p.es,
+      noseStyle: p.ns,
+      mouthStyle: p.ms,
+      skinDetail: p.sd,
+      beachProp: p.bp,
+    });
+  } catch (_) {
+    return null;
+  }
 }
 
 export function loadPlayerAvatar() {
@@ -496,6 +670,12 @@ export function buildTopsideSpecFromAvatar(avatar = null, overrides = {}) {
         facialHair: av.gender === 'male' ? (av.facialHair || 'none') : 'none',
         eyeColor: _resolveEyeFromNorm(av),
         lipColor: _resolveLipFromNorm(av),
+        expression: av.expression || 'smile',
+        eyeShape: av.eyeShape || 'round',
+        noseStyle: av.noseStyle || 'classic',
+        mouthStyle: av.mouthStyle || 'classic',
+        skinDetail: av.skinDetail || 'none',
+        beachProp: av.beachProp || 'none',
         topStyle: av.gender === 'female' ? av.topStyle : undefined,
         customSkin: { skin: skinCols.skin, shade: skinCols.shade },
         customHair: _resolveHairFromNorm(av),
@@ -514,6 +694,12 @@ export function buildTopsideSpecFromAvatar(avatar = null, overrides = {}) {
     facialHair: av.gender === 'male' ? (av.facialHair || 'none') : 'none',
     eyeColor: _resolveEyeFromNorm(av),
     lipColor: _resolveLipFromNorm(av),
+    expression: av.expression || 'smile',
+    eyeShape: av.eyeShape || 'round',
+    noseStyle: av.noseStyle || 'classic',
+    mouthStyle: av.mouthStyle || 'classic',
+    skinDetail: av.skinDetail || 'none',
+    beachProp: av.beachProp || 'none',
     topStyle: av.gender === 'female' ? av.topStyle : undefined,
     customSkin: { skin: skinCols.skin, shade: skinCols.shade },
     customHair: _resolveHairFromNorm(av),

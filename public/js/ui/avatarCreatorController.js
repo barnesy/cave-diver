@@ -16,6 +16,12 @@ import {
   AVATAR_FACIAL_HAIR,
   AVATAR_EYE_COLORS,
   AVATAR_LIP_TINTS,
+  AVATAR_EXPRESSIONS,
+  AVATAR_EYE_SHAPES,
+  AVATAR_NOSE_STYLES,
+  AVATAR_MOUTH_STYLES,
+  AVATAR_SKIN_DETAILS,
+  AVATAR_BEACH_PROPS,
   AVATAR_FEMALE_HAIRSTYLES,
   AVATAR_MALE_HAIRSTYLES,
   AVATAR_FEMALE_BODIES,
@@ -31,6 +37,8 @@ import {
   saveAvatarOutfitSlot,
   randomizePlayerAvatar,
   normalizePlayerAvatar,
+  encodeAvatarShareCode,
+  decodeAvatarShareCode,
   resolveAvatarSkinColors,
   resolveAvatarHairColor,
   resolveAvatarSwimColors,
@@ -68,6 +76,7 @@ export function createAvatarCreatorController({
   const cannonTestBtn = document.getElementById('btn-avatar-test-cannonball');
   const dockCannonBtn = document.getElementById('btn-avatar-dock-cannonball');
   const lightingBtn = document.getElementById('btn-avatar-lighting');
+  const faceZoomBtn = document.getElementById('btn-avatar-face-zoom');
   const previewCanvas = document.getElementById('avatar-creator-canvas');
   const viewBtns = Array.from(document.querySelectorAll('[data-avatar-view]'));
   const tabBtns = Array.from(document.querySelectorAll('[data-av-tab]'));
@@ -81,6 +90,11 @@ export function createAvatarCreatorController({
   const hairHost = document.getElementById('avatar-hair-swatches');
   const hairPicker = document.getElementById('avatar-hair-picker');
   const hairStyleHost = document.getElementById('avatar-hairstyle-pills');
+  const detailHost = document.getElementById('avatar-detail-pills');
+  const expressionHost = document.getElementById('avatar-expression-pills');
+  const eyeShapeHost = document.getElementById('avatar-eyeshape-pills');
+  const noseHost = document.getElementById('avatar-nose-pills');
+  const mouthHost = document.getElementById('avatar-mouth-pills');
   const facialSection = document.getElementById('avatar-facial-section');
   const facialHost = document.getElementById('avatar-facial-pills');
   const eyeHost = document.getElementById('avatar-eye-swatches');
@@ -89,6 +103,7 @@ export function createAvatarCreatorController({
   const outfitSlotsHost = document.getElementById('avatar-outfit-slots');
   const randomizeBtn = document.getElementById('btn-avatar-randomize');
   const accessoryHost = document.getElementById('avatar-accessory-pills');
+  const propHost = document.getElementById('avatar-prop-pills');
   const topSection = document.getElementById('avatar-top-section');
   const topHost = document.getElementById('avatar-top-pills');
   const swimLabelEl = document.getElementById('avatar-swim-label');
@@ -98,6 +113,10 @@ export function createAvatarCreatorController({
   const patternHost = document.getElementById('avatar-pattern-pills');
   const lightingHost = document.getElementById('avatar-lighting-pills');
   const danceHost = document.getElementById('avatar-dance-pills');
+  const exportCardBtn = document.getElementById('btn-avatar-export-card');
+  const copyCodeBtn = document.getElementById('btn-avatar-copy-code');
+  const importInput = document.getElementById('avatar-import-input');
+  const importCodeBtn = document.getElementById('btn-avatar-import-code');
 
   const firstPlayStrip = document.getElementById('first-play-avatar-strip');
   const firstPlayMiniCanvas = document.getElementById('first-play-avatar-mini');
@@ -106,7 +125,8 @@ export function createAvatarCreatorController({
   let draft = loadPlayerAvatar();
   let skinUndertone = 'neutral';
   let previewView = 'front';
-  let activeTab = 'face';
+  let activeTab = 'body';
+  let faceZoom = false;
   let previewJumpStartedAt = -99;
   let previewCannonStartedAt = -99;
   let rafId = 0;
@@ -150,6 +170,10 @@ export function createAvatarCreatorController({
       const active = previewView === v;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+    if (faceZoomBtn) {
+      faceZoomBtn.classList.toggle('active', faceZoom);
+      faceZoomBtn.setAttribute('aria-pressed', faceZoom ? 'true' : 'false');
     }
 
     // Body type pills
@@ -200,6 +224,41 @@ export function createAvatarCreatorController({
       const styles = draft.gender === 'male' ? AVATAR_MALE_HAIRSTYLES : AVATAR_FEMALE_HAIRSTYLES;
       hairStyleHost.innerHTML = styles
         .map((hs) => `<button type="button" class="av-pill${draft.hairStyle === hs.id ? ' active' : ''}" data-av-hairstyle="${hs.id}">${hs.label}</button>`)
+        .join('');
+    }
+
+    // Freckles, Blush & Tattoos pills (v318)
+    if (detailHost) {
+      detailHost.innerHTML = AVATAR_SKIN_DETAILS
+        .map((dt) => `<button type="button" class="av-pill${(draft.skinDetail || 'none') === dt.id ? ' active' : ''}" data-av-detail="${dt.id}">${dt.label}</button>`)
+        .join('');
+    }
+
+    // 10 Facial Expressions & Moods pills (v318)
+    if (expressionHost) {
+      expressionHost.innerHTML = AVATAR_EXPRESSIONS
+        .map((ex) => `<button type="button" class="av-pill${(draft.expression || 'smile') === ex.id ? ' active' : ''}" data-av-expr="${ex.id}">${ex.icon} ${ex.label}</button>`)
+        .join('');
+    }
+
+    // Eye Shape pills (v318)
+    if (eyeShapeHost) {
+      eyeShapeHost.innerHTML = AVATAR_EYE_SHAPES
+        .map((es) => `<button type="button" class="av-pill${(draft.eyeShape || 'round') === es.id ? ' active' : ''}" data-av-eyeshape="${es.id}">${es.label}</button>`)
+        .join('');
+    }
+
+    // Nose Style pills (v318)
+    if (noseHost) {
+      noseHost.innerHTML = AVATAR_NOSE_STYLES
+        .map((ns) => `<button type="button" class="av-pill${(draft.noseStyle || 'button') === ns.id ? ' active' : ''}" data-av-nose="${ns.id}">${ns.label}</button>`)
+        .join('');
+    }
+
+    // Mouth Style pills (v318)
+    if (mouthHost) {
+      mouthHost.innerHTML = AVATAR_MOUTH_STYLES
+        .map((ms) => `<button type="button" class="av-pill${(draft.mouthStyle || 'classic') === ms.id ? ' active' : ''}" data-av-mouth="${ms.id}">${ms.label}</button>`)
         .join('');
     }
 
@@ -255,6 +314,13 @@ export function createAvatarCreatorController({
     if (accessoryHost) {
       accessoryHost.innerHTML = AVATAR_ACCESSORIES
         .map((acc) => `<button type="button" class="av-pill${(draft.accessory || 'none') === acc.id ? ' active' : ''}" data-av-acc="${acc.id}">${acc.label}</button>`)
+        .join('');
+    }
+
+    // Beach Hand & Dock Props pills (v318)
+    if (propHost) {
+      propHost.innerHTML = AVATAR_BEACH_PROPS
+        .map((pr) => `<button type="button" class="av-pill${(draft.beachProp || 'none') === pr.id ? ' active' : ''}" data-av-prop="${pr.id}">${pr.label}</button>`)
         .join('');
     }
 
@@ -431,7 +497,7 @@ export function createAvatarCreatorController({
       // Hyper-real beach umbrella planted at far left of dock
       drawBeachUmbrella(ctx, 56, dockY - 5, 58, 0, -0.08);
 
-      // Play Squad Cannonball flip, OR Jump-In choreography, OR live dancing avatar!
+      // Play Squad Cannonball flip, OR Jump-In choreography, OR Face Portrait Zoom, OR live dancing avatar!
       const cannonElapsed = t - previewCannonStartedAt;
       const jumpElapsed = t - previewJumpStartedAt;
       if (cannonElapsed >= 0 && cannonElapsed < 3.6) {
@@ -445,6 +511,51 @@ export function createAvatarCreatorController({
           forcedElapsed: jumpElapsed,
           avatar: draft,
         });
+      } else if (faceZoom) {
+        // Native high-resolution Head & Shoulders Portrait Zoom (v318)
+        // Soft sunlit bokeh vignette behind portrait so facial features pop crisply
+        const bokeh = ctx.createRadialGradient(w * 0.5, h * 0.44, h * 0.08, w * 0.5, h * 0.48, h * 0.68);
+        bokeh.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+        bokeh.addColorStop(1, 'rgba(2, 6, 23, 0.28)');
+        ctx.fillStyle = bokeh;
+        ctx.fillRect(0, 0, w, h);
+
+        const zoomScale = Math.round(h * 1.12);
+        const headLift = draft.gender === 'male' ? 1.62 : 1.56;
+        const pyZoom = Math.round(h * 0.50 + headLift * zoomScale);
+        const spec = buildTopsideSpecFromAvatar(draft, {
+          id: 888099,
+          role: 'portrait',
+          view: previewView,
+          seed: 11,
+          facing: 1,
+          hypeEnergy: 0,
+        });
+        drawTopsidePerson(ctx, Math.round(w * 0.5), pyZoom, zoomScale, t * 0.45, spec);
+
+        // Clean frosted Face Zoom pill caption at bottom-left
+        const expObj = AVATAR_EXPRESSIONS.find((ex) => ex.id === (draft.expression || 'smile')) || AVATAR_EXPRESSIONS[0];
+        const badgeText = `🔍 ${expObj.icon} ${expObj.label} · ${previewView.toUpperCase()}`;
+        ctx.save();
+        ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+        const tw = ctx.measureText(badgeText).width;
+        const bx = 12;
+        const by = h - 34;
+        const bw = tw + 18;
+        const bh = 24;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 12);
+        else ctx.rect(bx, by, bw, bh);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badgeText, bx + 9, by + bh * 0.52);
+        ctx.restore();
       } else {
         const px = Math.round(dockEndX * 0.58);
         const py = dockY - 6;
@@ -464,10 +575,150 @@ export function createAvatarCreatorController({
     rafId = requestAnimationFrame(renderPreviewFrame);
   }
 
+  function exportAvatarPolaroidCard() {
+    if (typeof document === 'undefined') return null;
+    const cardW = 520;
+    const cardH = 620;
+    const pad = 26;
+    const photoW = cardW - pad * 2;
+    const photoH = 472;
+    const canvas = document.createElement('canvas');
+    canvas.width = cardW;
+    canvas.height = cardH;
+    const ctx = canvas.getContext?.('2d');
+    if (!ctx) return null;
+
+    // Crisp Polaroid frame background
+    const frameGrad = ctx.createLinearGradient(0, 0, 0, cardH);
+    frameGrad.addColorStop(0, '#f8fafc');
+    frameGrad.addColorStop(1, '#e2e8f0');
+    ctx.fillStyle = frameGrad;
+    ctx.fillRect(0, 0, cardW, cardH);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, cardW - 2, cardH - 2);
+
+    // Inner beach studio photo viewport
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(pad, pad, photoW, photoH);
+    ctx.clip?.();
+    ctx.translate(pad, pad);
+
+    const waterY = Math.round(photoH * 0.77);
+    const dockY = Math.round(photoH * 0.73);
+    const lightProf = getTopsideLightingProfile();
+    const sky = ctx.createLinearGradient(0, 0, 0, waterY);
+    if (lightProf.skyStops) {
+      sky.addColorStop(0, lightProf.skyStops[0]);
+      sky.addColorStop(0.45, lightProf.skyStops[1]);
+      sky.addColorStop(0.82, lightProf.skyStops[2]);
+      sky.addColorStop(1, lightProf.skyStops[3]);
+    } else {
+      sky.addColorStop(0, '#0284c7');
+      sky.addColorStop(1, '#bae6fd');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, photoW, waterY);
+
+    if (lightProf.starAlpha > 0.05) {
+      ctx.fillStyle = '#f8fafc';
+      for (let si = 0; si < 24; si++) {
+        ctx.globalAlpha = lightProf.starAlpha * 0.75;
+        ctx.beginPath();
+        ctx.arc((si * 73 + 21) % photoW, (si * 41 + 15) % Math.round(waterY * 0.65), (si % 3 === 0) ? 1.8 : 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    const celX = photoW * 0.82;
+    const celY = photoH * 0.18;
+    const celR = 28;
+    ctx.fillStyle = lightProf.sunGlow;
+    ctx.beginPath();
+    ctx.arc(celX, celY, celR * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = lightProf.sunColor;
+    ctx.beginPath();
+    if (lightProf.id === 'night') {
+      ctx.arc(celX, celY, celR, 0.45 * Math.PI, 1.55 * Math.PI, false);
+      ctx.arc(celX + celR * 0.42, celY, celR * 0.86, 1.42 * Math.PI, 0.58 * Math.PI, true);
+      ctx.closePath();
+    } else {
+      ctx.arc(celX, celY, celR, 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    drawFestiveStringLights(ctx, 10, photoH * 0.08, photoW - 10, photoH * 0.11, 34, 1.2, 0.35);
+
+    const sea = ctx.createLinearGradient(0, waterY, 0, photoH);
+    sea.addColorStop(0, '#06b6d4');
+    sea.addColorStop(1, '#0e7490');
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, waterY, photoW, photoH - waterY);
+    if (lightProf.waterTint) {
+      ctx.fillStyle = lightProf.waterTint;
+      ctx.fillRect(0, waterY, photoW, photoH - waterY);
+    }
+
+    // Wooden dock + umbrella + centered full diver avatar
+    ctx.fillStyle = '#5c2d0c';
+    ctx.fillRect(36, dockY, 14, photoH - dockY);
+    ctx.fillRect(photoW - 60, dockY, 14, photoH - dockY);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(0, dockY - 8, photoW, 14);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(0, dockY - 8, photoW, 4);
+
+    drawBeachUmbrella(ctx, 72, dockY - 5, 62, 0, -0.07);
+
+    const spec = buildTopsideSpecFromAvatar(draft, {
+      id: 888123,
+      role: 'party-dance',
+      danceMove: getHomeDockAvatarDance(),
+      view: previewView === 'back' ? 'front' : previewView,
+      seed: 11,
+      facing: 1,
+      hypeEnergy: 0.35,
+    });
+    drawTopsidePerson(ctx, Math.round(photoW * 0.54), dockY - 7, Math.round(photoH * 0.295), 0.72, spec);
+    ctx.restore();
+
+    // Inner photo border
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.18)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(pad, pad, photoW, photoH);
+
+    // Polaroid footer caption & mood badge
+    const expObj = AVATAR_EXPRESSIONS.find((ex) => ex.id === (draft.expression || 'smile')) || AVATAR_EXPRESSIONS[0];
+    const danceObj = HOME_DOCK_DANCES.find((dm) => dm.id === getHomeDockAvatarDance()) || HOME_DOCK_DANCES[0];
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '800 22px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('TECHNO DIVE · BEACH CREW', pad + 4, pad + photoH + 38);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '700 14px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`${expObj.icon} ${expObj.label}  ·  ${lightProf.icon} ${lightProf.label}  ·  ${danceObj.label}`, pad + 4, pad + photoH + 68);
+
+    const dataUrl = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `techno-dive-avatar-${draft.gender}-${draft.expression || 'smile'}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return dataUrl;
+  }
+
   function openAvatarCreator() {
     if (!modalEl) return;
     setHomeMenuOpen?.(false);
     draft = loadPlayerAvatar();
+    activeTab = 'body';
+    faceZoom = false;
     previewJumpStartedAt = -99;
     previewCannonStartedAt = -99;
     renderControls();
@@ -516,9 +767,18 @@ export function createAvatarCreatorController({
     btn.addEventListener('click', () => {
       previewView = btn.getAttribute('data-avatar-view') || 'front';
       previewJumpStartedAt = -99;
+      previewCannonStartedAt = -99;
       renderControls();
     });
   }
+
+  faceZoomBtn?.addEventListener('click', () => {
+    faceZoom = !faceZoom;
+    if (faceZoom && previewView === 'back') previewView = 'front';
+    previewJumpStartedAt = -99;
+    previewCannonStartedAt = -99;
+    renderControls();
+  });
 
   bodyHost?.addEventListener('click', (e) => {
     const b = e.target?.closest?.('[data-av-body]');
@@ -577,10 +837,61 @@ export function createAvatarCreatorController({
     renderControls();
   });
 
+  detailHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-detail]');
+    if (!b) return;
+    const nextDetail = b.getAttribute('data-av-detail') || 'none';
+    draft = normalizePlayerAvatar({ ...draft, skinDetail: nextDetail });
+    if (nextDetail === 'freckles' || nextDetail === 'blush') {
+      if (previewView === 'back') previewView = 'front';
+    }
+    renderControls();
+  });
+
+  expressionHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-expr]');
+    if (!b) return;
+    draft = normalizePlayerAvatar({ ...draft, expression: b.getAttribute('data-av-expr') });
+    if (previewView === 'back') previewView = 'front';
+    renderControls();
+  });
+
+  eyeShapeHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-eyeshape]');
+    if (!b) return;
+    draft = normalizePlayerAvatar({ ...draft, eyeShape: b.getAttribute('data-av-eyeshape') });
+    if (previewView === 'back') previewView = 'front';
+    renderControls();
+  });
+
+  noseHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-nose]');
+    if (!b) return;
+    draft = normalizePlayerAvatar({ ...draft, noseStyle: b.getAttribute('data-av-nose') });
+    if (previewView === 'back') previewView = 'front';
+    renderControls();
+  });
+
+  mouthHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-mouth]');
+    if (!b) return;
+    draft = normalizePlayerAvatar({ ...draft, mouthStyle: b.getAttribute('data-av-mouth') });
+    if (previewView === 'back') previewView = 'front';
+    renderControls();
+  });
+
   accessoryHost?.addEventListener('click', (e) => {
     const b = e.target?.closest?.('[data-av-acc]');
     if (!b) return;
     draft = normalizePlayerAvatar({ ...draft, accessory: b.getAttribute('data-av-acc') });
+    renderControls();
+  });
+
+  propHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-prop]');
+    if (!b) return;
+    draft = normalizePlayerAvatar({ ...draft, beachProp: b.getAttribute('data-av-prop') });
+    faceZoom = false;
     renderControls();
   });
 
@@ -673,10 +984,50 @@ export function createAvatarCreatorController({
 
   for (const tb of tabBtns) {
     tb.addEventListener('click', () => {
-      activeTab = tb.getAttribute('data-av-tab') || 'face';
+      activeTab = tb.getAttribute('data-av-tab') || 'body';
+      if (activeTab === 'face') {
+        faceZoom = true;
+        if (previewView === 'back') previewView = 'front';
+      } else {
+        faceZoom = false;
+      }
       renderControls();
     });
   }
+
+  exportCardBtn?.addEventListener('click', () => {
+    const url = exportAvatarPolaroidCard();
+    if (url) {
+      showToast?.('📸 Saved Diver Polaroid Card PNG!', 2.0);
+    }
+  });
+
+  copyCodeBtn?.addEventListener('click', async () => {
+    const code = encodeAvatarShareCode(draft);
+    if (importInput) importInput.value = code;
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+        showToast?.('🔗 Copied Avatar Share Code to clipboard!', 2.0);
+        return;
+      }
+    } catch {
+      // Clipboard blocked in insecure/headless context — code is shown in input box
+    }
+    showToast?.('🔗 Share Code generated in box below — copy & share!', 2.2);
+  });
+
+  importCodeBtn?.addEventListener('click', () => {
+    const raw = importInput?.value?.trim() || '';
+    const decoded = decodeAvatarShareCode(raw);
+    if (!decoded) {
+      showToast?.('⚠️ Invalid share code — paste a DIVE-... code first.', 2.0);
+      return;
+    }
+    draft = normalizePlayerAvatar(decoded);
+    renderControls();
+    showToast?.('📥 Imported Diver Avatar look!', 1.9);
+  });
 
   lightingBtn?.addEventListener('click', () => {
     const next = cycleTopsideTimeOfDay();
@@ -704,14 +1055,18 @@ export function createAvatarCreatorController({
   });
 
   jumpTestBtn?.addEventListener('click', () => {
+    faceZoom = false;
     previewCannonStartedAt = -99;
     previewJumpStartedAt = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
+    renderControls();
     onPlayJumpSfx?.();
   });
 
   cannonTestBtn?.addEventListener('click', () => {
+    faceZoom = false;
     previewJumpStartedAt = -99;
     previewCannonStartedAt = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
+    renderControls();
     onPlayJumpSfx?.();
   });
 

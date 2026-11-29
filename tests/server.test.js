@@ -1819,6 +1819,30 @@ test('LAN server sanitizes and relays custom player avatar in room_update and pe
     assert.equal(hV316.avatar.facialHair, 'mustache');
     assert.equal(hV316.avatar.eyeColor, 'emerald');
 
+    // v318: LAN server relays Avatar Studio 2.0 fields (expression, eyeShape, noseStyle, mouthStyle, skinDetail, beachProp)
+    const v318UpdP = nextMsg(guest, (m) => m.type === 'room_update' && m.room?.players?.some((p) => p.avatar?.expression === 'worried'));
+    host.send(JSON.stringify({
+      type: 'set_player_status',
+      avatar: {
+        configured: true,
+        gender: 'female',
+        expression: 'worried',
+        eyeShape: 'wide',
+        noseStyle: 'button',
+        mouthStyle: 'grin',
+        skinDetail: 'compass-tat',
+        beachProp: 'drink',
+      },
+    }));
+    const v318Upd = await v318UpdP;
+    const hV318 = v318Upd.room.players.find((p) => p.name === 'Host');
+    assert.equal(hV318.avatar.expression, 'worried');
+    assert.equal(hV318.avatar.eyeShape, 'wide');
+    assert.equal(hV318.avatar.noseStyle, 'button');
+    assert.equal(hV318.avatar.mouthStyle, 'grin');
+    assert.equal(hV318.avatar.skinDetail, 'compass-tat');
+    assert.equal(hV318.avatar.beachProp, 'drink');
+
     host.close();
     guest.close();
   } finally {

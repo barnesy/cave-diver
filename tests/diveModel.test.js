@@ -15387,3 +15387,105 @@ test('v317 consolidated tabbed Avatar & Beach Studio keeps Home Menu uncluttered
   assert.equal(html.includes('id="btn-home-lighting"'), false, 'Lighting must live inside Avatar Studio, not clutter Home Menu');
   assert.ok(css.includes('grid-template-columns: repeat(3, minmax(0, 1fr));'), 'Signal Wheel must use balanced 3x3 grid for 9 items');
 });
+
+test('v318 Avatar Studio 2.0: 10 expressions, eyes/nose/mouth shapes, freckles/tattoos, beach props, share codes & Face Zoom UI', async () => {
+  const fs = await import('node:fs');
+  const avMod = await import('../public/js/game/playerAvatar.js');
+  const { drawTopsidePerson } = await import('../public/js/game/renderers/topsidePeopleRenderer.js');
+  const { P2pRoomCoordinator } = await import('../public/js/net/p2pRoomHost.js');
+
+  assert.equal(avMod.AVATAR_EXPRESSIONS.length, 10);
+  assert.deepEqual(
+    avMod.AVATAR_EXPRESSIONS.map((e) => e.id),
+    ['smile', 'wink', 'smirk', 'hyped', 'calm', 'bliss', 'angry', 'worried', 'sad', 'surprised']
+  );
+  assert.equal(avMod.AVATAR_EYE_SHAPES.length, 4);
+  assert.equal(avMod.AVATAR_NOSE_STYLES.length, 4);
+  assert.equal(avMod.AVATAR_MOUTH_STYLES.length, 4);
+  assert.equal(avMod.AVATAR_SKIN_DETAILS.length, 6);
+  assert.equal(avMod.AVATAR_BEACH_PROPS.length, 4);
+
+  const custom = avMod.normalizePlayerAvatar({
+    configured: true,
+    gender: 'female',
+    expression: 'bliss',
+    eyeShape: 'almond',
+    noseStyle: 'sculpted',
+    mouthStyle: 'full',
+    skinDetail: 'wave-tat',
+    beachProp: 'surfboard',
+    swimPrimaryHex: '#ec4899',
+  });
+  assert.equal(custom.expression, 'bliss');
+  assert.equal(custom.eyeShape, 'almond');
+  assert.equal(custom.noseStyle, 'sculpted');
+  assert.equal(custom.mouthStyle, 'full');
+  assert.equal(custom.skinDetail, 'wave-tat');
+  assert.equal(custom.beachProp, 'surfboard');
+
+  // Share Code encode / decode roundtrip + invalid rejection
+  const shareCode = avMod.encodeAvatarShareCode(custom);
+  assert.ok(shareCode.startsWith('DIVE-'), 'Share code must start with DIVE- prefix');
+  const decoded = avMod.decodeAvatarShareCode(shareCode);
+  assert.ok(decoded);
+  assert.equal(decoded.expression, 'bliss');
+  assert.equal(decoded.eyeShape, 'almond');
+  assert.equal(decoded.noseStyle, 'sculpted');
+  assert.equal(decoded.mouthStyle, 'full');
+  assert.equal(decoded.skinDetail, 'wave-tat');
+  assert.equal(decoded.beachProp, 'surfboard');
+  assert.equal(decoded.swimPrimaryHex, '#ec4899');
+  assert.equal(avMod.decodeAvatarShareCode('not-a-valid-code'), null);
+
+  // Render all 10 expressions, 4 eyes, 4 noses, 4 mouths, 6 skin details & 4 props in Front & Side views without throwing
+  let ops = 0;
+  const mockCtx = {
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, clip() {}, clearRect() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {},
+    fill() { ops++; }, stroke() { ops++; }, fillRect() { ops++; }, strokeRect() { ops++; }, fillText() { ops++; },
+    measureText() { return { width: 40 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+  for (const ex of avMod.AVATAR_EXPRESSIONS) {
+    drawTopsidePerson(mockCtx, 120, 220, 96, 1.0, avMod.buildTopsideSpecFromAvatar({ ...custom, expression: ex.id }, { id: 970, role: 'portrait', view: 'front' }));
+    drawTopsidePerson(mockCtx, 120, 220, 96, 1.0, avMod.buildTopsideSpecFromAvatar({ ...custom, expression: ex.id }, { id: 971, role: 'portrait', view: 'side' }));
+  }
+  for (const ns of avMod.AVATAR_NOSE_STYLES) {
+    drawTopsidePerson(mockCtx, 120, 220, 96, 1.0, avMod.buildTopsideSpecFromAvatar({ ...custom, noseStyle: ns.id }, { id: 972, role: 'portrait', view: 'side' }));
+  }
+  for (const dt of avMod.AVATAR_SKIN_DETAILS) {
+    drawTopsidePerson(mockCtx, 120, 220, 96, 1.0, avMod.buildTopsideSpecFromAvatar({ ...custom, skinDetail: dt.id }, { id: 973, role: 'idle', view: 'front' }));
+  }
+  for (const pr of avMod.AVATAR_BEACH_PROPS) {
+    drawTopsidePerson(mockCtx, 120, 220, 96, 1.0, avMod.buildTopsideSpecFromAvatar({ ...custom, beachProp: pr.id }, { id: 974, role: 'idle', view: 'front' }));
+    drawTopsidePerson(mockCtx, 120, 220, 96, 1.0, avMod.buildTopsideSpecFromAvatar({ ...custom, beachProp: pr.id }, { id: 975, role: 'idle', view: 'side' }));
+  }
+  assert.ok(ops > 800);
+
+  // P2P room coordinator relays all 6 new Avatar Studio 2.0 fields
+  const coord = new P2pRoomCoordinator({ code: 'V318', hostId: 'h1', hostName: 'Chris' });
+  const out = [];
+  coord.bindPlayerSender('h1', (m) => out.push(m));
+  coord.handleMessage('h1', { type: 'set_player_status', avatar: custom });
+  const upd = out.find((m) => m.type === 'room_update');
+  assert.equal(upd.room.players[0].avatar.expression, 'bliss');
+  assert.equal(upd.room.players[0].avatar.eyeShape, 'almond');
+  assert.equal(upd.room.players[0].avatar.noseStyle, 'sculpted');
+  assert.equal(upd.room.players[0].avatar.mouthStyle, 'full');
+  assert.equal(upd.room.players[0].avatar.skinDetail, 'wave-tat');
+  assert.equal(upd.room.players[0].avatar.beachProp, 'surfboard');
+
+  // Verify 4-tab Studio HTML + Face Zoom + Polaroid Card Export + Share Code controls
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  for (const id of [
+    'data-av-tab="body"', 'data-av-tab="face"', 'data-av-tab="swim"', 'data-av-tab="stage"',
+    'id="btn-avatar-face-zoom"', 'id="avatar-expression-pills"', 'id="avatar-eyeshape-pills"',
+    'id="avatar-nose-pills"', 'id="avatar-mouth-pills"', 'id="avatar-detail-pills"', 'id="avatar-prop-pills"',
+    'id="btn-avatar-export-card"', 'id="btn-avatar-copy-code"', 'id="avatar-import-input"', 'id="btn-avatar-import-code"',
+  ]) {
+    assert.ok(html.includes(id), `Missing v318 Avatar Studio control: ${id}`);
+  }
+});

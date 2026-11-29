@@ -4454,27 +4454,31 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
   }
 
   if (isFrontView) {
-    // Crown & parted bangs
+    // Crown & parted bangs (clean forehead arch above eyebrows so all 10 expressions read unmistakably!)
     ctx.fillStyle = hair;
     if (isMale) {
       if (hairStyle === 'buzz') {
         ctx.beginPath();
-        ctx.ellipse(hx, headY - hRy * 0.40, hRx * 1.02, hRy * 0.66, 0, Math.PI * 0.96, Math.PI * 2.04);
+        ctx.ellipse(hx, headY - hRy * 0.54, hRx * 1.00, hRy * 0.52, 0, Math.PI * 1.00, Math.PI * 2.00);
         ctx.fill();
       } else if (hairStyle === 'surfer') {
-        // Full tousled surfer crown & side-swept messy beach bangs
+        // Full tousled surfer crown seamlessly hugging outer temples while leaving forehead & brows open!
         ctx.beginPath();
-        ctx.ellipse(hx, headY - hRy * 0.34, hRx * 1.16, hRy * 0.82, 0, Math.PI * 0.88, Math.PI * 2.12);
+        ctx.ellipse(hx, headY - hRy * 0.50, hRx * 1.12, hRy * 0.62, 0, Math.PI * 0.98, Math.PI * 2.02);
         ctx.fill();
         ctx.beginPath();
-        ctx.moveTo(hx - hRx * 1.05, headY - hRy * 0.28);
-        ctx.quadraticCurveTo(hx - 0.02 * s, headY - hRy * 0.62, hx + hRx * 0.96, headY - hRy * 0.18);
-        ctx.quadraticCurveTo(hx + 0.04 * s, headY - hRy * 0.84, hx - hRx * 1.05, headY - hRy * 0.28);
+        ctx.moveTo(hx - hRx * 1.08, headY - hRy * 0.50);
+        ctx.quadraticCurveTo(hx - hRx * 1.12, headY - hRy * 0.14, hx - hRx * 0.96, headY - hRy * 0.08);
+        ctx.quadraticCurveTo(hx - hRx * 0.92, headY - hRy * 0.44, hx - hRx * 0.62, headY - hRy * 0.54);
+        ctx.quadraticCurveTo(hx, headY - hRy * 0.66, hx + hRx * 0.62, headY - hRy * 0.54);
+        ctx.quadraticCurveTo(hx + hRx * 0.92, headY - hRy * 0.44, hx + hRx * 0.96, headY - hRy * 0.08);
+        ctx.quadraticCurveTo(hx + hRx * 1.12, headY - hRy * 0.14, hx + hRx * 1.08, headY - hRy * 0.50);
+        ctx.closePath();
         ctx.fill();
       } else if (hairStyle === 'curls') {
         // Sculpted curly/coily high-top fade!
         ctx.beginPath();
-        ctx.ellipse(hx, headY - hRy * 0.38, hRx * 1.04, hRy * 0.72, 0, Math.PI * 0.96, Math.PI * 2.04);
+        ctx.ellipse(hx, headY - hRy * 0.52, hRx * 1.02, hRy * 0.58, 0, Math.PI * 1.00, Math.PI * 2.00);
         ctx.fill();
         const puffs = [[-0.08, -0.96, 0.056], [0.0, -1.06, 0.064], [0.08, -0.96, 0.056], [-0.04, -0.82, 0.050], [0.04, -0.82, 0.050]];
         for (const [px, py, pr] of puffs) {
@@ -4485,25 +4489,25 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       } else if (hairStyle === 'man-bun') {
         // Sleek pulled-back undercut hairline (bun drawn behind crown above)
         ctx.beginPath();
-        ctx.ellipse(hx, headY - hRy * 0.40, hRx * 1.04, hRy * 0.72, 0, Math.PI * 0.96, Math.PI * 2.04);
+        ctx.ellipse(hx, headY - hRy * 0.54, hRx * 1.02, hRy * 0.58, 0, Math.PI * 1.00, Math.PI * 2.00);
         ctx.fill();
       } else if (hairStyle === 'cap' && !isGearZip && !isGearTank) {
         ctx.beginPath();
-        ctx.ellipse(hx, headY - hRy * 0.35, hRx * 1.08, hRy * 0.76, 0, Math.PI * 0.94, Math.PI * 2.06);
+        ctx.ellipse(hx, headY - hRy * 0.52, hRx * 1.06, hRy * 0.60, 0, Math.PI * 0.98, Math.PI * 2.02);
         ctx.fill();
         ctx.fillStyle = swim.primary;
         ctx.beginPath();
-        ctx.ellipse(hx, headY - hRy * 0.36, hRx * 1.12, hRy * 0.78, 0, Math.PI * 1.02, Math.PI * 1.98);
+        ctx.ellipse(hx, headY - hRy * 0.50, hRx * 1.12, hRy * 0.64, 0, Math.PI * 1.02, Math.PI * 1.98);
         ctx.fill();
         ctx.fillStyle = swim.accent;
-        ctx.fillRect(hx - 0.05 * s, headY - hRy * 0.66, 0.10 * s, 0.028 * s);
+        ctx.fillRect(hx - 0.05 * s, headY - hRy * 0.72, 0.10 * s, 0.028 * s);
       } else {
         // Classic Fade front view with clean side-swept top wave
         ctx.beginPath();
-        ctx.ellipse(hx, headY - hRy * 0.35, hRx * 1.08, hRy * 0.76, 0, Math.PI * 0.94, Math.PI * 2.06);
+        ctx.ellipse(hx, headY - hRy * 0.52, hRx * 1.06, hRy * 0.60, 0, Math.PI * 0.98, Math.PI * 2.02);
         ctx.fill();
         ctx.beginPath();
-        ctx.ellipse(hx + 0.025 * s, headY - hRy * 0.96, 0.105 * s, 0.044 * s, -0.1, 0, Math.PI * 2);
+        ctx.ellipse(hx + 0.025 * s, headY - hRy * 0.98, 0.105 * s, 0.044 * s, -0.1, 0, Math.PI * 2);
         ctx.fill();
       }
       if (facialHairStyle === 'full') {
@@ -4550,14 +4554,18 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
         ctx.fill();
       }
     } else {
-      // Soft side-parted feminine crown & sweeping temple bangs (plus wispy tendrils on updos!)
+      // Soft side-parted feminine crown curving seamlessly into outer temples (open arched forehead over brows!)
       ctx.beginPath();
-      ctx.ellipse(hx, headY - hRy * 0.32, hRx * 1.12, hRy * 0.78, 0, Math.PI * 0.90, Math.PI * 2.10);
+      ctx.ellipse(hx, headY - hRy * 0.50, hRx * 1.08, hRy * 0.62, 0, Math.PI * 0.98, Math.PI * 2.02);
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(hx - hRx * 1.06, headY - hRy * 0.22);
-      ctx.quadraticCurveTo(hx - hRx * 0.25, headY - hRy * 0.88, hx + hRx * 0.92, headY - hRy * 0.38);
-      ctx.quadraticCurveTo(hx + hRx * 0.15, headY - hRy * 0.62, hx - hRx * 1.06, headY - hRy * 0.22);
+      ctx.moveTo(hx - hRx * 1.08, headY - hRy * 0.50);
+      ctx.quadraticCurveTo(hx - hRx * 1.10, headY - hRy * 0.12, hx - hRx * 0.94, headY - hRy * 0.02);
+      ctx.quadraticCurveTo(hx - hRx * 0.88, headY - hRy * 0.42, hx - hRx * 0.52, headY - hRy * 0.54);
+      ctx.quadraticCurveTo(hx - hRx * 0.08, headY - hRy * 0.68, hx + hRx * 0.56, headY - hRy * 0.52);
+      ctx.quadraticCurveTo(hx + hRx * 0.88, headY - hRy * 0.42, hx + hRx * 0.94, headY - hRy * 0.02);
+      ctx.quadraticCurveTo(hx + hRx * 1.10, headY - hRy * 0.12, hx + hRx * 1.08, headY - hRy * 0.50);
+      ctx.closePath();
       ctx.fill();
       if ((hairStyle === 'top-knot' || hairStyle === 'space-buns') && s >= 20) {
         // Soft wispy face-framing strands on high updos
@@ -4683,67 +4691,28 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
         ctx.fillRect(hx + hRx * 0.28, headY - 0.026 * s, 0.028 * s, 0.012 * s);
       }
     } else if (s >= 16) {
-      // Refined expressive colored eyes + pupil catchlight + subtle natural brows (v316)
-      const eyeR = 0.017 * s;
-      ctx.fillStyle = eyeCol;
-      ctx.beginPath();
-      ctx.arc(hx - hRx * 0.40, headY - 0.014 * s, eyeR, 0, Math.PI * 2);
-      ctx.arc(hx + hRx * 0.40, headY - 0.014 * s, eyeR, 0, Math.PI * 2);
-      ctx.fill();
-      if (s >= 26) {
-        ctx.fillStyle = '#090d16';
-        ctx.beginPath();
-        ctx.arc(hx - hRx * 0.40, headY - 0.014 * s, eyeR * 0.48, 0, Math.PI * 2);
-        ctx.arc(hx + hRx * 0.40, headY - 0.014 * s, eyeR * 0.48, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
-        ctx.beginPath();
-        ctx.arc(hx - hRx * 0.40 - eyeR * 0.28, headY - 0.014 * s - eyeR * 0.28, eyeR * 0.25, 0, Math.PI * 2);
-        ctx.arc(hx + hRx * 0.40 - eyeR * 0.28, headY - 0.014 * s - eyeR * 0.28, eyeR * 0.25, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (s >= 24) {
-        ctx.strokeStyle = hair;
-        ctx.lineWidth = Math.max(0.7, 0.014 * s);
-        ctx.beginPath();
-        ctx.moveTo(hx - hRx * 0.62, headY - 0.044 * s);
-        ctx.quadraticCurveTo(hx - hRx * 0.40, headY - 0.056 * s, hx - hRx * 0.18, headY - 0.042 * s);
-        ctx.moveTo(hx + hRx * 0.18, headY - 0.042 * s);
-        ctx.quadraticCurveTo(hx + hRx * 0.40, headY - 0.056 * s, hx + hRx * 0.62, headY - 0.044 * s);
-        ctx.stroke();
-      }
+      drawExpressiveTopsideFace(ctx, hx, headY, hRx, hRy, s, isMale, false, skin, skinShade, hair, eyeCol, lipCol, hasMaleBeard, false, faceOpts);
+      return;
     }
-
-    // Selectable feminine lip tint OR crisp confident male smile (v316)
-    if (s >= 18) {
-      if (!isMale) {
-        ctx.fillStyle = lipCol;
-        ctx.beginPath();
-        ctx.ellipse(hx, headY + hRy * 0.44, 0.030 * s, 0.013 * s, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.strokeStyle = hasMaleBeard ? 'rgba(248, 250, 252, 0.85)' : 'rgba(110, 48, 32, 0.65)';
-        ctx.lineWidth = Math.max(0.85, 0.017 * s);
-        ctx.beginPath();
-        ctx.arc(hx, headY + hRy * 0.30, 0.036 * s, 0.22, Math.PI - 0.22);
-        ctx.stroke();
-      }
+    // Even with shades on, render selectable nose, freckles/blush & expressive mouth (v318)!
+    if (s >= 16) {
+      drawExpressiveTopsideFace(ctx, hx, headY, hRx, hRy, s, isMale, false, skin, skinShade, hair, eyeCol, lipCol, hasMaleBeard, true, faceOpts);
     }
     return;
   }
 
-  // SIDE PROFILE HEAD (facing +x)
+  // SIDE PROFILE HEAD (facing +x) — forehead & brow cleanly uncovered for expressive side profiles!
   ctx.fillStyle = hair;
   if (isMale) {
     if (hairStyle === 'buzz') {
       ctx.beginPath();
-      ctx.ellipse(hx - 0.015 * s, headY - 0.036 * s, hRx * 1.02, hRy * 0.86, 0, Math.PI * 0.78, Math.PI * 2.00);
+      ctx.ellipse(hx - 0.015 * s, headY - 0.048 * s, hRx * 1.02, hRy * 0.76, 0, Math.PI * 0.80, Math.PI * 1.92);
       ctx.closePath();
       ctx.fill();
     } else {
       ctx.beginPath();
-      ctx.ellipse(hx - 0.018 * s, headY - 0.032 * s, hRx * 1.06, hRy * 0.92, 0, Math.PI * 0.72, Math.PI * 2.02);
-      ctx.quadraticCurveTo(hx - 0.05 * s, headY - 0.01 * s, hx - hRx * 0.88, headY + 0.05 * s);
+      ctx.ellipse(hx - 0.018 * s, headY - 0.046 * s, hRx * 1.06, hRy * 0.80, 0, Math.PI * 0.74, Math.PI * 1.92);
+      ctx.quadraticCurveTo(hx - 0.04 * s, headY - 0.03 * s, hx - hRx * 0.88, headY + 0.05 * s);
       ctx.closePath();
       ctx.fill();
       ctx.beginPath();
@@ -4822,7 +4791,9 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
     }
   } else {
     ctx.beginPath();
-    ctx.ellipse(hx - 0.016 * s, headY - 0.032 * s, hRx * 1.10, hRy * 0.94, 0, Math.PI * 0.82, Math.PI * 2.12);
+    ctx.ellipse(hx - 0.018 * s, headY - 0.050 * s, hRx * 1.08, hRy * 0.76, 0, Math.PI * 0.80, Math.PI * 1.94);
+    ctx.quadraticCurveTo(hx - 0.02 * s, headY - 0.03 * s, hx - hRx * 0.88, headY + 0.04 * s);
+    ctx.closePath();
     ctx.fill();
     if (hairStyle === 'waves') {
       // Sweeping S-curved beach waves flowing behind neck/shoulders with spring-damper lag!
@@ -4927,37 +4898,539 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       ctx.fillStyle = shadeKind === 'sport-wrap' ? 'rgba(244, 114, 182, 0.55)' : 'rgba(224, 242, 254, 0.5)';
       ctx.fillRect(hx + 0.042 * s, headY - 0.028 * s, 0.034 * s, 0.012 * s);
     }
-  } else if (s >= 16) {
-    const eyeR = 0.017 * s;
-    ctx.fillStyle = eyeCol;
-    ctx.beginPath();
-    ctx.arc(hx + hRx * 0.54, headY - 0.014 * s, eyeR, 0, Math.PI * 2);
-    ctx.fill();
-    if (s >= 26) {
-      ctx.fillStyle = '#090d16';
-      ctx.beginPath();
-      ctx.arc(hx + hRx * 0.56, headY - 0.014 * s, eyeR * 0.48, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
-      ctx.beginPath();
-      ctx.arc(hx + hRx * 0.52, headY - 0.014 * s - eyeR * 0.28, eyeR * 0.24, 0, Math.PI * 2);
-      ctx.fill();
+    if (s >= 16) {
+      drawExpressiveTopsideFace(ctx, hx, headY, hRx, hRy, s, isMale, true, skin, skinShade, hair, eyeCol, lipCol, hasMaleBeard, true, faceOpts);
     }
+  } else if (s >= 16) {
+    drawExpressiveTopsideFace(ctx, hx, headY, hRx, hRy, s, isMale, true, skin, skinShade, hair, eyeCol, lipCol, hasMaleBeard, false, faceOpts);
   }
-  if (s >= 18) {
-    if (!isMale) {
-      ctx.fillStyle = lipCol;
+}
+
+/**
+ * Full Expressive Face Studio Renderer (v318):
+ * Renders 10 facial expressions (smile, wink, smirk, hyped, calm, bliss, angry, worried, sad, surprised),
+ * 4 eye shapes (round, almond, wide, relaxed), 4 nose styles (button, classic, sculpted, soft),
+ * 4 mouth styles (classic, full, grin, soft), plus freckles & sun-kissed blush in Front & Side views!
+ */
+function drawExpressiveTopsideFace(ctx, hx, headY, hRx, hRy, s, isMale, isSide, skin, skinShade, hair, eyeCol, lipCol, hasMaleBeard, wearShades, faceOpts) {
+  const expr = typeof faceOpts?.expression === 'string' ? faceOpts.expression : 'smile';
+  const eyeShape = typeof faceOpts?.eyeShape === 'string' ? faceOpts.eyeShape : 'round';
+  const noseStyle = typeof faceOpts?.noseStyle === 'string' ? faceOpts.noseStyle : 'classic';
+  const mouthStyle = typeof faceOpts?.mouthStyle === 'string' ? faceOpts.mouthStyle : 'classic';
+  const skinDetail = typeof faceOpts?.skinDetail === 'string' ? faceOpts.skinDetail : 'none';
+  const strokeDark = '#18181b';
+
+  // 1. Sun-kissed cheek blush & freckles (v318)
+  if (s >= 24 && (skinDetail === 'blush' || expr === 'bliss')) {
+    ctx.fillStyle = expr === 'bliss' ? 'rgba(244, 114, 140, 0.34)' : 'rgba(244, 114, 140, 0.25)';
+    if (isSide) {
       ctx.beginPath();
-      ctx.ellipse(hx + hRx * 0.72, headY + hRy * 0.44, 0.022 * s, 0.012 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(hx + hRx * 0.42, headY + hRy * 0.22, 0.032 * s, 0.017 * s, 0, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.strokeStyle = hasMaleBeard ? 'rgba(248, 250, 252, 0.85)' : 'rgba(110, 48, 32, 0.65)';
-      ctx.lineWidth = Math.max(0.8, 0.017 * s);
       ctx.beginPath();
-      ctx.arc(hx + hRx * 0.62, headY + hRy * 0.34, 0.030 * s, 0.1, Math.PI * 0.62);
-      ctx.stroke();
+      ctx.ellipse(hx - hRx * 0.56, headY + hRy * 0.22, 0.030 * s, 0.016 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(hx + hRx * 0.56, headY + hRy * 0.22, 0.030 * s, 0.016 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
+  if (s >= 28 && skinDetail === 'freckles') {
+    ctx.fillStyle = skinShade;
+    const fr = Math.max(0.75, 0.0062 * s);
+    if (isSide) {
+      const pts = [[0.46, 0.16], [0.58, 0.22], [0.36, 0.24], [0.64, 0.16], [0.50, 0.28]];
+      for (let i = 0; i < pts.length; i++) {
+        ctx.beginPath();
+        ctx.arc(hx + hRx * pts[i][0], headY + hRy * pts[i][1], fr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      const pts = [[-0.58, 0.19], [-0.46, 0.24], [-0.34, 0.18], [-0.50, 0.15], [0.58, 0.19], [0.46, 0.24], [0.34, 0.18], [0.50, 0.15], [0, 0.17]];
+      for (let i = 0; i < pts.length; i++) {
+        ctx.beginPath();
+        ctx.arc(hx + hRx * pts[i][0], headY + hRy * pts[i][1], fr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // 2. Expressive Eyes & Brows (when not wearing sunglasses)
+  if (!wearShades) {
+    const eyeY = headY + 0.004 * s;
+    const baseR = (eyeShape === 'wide' || expr === 'surprised' ? 0.022 : eyeShape === 'almond' ? 0.0175 : 0.0185) * s;
+    const drawSingleEye = (ex, sideIdx) => {
+      const isWinkEye = expr === 'wink' && (isSide ? true : sideIdx === 1);
+      if (expr === 'bliss' || isWinkEye) {
+        // Happy upturned curved eye arc (^ ^ or cheeky wink!)
+        ctx.strokeStyle = strokeDark;
+        ctx.lineWidth = Math.max(1.2, 0.016 * s);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(ex, eyeY + baseR * 0.42, baseR * 1.15, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        return;
+      }
+      if (expr === 'calm') {
+        // Serene relaxed closed-down peaceful curve
+        ctx.strokeStyle = strokeDark;
+        ctx.lineWidth = Math.max(1.1, 0.015 * s);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(ex, eyeY - baseR * 0.22, baseR * 1.08, Math.PI * 0.16, Math.PI * 0.84);
+        ctx.stroke();
+        return;
+      }
+
+      // Sclera white (visible cleanly when s >= 26!)
+      const scRx = eyeShape === 'almond' ? baseR * 1.48 : eyeShape === 'wide' || expr === 'surprised' ? baseR * 1.32 : baseR * 1.22;
+      const scRy = eyeShape === 'almond' ? baseR * 0.88 : eyeShape === 'relaxed' ? baseR * 0.86 : eyeShape === 'wide' || expr === 'surprised' ? baseR * 1.24 : baseR * 1.02;
+      if (s >= 26) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.ellipse(ex, eyeY, isSide ? scRx * 0.84 : scRx, scRy, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Colored Iris
+      const irisR = baseR * (expr === 'surprised' ? 0.78 : expr === 'angry' ? 0.84 : 0.94);
+      ctx.fillStyle = eyeCol;
+      ctx.beginPath();
+      ctx.arc(ex + (isSide ? irisR * 0.16 : 0), eyeY, irisR, 0, Math.PI * 2);
+      ctx.fill();
+      if (s >= 26) {
+        // Deep pupil
+        ctx.fillStyle = '#090d16';
+        ctx.beginPath();
+        ctx.arc(ex + (isSide ? irisR * 0.20 : 0), eyeY, irisR * 0.50, 0, Math.PI * 2);
+        ctx.fill();
+        // Crisp white specular catchlight(s)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.beginPath();
+        ctx.arc(ex - irisR * 0.24, eyeY - irisR * 0.28, irisR * (expr === 'hyped' ? 0.34 : 0.26), 0, Math.PI * 2);
+        ctx.fill();
+        if (eyeShape === 'wide' || expr === 'hyped' || expr === 'worried') {
+          ctx.beginPath();
+          ctx.arc(ex + irisR * 0.28, eyeY + irisR * 0.24, irisR * 0.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Relaxed or Angry upper eyelid trim
+      if (s >= 24 && (eyeShape === 'relaxed' || expr === 'angry' || expr === 'smirk')) {
+        ctx.fillStyle = skin;
+        ctx.beginPath();
+        if (expr === 'angry') {
+          const innerSign = isSide ? 1 : (sideIdx === 0 ? 1 : -1);
+          ctx.moveTo(ex - scRx * 1.15, eyeY - scRy * 1.15);
+          ctx.lineTo(ex + scRx * 1.15, eyeY - scRy * 1.15);
+          ctx.lineTo(ex + scRx * 1.15, eyeY + (innerSign > 0 ? scRy * 0.18 : -scRy * 0.42));
+          ctx.lineTo(ex - scRx * 1.15, eyeY + (innerSign < 0 ? scRy * 0.18 : -scRy * 0.42));
+        } else {
+          ctx.rect(ex - scRx * 1.1, eyeY - scRy * 1.15, scRx * 2.2, scRy * 0.85);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Sleek upper lash / lid line (accentuated for almond & feminine eyes)
+      if (s >= 26) {
+        ctx.strokeStyle = strokeDark;
+        ctx.lineWidth = Math.max(0.8, (eyeShape === 'almond' || !isMale ? 0.0115 : 0.0085) * s);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        const lx0 = ex - (isSide ? scRx * 0.78 : scRx);
+        const lx1 = ex + (isSide ? scRx * 0.82 : scRx);
+        if (expr === 'angry') {
+          const innerSign = isSide ? 1 : (sideIdx === 0 ? 1 : -1);
+          ctx.moveTo(lx0, eyeY + (innerSign < 0 ? scRy * 0.08 : -scRy * 0.56));
+          ctx.lineTo(lx1, eyeY + (innerSign > 0 ? scRy * 0.08 : -scRy * 0.56));
+        } else {
+          ctx.moveTo(lx0, eyeY - scRy * 0.25);
+          ctx.quadraticCurveTo(ex, eyeY - scRy * 1.05, lx1, eyeY - scRy * 0.25);
+        }
+        ctx.stroke();
+      }
+      // Subtle glistening tear glint on Sad expression
+      if (expr === 'sad' && s >= 28) {
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.86)';
+        ctx.beginPath();
+        ctx.arc(ex + (isSide ? scRx * 0.35 : (sideIdx === 0 ? -scRx * 0.45 : scRx * 0.45)), eyeY + scRy * 0.92, Math.max(1.0, 0.009 * s), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    if (isSide) {
+      drawSingleEye(hx + hRx * 0.54, 0);
+    } else {
+      drawSingleEye(hx - hRx * 0.40, 0);
+      drawSingleEye(hx + hRx * 0.40, 1);
+    }
+
+    // Expressive Eyebrows (Front & Side — clearly positioned on the open forehead!)
+    if (s >= 22) {
+      ctx.strokeStyle = hair;
+      ctx.lineWidth = Math.max(0.95, (isMale ? 0.017 : 0.014) * s);
+      ctx.lineCap = 'round';
+      const byBase = headY - 0.034 * s;
+      const drawBrow = (bx0, bx1, sideIdx) => {
+        const midX = (bx0 + bx1) * 0.5;
+        let y0 = byBase;
+        let ym = byBase - 0.010 * s;
+        let y1 = byBase;
+        if (expr === 'angry') {
+          if (isSide) { y0 = byBase - 0.008 * s; ym = byBase + 0.004 * s; y1 = byBase + 0.016 * s; }
+          else if (sideIdx === 0) { y0 = byBase - 0.006 * s; ym = byBase + 0.006 * s; y1 = byBase + 0.018 * s; }
+          else { y0 = byBase + 0.018 * s; ym = byBase + 0.006 * s; y1 = byBase - 0.006 * s; }
+        } else if (expr === 'worried' || expr === 'sad') {
+          if (isSide) { y0 = byBase + 0.012 * s; ym = byBase - 0.002 * s; y1 = byBase - 0.014 * s; }
+          else if (sideIdx === 0) { y0 = byBase + 0.014 * s; ym = byBase - 0.002 * s; y1 = byBase - 0.014 * s; }
+          else { y0 = byBase - 0.014 * s; ym = byBase - 0.002 * s; y1 = byBase + 0.014 * s; }
+        } else if (expr === 'hyped' || expr === 'surprised') {
+          y0 = byBase - 0.012 * s; ym = byBase - 0.026 * s; y1 = byBase - 0.012 * s;
+        } else if (expr === 'smirk' && (isSide || sideIdx === 1)) {
+          y0 = byBase - 0.006 * s; ym = byBase - 0.020 * s; y1 = byBase - 0.004 * s;
+        } else if (expr === 'calm' || expr === 'bliss') {
+          y0 = byBase - 0.004 * s; ym = byBase - 0.012 * s; y1 = byBase - 0.004 * s;
+        }
+        ctx.beginPath();
+        ctx.moveTo(bx0, y0);
+        ctx.quadraticCurveTo(midX, ym, bx1, y1);
+        ctx.stroke();
+      };
+      if (isSide) {
+        drawBrow(hx + hRx * 0.34, hx + hRx * 0.80, 0);
+      } else {
+        drawBrow(hx - hRx * 0.64, hx - hRx * 0.16, 0);
+        drawBrow(hx + hRx * 0.16, hx + hRx * 0.64, 1);
+      }
+    }
+  }
+
+  // 3. Selectable Nose Styles (button | classic | sculpted | soft) in Front & Side views (v318)
+  if (s >= 22) {
+    const nyTop = headY + 0.008 * s;
+    const nyTip = headY + hRy * 0.28;
+    ctx.strokeStyle = skinShade;
+    ctx.lineCap = 'round';
+    if (isSide) {
+      // Seamless side-profile nose blending into cheek skin (stroke ONLY outer contour, zero cheek cut-line!)
+      const nxBase = hx + hRx * 0.86;
+      const noseOut = noseStyle === 'sculpted' ? 0.036 * s : noseStyle === 'button' ? 0.025 * s : noseStyle === 'soft' ? 0.024 * s : 0.030 * s;
+      const traceOuter = () => {
+        ctx.moveTo(nxBase, nyTop);
+        if (noseStyle === 'button') {
+          ctx.quadraticCurveTo(nxBase + noseOut * 0.45, nyTip - 0.012 * s, nxBase + noseOut, nyTip - 0.005 * s);
+          ctx.quadraticCurveTo(nxBase + noseOut * 0.52, nyTip + 0.012 * s, nxBase + 0.002 * s, nyTip + 0.010 * s);
+        } else if (noseStyle === 'sculpted') {
+          ctx.lineTo(nxBase + noseOut, nyTip + 0.001 * s);
+          ctx.quadraticCurveTo(nxBase + noseOut * 0.42, nyTip + 0.011 * s, nxBase + 0.002 * s, nyTip + 0.010 * s);
+        } else if (noseStyle === 'soft') {
+          ctx.quadraticCurveTo(nxBase + noseOut * 0.55, (nyTop + nyTip) * 0.54, nxBase + noseOut * 0.86, nyTip + 0.002 * s);
+          ctx.quadraticCurveTo(nxBase + noseOut * 0.50, nyTip + 0.015 * s, nxBase + 0.002 * s, nyTip + 0.011 * s);
+        } else {
+          ctx.quadraticCurveTo(nxBase + noseOut * 0.76, nyTip - 0.007 * s, nxBase + noseOut, nyTip + 0.003 * s);
+          ctx.quadraticCurveTo(nxBase + noseOut * 0.36, nyTip + 0.012 * s, nxBase + 0.002 * s, nyTip + 0.010 * s);
+        }
+      };
+      ctx.fillStyle = skin;
+      ctx.beginPath();
+      traceOuter();
+      ctx.lineTo(nxBase - 0.016 * s, nyTip + 0.010 * s);
+      ctx.lineTo(nxBase - 0.016 * s, nyTop);
+      ctx.closePath();
+      ctx.fill();
+      ctx.lineWidth = Math.max(0.85, 0.0105 * s);
+      ctx.beginPath();
+      traceOuter();
+      ctx.stroke();
+    } else {
+      ctx.lineWidth = Math.max(0.85, 0.011 * s);
+      if (noseStyle === 'button') {
+        // Cute upturned small button curve + tiny sun-kissed tip highlight
+        ctx.beginPath();
+        ctx.arc(hx, nyTip - 0.004 * s, 0.014 * s, 0.22 * Math.PI, 0.78 * Math.PI);
+        ctx.stroke();
+        if (s >= 32) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+          ctx.beginPath();
+          ctx.arc(hx, nyTip - 0.003 * s, 0.0075 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (noseStyle === 'sculpted') {
+        // Defined narrow bridge contour + crisp angled tip + specular ridge highlight
+        ctx.beginPath();
+        ctx.moveTo(hx - 0.008 * s, nyTop + 0.002 * s);
+        ctx.lineTo(hx - 0.014 * s, nyTip + 0.002 * s);
+        ctx.lineTo(hx, nyTip + 0.010 * s);
+        ctx.lineTo(hx + 0.014 * s, nyTip + 0.002 * s);
+        ctx.stroke();
+        if (s >= 32) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+          ctx.lineWidth = Math.max(0.7, 0.007 * s);
+          ctx.beginPath();
+          ctx.moveTo(hx, nyTop + 0.004 * s);
+          ctx.lineTo(hx, nyTip);
+          ctx.stroke();
+        }
+      } else if (noseStyle === 'soft') {
+        // Broad gentle rounded tip shadow + subtle twin nostril dimples
+        ctx.fillStyle = skinShade;
+        ctx.save();
+        ctx.globalAlpha = 0.45;
+        ctx.beginPath();
+        ctx.ellipse(hx, nyTip + 0.004 * s, 0.022 * s, 0.0085 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.75;
+        ctx.beginPath();
+        ctx.arc(hx - 0.015 * s, nyTip + 0.006 * s, 0.0045 * s, 0, Math.PI * 2);
+        ctx.arc(hx + 0.015 * s, nyTip + 0.006 * s, 0.0045 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        // Classic soft curved bridge & gentle rounded tip
+        ctx.beginPath();
+        ctx.moveTo(hx - 0.004 * s, nyTop + 0.004 * s);
+        ctx.quadraticCurveTo(hx - 0.009 * s, nyTip - 0.001 * s, hx - 0.012 * s, nyTip + 0.004 * s);
+        ctx.quadraticCurveTo(hx, nyTip + 0.012 * s, hx + 0.012 * s, nyTip + 0.004 * s);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 4. Selectable Mouth Styles × All 10 Expressions (Front & Side, v318)
+  if (s >= 18) {
+    const mx = isSide ? hx + hRx * 0.72 : hx;
+    const my = headY + hRy * 0.56;
+    const mw = (isSide ? 0.025 : (mouthStyle === 'grin' ? 0.044 : mouthStyle === 'full' ? 0.036 : mouthStyle === 'soft' ? 0.025 : 0.034)) * s;
+    const mh = (mouthStyle === 'full' ? 0.018 : mouthStyle === 'soft' ? 0.010 : 0.014) * s;
+    const lineCol = !isMale ? lipCol : (hasMaleBeard ? 'rgba(248, 250, 252, 0.88)' : 'rgba(110, 48, 32, 0.78)');
+
+    if (expr === 'surprised') {
+      ctx.fillStyle = '#3b0a14';
+      ctx.strokeStyle = !isMale ? lipCol : lineCol;
+      ctx.lineWidth = Math.max(1.0, 0.014 * s);
+      ctx.beginPath();
+      ctx.ellipse(mx, my + 0.004 * s, mw * 0.42, mw * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (expr === 'hyped' || (mouthStyle === 'grin' && (expr === 'smile' || expr === 'bliss' || expr === 'wink'))) {
+      // Radiant open grin with crisp white teeth & tinted lip border!
+      ctx.fillStyle = '#7f1d1d';
+      ctx.beginPath();
+      ctx.moveTo(mx - mw, my - 0.004 * s);
+      ctx.quadraticCurveTo(mx, my + 0.002 * s, mx + mw, my - 0.004 * s);
+      ctx.quadraticCurveTo(mx, my + mw * 0.92, mx - mw, my - 0.004 * s);
+      ctx.closePath();
+      ctx.fill();
+      // Upper bright white teeth strip
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(mx - mw * 0.84, my - 0.002 * s);
+      ctx.quadraticCurveTo(mx, my + 0.002 * s, mx + mw * 0.84, my - 0.002 * s);
+      ctx.quadraticCurveTo(mx, my + mw * 0.34, mx - mw * 0.84, my - 0.002 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = !isMale ? lipCol : lineCol;
+      ctx.lineWidth = Math.max(0.9, 0.013 * s);
+      ctx.beginPath();
+      ctx.moveTo(mx - mw, my - 0.004 * s);
+      ctx.quadraticCurveTo(mx, my + mw * 0.92, mx + mw, my - 0.004 * s);
+      ctx.stroke();
+    } else if (expr === 'angry') {
+      if (mouthStyle === 'grin') {
+        // Clenched grit teeth!
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = strokeDark;
+        ctx.lineWidth = Math.max(0.85, 0.011 * s);
+        ctx.beginPath();
+        ctx.roundRect?.(mx - mw * 0.72, my - mh * 0.6, mw * 1.44, mh * 1.25, mh * 0.45) ?? ctx.rect(mx - mw * 0.72, my - mh * 0.6, mw * 1.44, mh * 1.25);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = !isMale ? lipCol : lineCol;
+        ctx.lineWidth = Math.max(1.1, (mouthStyle === 'full' ? 0.020 : 0.016) * s);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(mx - mw * 0.85, my + mh * 0.55);
+        ctx.quadraticCurveTo(mx, my - mh * 0.95, mx + mw * 0.85, my + mh * 0.55);
+        ctx.stroke();
+      }
+    } else if (expr === 'sad') {
+      ctx.strokeStyle = !isMale ? lipCol : lineCol;
+      ctx.lineWidth = Math.max(1.0, (mouthStyle === 'full' ? 0.020 : 0.015) * s);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mx - mw * 0.82, my + mh * 0.75);
+      ctx.quadraticCurveTo(mx, my - mh * 0.65, mx + mw * 0.82, my + mh * 0.75);
+      ctx.stroke();
+    } else if (expr === 'worried') {
+      // Wavy nervous/worried mouth curve
+      ctx.strokeStyle = !isMale ? lipCol : lineCol;
+      ctx.lineWidth = Math.max(1.0, 0.015 * s);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mx - mw * 0.82, my + mh * 0.42);
+      ctx.bezierCurveTo(mx - mw * 0.28, my - mh * 0.55, mx + mw * 0.28, my + mh * 0.75, mx + mw * 0.82, my + mh * 0.15);
+      ctx.stroke();
+    } else if (expr === 'smirk') {
+      ctx.strokeStyle = !isMale ? lipCol : lineCol;
+      ctx.lineWidth = Math.max(1.0, (mouthStyle === 'full' ? 0.021 : 0.016) * s);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mx - mw * 0.72, my + mh * 0.22);
+      ctx.quadraticCurveTo(mx + mw * 0.15, my + mh * 0.36, mx + mw * 0.88, my - mh * 0.62);
+      ctx.stroke();
+    } else if (expr === 'calm') {
+      ctx.strokeStyle = !isMale ? lipCol : lineCol;
+      ctx.lineWidth = Math.max(0.95, (mouthStyle === 'full' ? 0.018 : 0.014) * s);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mx - mw * 0.68, my);
+      ctx.quadraticCurveTo(mx, my + mh * 0.52, mx + mw * 0.68, my);
+      ctx.stroke();
+    } else {
+      // Smile / Wink / Bliss
+      const tilt = expr === 'wink' ? -mh * 0.35 : 0;
+      if (!isMale && mouthStyle !== 'soft') {
+        // Sculpted tinted female lips (extra plush on 'full')
+        ctx.fillStyle = lipCol;
+        ctx.beginPath();
+        ctx.moveTo(mx - mw, my);
+        ctx.quadraticCurveTo(mx - mw * 0.35, my - mh * (mouthStyle === 'full' ? 0.92 : 0.68), mx, my - mh * 0.34);
+        ctx.quadraticCurveTo(mx + mw * 0.35, my - mh * (mouthStyle === 'full' ? 0.92 : 0.68) + tilt, mx + mw, my + tilt);
+        ctx.quadraticCurveTo(mx, my + mh * (mouthStyle === 'full' ? 1.48 : 1.12), mx - mw, my);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = Math.max(0.95, (mouthStyle === 'full' ? 0.020 : 0.016) * s);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(mx - mw * 0.86, my - mh * 0.15);
+        ctx.quadraticCurveTo(mx, my + mh * (expr === 'bliss' ? 1.35 : 1.05), mx + mw * 0.86, my - mh * 0.15 + tilt);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+/**
+ * Draw subtle beach tattoos (wave, dive compass, or Polynesian reef band) along the live upper arm (v318).
+ */
+function drawTopsideBodyTattoo(ctx, ax0, ay0, ax1, ay1, s, skinDetail) {
+  if (!skinDetail || s < 22) return;
+  if (skinDetail !== 'wave-tat' && skinDetail !== 'compass-tat' && skinDetail !== 'tribal-tat') return;
+  const mx = ax0 + (ax1 - ax0) * 0.44;
+  const my = ay0 + (ay1 - ay0) * 0.44;
+  const ang = Math.atan2(ay1 - ay0, ax1 - ax0);
+  ctx.save();
+  ctx.translate(mx, my);
+  ctx.rotate(ang);
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+  ctx.lineWidth = Math.max(1.0, 0.018 * s);
+  ctx.lineCap = 'round';
+  if (skinDetail === 'tribal-tat') {
+    // Sleek twin Polynesian reef armband stripes
+    ctx.beginPath();
+    ctx.moveTo(-0.018 * s, -0.044 * s);
+    ctx.lineTo(-0.018 * s, 0.044 * s);
+    ctx.moveTo(0.020 * s, -0.042 * s);
+    ctx.lineTo(0.020 * s, 0.042 * s);
+    ctx.stroke();
+  } else if (skinDetail === 'wave-tat') {
+    // Crisp curling ocean wave ink mark
+    ctx.beginPath();
+    ctx.moveTo(-0.045 * s, 0.014 * s);
+    ctx.quadraticCurveTo(-0.010 * s, -0.036 * s, 0.022 * s, 0.008 * s);
+    ctx.quadraticCurveTo(0.042 * s, -0.024 * s, 0.052 * s, 0.014 * s);
+    ctx.stroke();
+  } else if (skinDetail === 'compass-tat') {
+    // Crisp 4-point diver compass rose
+    const r = 0.036 * s;
+    ctx.beginPath();
+    ctx.moveTo(0, -r); ctx.lineTo(r * 0.28, -r * 0.28); ctx.lineTo(r, 0); ctx.lineTo(r * 0.28, r * 0.28);
+    ctx.lineTo(0, r); ctx.lineTo(-r * 0.28, r * 0.28); ctx.lineTo(-r, 0); ctx.lineTo(-r * 0.28, -r * 0.28);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Draw selectable Beach Hand & Dock Props (Tropical Drink, Retro Surfboard, Beach Ball, v318)!
+ */
+function drawTopsideBeachProp(ctx, view, chestX, s, timeSec, beachProp, armPose, swim) {
+  if (!beachProp || beachProp === 'none' || s < 16) return;
+  ctx.save();
+  if (beachProp === 'drink') {
+    const gx = !armPose.backR ? armPose.rx2 : armPose.lx2;
+    const gy = !armPose.backR ? armPose.ry2 : armPose.ly2;
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath();
+    ctx.moveTo(gx - 0.075 * s, gy - 0.16 * s);
+    ctx.lineTo(gx + 0.075 * s, gy - 0.16 * s);
+    ctx.lineTo(gx + 0.038 * s, gy + 0.01 * s);
+    ctx.lineTo(gx - 0.038 * s, gy + 0.01 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Tiny cocktail umbrella & straw
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = Math.max(1.0, 0.018 * s);
+    ctx.beginPath();
+    ctx.moveTo(gx + 0.01 * s, gy - 0.14 * s);
+    ctx.lineTo(gx + 0.065 * s, gy - 0.26 * s);
+    ctx.stroke();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(gx + 0.068 * s, gy - 0.25 * s, 0.072 * s, Math.PI * 1.05, Math.PI * 2.05);
+    ctx.fill();
+  } else if (beachProp === 'surfboard') {
+    const bx = chestX + (view === 'side' ? -0.34 : 0.44) * s;
+    const bh = 1.48 * s;
+    const bw = 0.20 * s;
+    ctx.save();
+    ctx.translate(bx, -bh * 0.48);
+    ctx.rotate(view === 'side' ? -0.10 : 0.11);
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = Math.max(1.0, 0.022 * s);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, bw, bh * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Retro twin racing stripes matched to swimwear!
+    ctx.fillStyle = swim.primary || '#0ea5e9';
+    ctx.fillRect(-bw * 0.34, -bh * 0.44, bw * 0.32, bh * 0.88);
+    ctx.fillStyle = swim.accent || '#facc15';
+    ctx.fillRect(bw * 0.06, -bh * 0.42, bw * 0.24, bh * 0.84);
+    ctx.restore();
+  } else if (beachProp === 'beach-ball') {
+    const bounce = Math.abs(Math.sin(timeSec * 3.8)) * 0.08 * s;
+    const br = 0.17 * s;
+    const bx = chestX + (view === 'side' ? 0.38 : -0.44) * s;
+    const by = -br - bounce;
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(Math.sin(timeSec * 2.2) * 0.35);
+    const segs = ['#ef4444', '#ffffff', '#38bdf8', '#facc15'];
+    for (let k = 0; k < 4; k++) {
+      ctx.fillStyle = segs[k];
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, br, k * Math.PI * 0.5, (k + 1) * Math.PI * 0.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 0, br * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+    ctx.lineWidth = Math.max(0.9, 0.018 * s);
+    ctx.beginPath();
+    ctx.arc(0, 0, br, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 const LEI_PETAL_COLS = Object.freeze(['#fb7185', '#fef08a', '#f472b6', '#ffffff', '#fb923c', '#38bdf8']);
@@ -5329,6 +5802,13 @@ function computePersonArmPose(
     _armPose.rx1 = shR + 0.16 * s; _armPose.ry1 = waistY - 0.02 * s;
     _armPose.rx2 = chestShiftX + 0.10 * s; _armPose.ry2 = waistY + 0.02 * s - adj;
     if (isBackView) { _armPose.backL = true; _armPose.backR = true; }
+  } else if (role === 'portrait') {
+    // Relaxed neutral portrait stance — arms rest smoothly down at sides so Front & Side profiles stay 100% clear!
+    const sway = Math.sin(timeSec * 1.8 + ph) * 0.012 * s;
+    _armPose.lx1 = shL - (isSideView ? 0.04 : 0.09) * s; _armPose.ly1 = waistY + 0.02 * s;
+    _armPose.lx2 = shL - (isSideView ? 0.02 : 0.11) * s + sway; _armPose.ly2 = hipY + 0.06 * s;
+    _armPose.rx1 = shR + (isSideView ? 0.04 : 0.09) * s; _armPose.ry1 = waistY + 0.02 * s;
+    _armPose.rx2 = shR + (isSideView ? 0.02 : 0.11) * s - sway; _armPose.ry2 = hipY + 0.06 * s;
   } else {
     const wave = Math.sin(timeSec * 4.2 + ph) * 0.11 * s;
     _armPose.lx1 = shL - 0.14 * s; _armPose.ly1 = waistY + 0.04 * s;
@@ -6604,6 +7084,14 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   }
   if (!_armPose.backR) {
     drawArticulatedArm(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, prof.arm, s, upperArmCol, foreArmCol, skin);
+    if (!isGearReady && upperArmCol === skin && spec.skinDetail) {
+      drawTopsideBodyTattoo(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, s, spec.skinDetail);
+    }
+  } else if (!_armPose.backL && !isGearReady && upperArmCol === skin && spec.skinDetail) {
+    drawTopsideBodyTattoo(ctx, _armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, s, spec.skinDetail);
+  }
+  if (!isGearReady && spec.beachProp && spec.beachProp !== 'none') {
+    drawTopsideBeachProp(ctx, view, chestShiftX, s, timeSec, spec.beachProp, _armPose, swim);
   }
 
   if (isDance && (seed % 2) === 0 && s >= 24) {

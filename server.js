@@ -374,6 +374,12 @@ function sanitizeAvatar(raw) {
     facialHair: cleanId(raw.facialHair) || 'none',
     eyeColor: cleanId(raw.eyeColor) || 'espresso',
     lipTint: cleanId(raw.lipTint) || 'natural',
+    expression: cleanId(raw.expression) || 'smile',
+    eyeShape: cleanId(raw.eyeShape) || 'round',
+    noseStyle: cleanId(raw.noseStyle) || 'classic',
+    mouthStyle: cleanId(raw.mouthStyle) || 'classic',
+    skinDetail: cleanId(raw.skinDetail) || 'none',
+    beachProp: cleanId(raw.beachProp) || 'none',
   };
 }
 
