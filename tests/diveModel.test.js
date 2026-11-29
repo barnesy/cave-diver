@@ -15822,3 +15822,91 @@ test('v323 Fluid Hand/Wrist Kinematics, 9 Expressive Hand Gestures & 6 Iconic Mu
   assert.ok(html.includes('./js/game/renderers/danceChoreography.js'));
   assert.ok(sw.includes('./js/game/renderers/danceChoreography.js'));
 });
+
+test('v324 2.5D Continuous Yaw Rig, 3D Limb Depth Projection, 360 Turntable & Interactive Victory Dance Cypher', async () => {
+  const fs = await import('node:fs');
+  const choreo = await import('../public/js/game/renderers/danceChoreography.js');
+  const topMod = await import('../public/js/game/renderers/topsidePeopleRenderer.js');
+  const vicMod = await import('../public/js/ui/victoryPhotoController.js');
+
+  // 1. Continuous 2.5D Yaw bridges Front (0°) -> 3/4 (45°) -> Side (90°) -> Back (180°) -> Side (270°) seamlessly
+  const yOut = {};
+  choreo.resolveDance25DState('vogue', 'party-dance', 'front', 0, undefined, 0.5, 0, 1, yOut);
+  assert.equal(yOut.resolvedView, 'front');
+  assert.ok(Math.abs(yOut.faceYawSin) < 0.25);
+
+  choreo.resolveDance25DState('vogue', 'party-dance', 'front', Math.PI * 0.25, undefined, 0.5, 0, 1, yOut);
+  assert.equal(yOut.resolvedView, 'front');
+  assert.ok(yOut.faceYawSin > 0.45, '45° 3/4 turn must drive Live2D face parallax');
+  assert.ok(yOut.bodyWidthScale < 0.99 && yOut.bodyWidthScale >= 0.76, '3/4 turn must foreshorten body width cleanly');
+
+  choreo.resolveDance25DState('vogue', 'party-dance', 'front', Math.PI * 0.5, undefined, 0.5, 0, 1, yOut);
+  assert.equal(yOut.resolvedView, 'side');
+  assert.equal(yOut.sideFlip, 1);
+
+  choreo.resolveDance25DState('vogue', 'party-dance', 'front', Math.PI, undefined, 0.5, 0, 1, yOut);
+  assert.equal(yOut.resolvedView, 'back');
+
+  choreo.resolveDance25DState('vogue', 'party-dance', 'front', Math.PI * 1.5, undefined, 0.5, 0, 1, yOut);
+  assert.equal(yOut.resolvedView, 'side');
+  assert.equal(yOut.sideFlip, -1);
+
+  // Spin stunt flags isSpinning cleanly during 0.78s pirouette
+  choreo.resolveDance25DState('salsa', 'party-dance', 'front', undefined, 0.35, 1.0, 0, 1, yOut);
+  assert.equal(yOut.isSpinning, true);
+
+  // 2. 3D Depth Projection computes perspective hand scale (>1 forward, <1 behind) & dynamic Z-order
+  const armPose = { lx1: 80, ly1: 120, lx2: 65, ly2: 145, rx1: 160, ry1: 120, rx2: 175, ry2: 145, backL: false, backR: false };
+  const footOut = {};
+  choreo.resolveDance25DState('thriller', 'party-dance', 'front', 0, undefined, 0.4, 0, 1, yOut);
+  choreo.compute3DDepthProjection('thriller', 'party-dance', yOut, 0.4, 0, 60, armPose, footOut);
+  assert.ok(armPose.scaleL > 1.08 && armPose.scaleR > 1.08, 'Forward Thriller zombie claws must scale larger toward camera');
+
+  // 3. Interactive Victory Dance Cypher: solo crew fallback, stage movement, move combos, 360° spin & Pass to Teammate!
+  const vState = {
+    level: { id: 'cenote-el-abismo', name: 'Cenote El Abismo', theme: { surfaceStyle: 'yucatan' } },
+    score: 14000, grade: 'S+', diverName: 'Chris', squad: [], danceMove: 'gangnam',
+  };
+  const cy = vicMod.ensureVictoryCypherState(vState);
+  assert.ok(cy.roster.length >= 3, 'Solo victory cypher must auto-invite surface crew teammates for passing spotlight');
+  assert.equal(cy.spotlightIdx, 0);
+
+  vicMod.moveVictorySpotlightTarget(vState, 0.68, 0.4);
+  for (let i = 0; i < 20; i++) vicMod.stepVictoryCypher(vState, 0.03, i * 0.03, { x: 1, y: 0 });
+  assert.ok(cy.roster[0].xNorm > 0.55, 'Active spotlight dancer must move smoothly across stage');
+
+  vicMod.triggerVictoryComboMove(vState, 'vogue', 1.0);
+  assert.equal(cy.comboCount, 1);
+  vicMod.triggerVictorySpinStunt(vState, 1.4);
+  assert.equal(cy.comboCount, 2);
+  vicMod.passVictorySpotlight(vState, 1.8);
+  assert.equal(cy.spotlightIdx, 1, 'Passing spotlight must transfer control to teammate');
+  assert.ok(cy.comboCount >= 4, 'Passing spotlight within combo window must grant +2x Squad Pass bonus');
+
+  // 4. Full render pass across turntable angles & Victory Cypher executes cleanly in Node
+  let ops = 0;
+  const mockCtx = {
+    canvas: { width: 720, height: 310 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, clip() {}, clearRect() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {},
+    fill() { ops++; }, stroke() { ops++; }, fillRect() { ops++; }, strokeRect() { ops++; }, fillText() { ops++; },
+    measureText(s) { return { width: String(s || '').length * 6 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+  for (let deg = 0; deg < 360; deg += 45) {
+    topMod.drawTopsidePerson(mockCtx, 200, 260, 56, 1.5, {
+      id: 9701, role: 'party-dance', danceMove: 'vogue', yawRad: (deg * Math.PI) / 180, seed: 2,
+    });
+  }
+  vicMod.renderVictoryPhotoFrame(mockCtx, 720, 310, vState, 2.0);
+  assert.ok(ops > 600);
+
+  // 5. Verify DOM controls for Victory Cypher & Avatar Studio 360° Turntable
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const avCtrl = fs.readFileSync(new URL('../public/js/ui/avatarCreatorController.js', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="btn-debrief-victory-spin"') && html.includes('id="btn-debrief-victory-combo"') && html.includes('id="btn-debrief-victory-pass"'));
+  assert.ok(avCtrl.includes('turntableYawRad') && avCtrl.includes('Drag to Orbit 360°'));
+});

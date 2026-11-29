@@ -41,6 +41,10 @@ import {
   assignClassicDanceHandStyle,
   applyFluidArmKinematics,
   drawExpressiveHand,
+  resolveDance25DState,
+  compute3DDepthProjection,
+  draw25DFloorShadowsAndPuffs,
+  drawArmTorsoCastShadow,
 } from './danceChoreography.js';
 
 export { DANCE_CATALOG, POPULAR_DANCE_MOVES };
@@ -207,12 +211,20 @@ export const FEMALE_BUST_SIZES = Object.freeze([0.74, 0.85, 0.95, 1.05, 1.14]);
 // `POPULAR_DANCE_MOVES` & `DANCE_CATALOG` (24 dances including 6 iconic multi-beat sequences)
 // are imported & re-exported from `./danceChoreography.js` (v323).
 
-// Zero-allocation scratch output for sequence-dance body kinematics
+// Zero-allocation scratch output for sequence-dance body kinematics & 2.5D yaw/depth projection (v324)
 const _seqBodyOut = {
   bounceY: 0, hipShiftX: 0, chestShiftX: 0, squatDrop: 0, shTilt: 0,
   headTiltX: 0, headNodY: 0, lFootX: 0, rFootX: 0, lFootY: 0, rFootY: 0,
   useWideKnees: false,
 };
+const _yaw25D = {
+  yawRad: 0, cosYaw: 1, sinYaw: 0, resolvedView: 'front', sideFlip: 1,
+  bodyWidthScale: 1, faceYawSin: 0, isSpinning: false, hasActive25D: false,
+};
+const _footDepth25D = {
+  lFootZ: 0, rFootZ: 0, lDropY: 0, rDropY: 0, rearIsRight: false,
+};
+const _faceOpts25D = {};
 
 // Bounded per-character secondary-motion spring-damper state pool (zero GC churn, auto-pruned)
 const _bouncePool = new Map();
@@ -3781,8 +3793,10 @@ function drawArticulatedArm(
   sideSign = 1,
   trailX = hx,
   trailY = hy,
-  handSpeed = 0
+  handSpeed = 0,
+  handScale = 1
 ) {
+  const hs = clamp(handScale || 1, 0.84, 1.26);
   const udx = ex - sx;
   const udy = ey - sy;
   const uLen = Math.hypot(udx, udy) || 1;
@@ -3798,9 +3812,9 @@ function drawArticulatedArm(
   const rDeltoid = armW * 0.62 * s;
   const rBicep = armW * 0.56 * s;
   const rTricep = armW * 0.54 * s;
-  const rElb = armW * 0.42 * s;
-  const rForeBelly = armW * 0.46 * s;
-  const rWri = armW * 0.27 * s;
+  const rElb = armW * 0.42 * s * (0.94 + hs * 0.06);
+  const rForeBelly = armW * 0.46 * s * (0.92 + hs * 0.08);
+  const rWri = armW * 0.27 * s * hs;
 
   const uMidX = sx + udx * 0.44;
   const uMidY = sy + udy * 0.44;
@@ -3829,8 +3843,8 @@ function drawArticulatedArm(
   ctx.closePath();
   ctx.fill();
 
-  // Articulated wrist + expressive anatomical hand with gesture silhouettes & fluid motion follow-through (v323)!
-  drawExpressiveHand(ctx, hx, hy, fdx, fdy, fLen, armW, s, handCol, handGesture, wristFlex, sideSign, trailX, trailY, handSpeed);
+  // Articulated wrist + expressive anatomical hand with gesture silhouettes & 3D perspective depth scale (v323/v324)!
+  drawExpressiveHand(ctx, hx, hy, fdx, fdy, fLen, armW * hs, s, handCol, handGesture, wristFlex, sideSign, trailX, trailY, handSpeed);
 }
 
 /**
@@ -5100,6 +5114,16 @@ function drawExpressiveTopsideFace(ctx, hx, headY, hRx, hRy, s, isMale, isSide, 
   const skinDetail = typeof faceOpts?.skinDetail === 'string' ? faceOpts.skinDetail : 'none';
   const strokeDark = '#18181b';
 
+  // Live2D-style cylindrical 2.5D face parallax during 3/4 turns & 360° spins (v324)!
+  const yawSin = clamp(Number(faceOpts?.faceYawSin) || 0, -0.82, 0.82);
+  const useParallax = !isSide && Math.abs(yawSin) > 0.02;
+  if (useParallax) {
+    ctx.save();
+    ctx.translate(hx + yawSin * hRx * 0.42, headY);
+    ctx.scale(Math.max(0.66, Math.cos(Math.asin(yawSin) * 0.82)), 1);
+    ctx.translate(-hx, -headY);
+  }
+
   // 1. Sun-kissed cheek blush & freckles (v318)
   if (s >= 24 && (skinDetail === 'blush' || expr === 'bliss')) {
     ctx.fillStyle = expr === 'bliss' ? 'rgba(244, 114, 140, 0.34)' : 'rgba(244, 114, 140, 0.25)';
@@ -5489,6 +5513,7 @@ function drawExpressiveTopsideFace(ctx, hx, headY, hRx, hRy, s, isMale, isSide, 
       }
     }
   }
+  if (useParallax) ctx.restore();
 }
 
 /**
@@ -6329,10 +6354,22 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   const danceMove = isDance
     ? (spec.danceMove || POPULAR_DANCE_MOVES[(seed + Math.floor(timeSec / 6.5)) % POPULAR_DANCE_MOVES.length])
     : null;
-  const view = resolveTopsidePersonView({ role, danceMove, seed, view: spec.view });
+  const baseView = resolveTopsidePersonView({ role, danceMove, seed, view: spec.view });
+  // Continuous 2.5D Yaw Engine (v324): bridges front <-> 3/4 <-> side <-> back-3/4 <-> back with mid-dance 360° spins!
+  const allowDynamicViewSwitch = Number.isFinite(spec.yawRad) || Number.isFinite(spec.spinElapsedSec) || !spec.view || Boolean(spec.allow25DSpin);
+  resolveDance25DState(danceMove, role, baseView, spec.yawRad, spec.spinElapsedSec, timeSec, ph, seed, _yaw25D);
+  const view = allowDynamicViewSwitch ? _yaw25D.resolvedView : baseView;
   const isFrontView = view === 'front';
   const isBackView = view === 'back';
   const isSideView = view === 'side';
+  // Apply smooth 2.5D cosine width foreshortening & directional side-flip during continuous turns!
+  if (_yaw25D.hasActive25D && role !== 'cannonball-tuck' && role !== 'portrait') {
+    const xFlip = (allowDynamicViewSwitch && isSideView) ? _yaw25D.sideFlip : 1;
+    const wScale = isSideView ? 1.0 : _yaw25D.bodyWidthScale;
+    if (xFlip !== 1 || Math.abs(wScale - 1) > 0.004) {
+      ctx.scale(xFlip * wScale, 1);
+    }
+  }
 
   // Natural grounded dance & idle kinematics (with beat-snapped groove, contrapposto shoulder tilt & head lag!)
   let bounceY = 0;
@@ -6628,13 +6665,24 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     hipShiftX += Math.sin(timeSec * 7.6 + ph) * 0.04 * hypeEnergy * s;
   }
 
-  // Ground contact shadow (shrinks subtly during jumps; hidden during mid-air dive leaps!)
+  // 3D Depth Projection for feet & dynamic 2.5D articulated floor-plane shadows + beat puffs (v324)!
+  const lFootZPre = isDance ? (-0.18 * _yaw25D.sinYaw + Math.sin(timeSec * 4.4 + ph) * 0.22 * _yaw25D.cosYaw) : 0;
+  const rFootZPre = isDance ? (0.18 * _yaw25D.sinYaw - Math.sin(timeSec * 4.4 + ph) * 0.22 * _yaw25D.cosYaw) : 0;
   if (!spec.noShadow) {
-    const airFactor = clamp(1 + bounceY / (0.45 * s), 0.65, 1.05);
-    ctx.fillStyle = 'rgba(6, 16, 26, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(hipShiftX * 0.35, 0.02 * s, 0.35 * airFactor * s, 0.075 * airFactor * s, 0, 0, Math.PI * 2);
-    ctx.fill();
+    draw25DFloorShadowsAndPuffs(
+      ctx,
+      isSideView ? lFootX * 0.72 - 0.03 * s : lFootX,
+      lFootY,
+      isSideView ? rFootX * 0.72 + 0.05 * s : rFootX,
+      rFootY,
+      lFootZPre,
+      rFootZPre,
+      bounceY,
+      s,
+      timeSec,
+      isDance,
+      _yaw25D.isSpinning
+    );
   }
 
   // 7.5-head editorial beach proportions (long sculpted legs, defined high waist, spine-locked head & neck!)
@@ -6700,30 +6748,40 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   _hairPhys.x = (bounceSt.hair?.x || 0) * s;
   _hairPhys.y = (bounceSt.hair?.y || 0) * s;
 
-  // 4a. Grounded 2-Bone IK Sculpted Legs (warm depth shading on rear leg in side view!)
+  // 4a. Grounded 2-Bone IK Sculpted Legs (3D floor-plane drop + dynamic Z-order & depth shading, v324!)
   const legColor = isGear ? wet.suit : skin;
-  const rearLegColor = (isSideView && !isGear) ? skinShade : legColor;
+  const rearLegColor = !isGear ? skinShade : legColor;
   const hipLegOff = isSideView ? prof.hip * 0.11 * s : prof.hip * 0.44 * s;
   const lHipX = hipShiftX + gbx * 0.25 - hipLegOff;
   const rHipX = hipShiftX + gbx * 0.25 + hipLegOff;
   const legHipY = hipY + 0.04 * s + gby * 0.25;
   const legLfx = isSideView ? lFootX * 0.72 - 0.03 * s : lFootX;
   const legRfx = isSideView ? rFootX * 0.72 + 0.05 * s : rFootX;
+  const legLfy = lFootY + (isDance ? clamp(lFootZPre * 0.048 * s, -0.025 * s, 0.028 * s) : 0);
+  const legRfy = rFootY + (isDance ? clamp(rFootZPre * 0.048 * s, -0.025 * s, 0.028 * s) : 0);
   const thighLen = 0.42 * s;
   const shinLen = 0.41 * s;
   const lBend = isSideView ? 1 : (useWideKnees ? -1 : -0.75);
   const rBend = isSideView ? 1 : (useWideKnees ? 1 : 0.75);
 
-  solveJoint2Bone(lHipX, legHipY, legLfx, lFootY, thighLen, shinLen, lBend >= 0 ? 1 : -1);
+  solveJoint2Bone(lHipX, legHipY, legLfx, legLfy, thighLen, shinLen, lBend >= 0 ? 1 : -1);
   const lKneeX = isSideView ? _ikX : lHipX + (_ikX - lHipX) * (useWideKnees ? 0.78 : 0.56);
   const lKneeY = _ikY;
 
-  solveJoint2Bone(rHipX, legHipY, legRfx, rFootY, thighLen, shinLen, rBend >= 0 ? 1 : -1);
+  solveJoint2Bone(rHipX, legHipY, legRfx, legRfy, thighLen, shinLen, rBend >= 0 ? 1 : -1);
   const rKneeX = isSideView ? _ikX : rHipX + (_ikX - rHipX) * (useWideKnees ? 0.78 : 0.56);
   const rKneeY = _ikY;
 
-  drawArticulatedLeg(ctx, lHipX, legHipY, lKneeX, lKneeY, legLfx, lFootY, prof, s, rearLegColor, !isGear, isSideView ? 1 : -0.65, isSideView);
-  drawArticulatedLeg(ctx, rHipX, legHipY, rKneeX, rKneeY, legRfx, rFootY, prof, s, legColor, !isGear, isSideView ? 1 : 0.65, isSideView);
+  const rBehindL = !isSideView && isDance && rFootZPre < lFootZPre - 0.08;
+  const lColUse = (isSideView || (isDance && lFootZPre < rFootZPre - 0.14)) ? rearLegColor : legColor;
+  const rColUse = rBehindL ? rearLegColor : legColor;
+  if (rBehindL) {
+    drawArticulatedLeg(ctx, rHipX, legHipY, rKneeX, rKneeY, legRfx, legRfy, prof, s, rColUse, !isGear, 0.65, false);
+    drawArticulatedLeg(ctx, lHipX, legHipY, lKneeX, lKneeY, legLfx, legLfy, prof, s, lColUse, !isGear, -0.65, false);
+  } else {
+    drawArticulatedLeg(ctx, lHipX, legHipY, lKneeX, lKneeY, legLfx, legLfy, prof, s, lColUse, !isGear, isSideView ? 1 : -0.65, isSideView);
+    drawArticulatedLeg(ctx, rHipX, legHipY, rKneeX, rKneeY, legRfx, legRfy, prof, s, rColUse, !isGear, isSideView ? 1 : 0.65, isSideView);
+  }
 
   // Dive booties / fins for geared divers
   if (isGearReady) {
@@ -6757,13 +6815,22 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     chestShiftX, hipShiftX, shoulderY, waistY, hipY, headY, shTilt,
     lKneeX, lKneeY, rKneeX, rKneeY, charKey
   );
+  compute3DDepthProjection(danceMove, role, _yaw25D, timeSec, ph, s, _armPose, _footDepth25D);
   const wFlexL = (_armPose.wristBendL || 0) + (_armPose.wristDragL || 0);
   const wFlexR = (_armPose.wristBendR || 0) + (_armPose.wristDragR || 0);
+  const lShade = _armPose.shadeL && !hasSleeves;
+  const rShade = _armPose.shadeR && !hasSleeves;
+  const lUpCol = lShade && !hasShortSleeve ? skinShade : upperArmCol;
+  const lForeCol = lShade ? skinShade : foreArmCol;
+  const lHandCol = lShade ? skinShade : skin;
+  const rUpCol = rShade && !hasShortSleeve ? skinShade : upperArmCol;
+  const rForeCol = rShade ? skinShade : foreArmCol;
+  const rHandCol = rShade ? skinShade : skin;
   if (_armPose.backL) {
-    drawArticulatedArm(ctx, _armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, _armPose.lx2, _armPose.ly2, prof.arm, s, backUpperCol, backForeCol, backHandCol, _armPose.handL, wFlexL, -1, _armPose.trailLx, _armPose.trailLy, _armPose.speedL);
+    drawArticulatedArm(ctx, _armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, _armPose.lx2, _armPose.ly2, prof.arm, s, backUpperCol, backForeCol, backHandCol, _armPose.handL, wFlexL, -1, _armPose.trailLx, _armPose.trailLy, _armPose.speedL, _armPose.scaleL);
   }
   if (_armPose.backR) {
-    drawArticulatedArm(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, prof.arm, s, backUpperCol, backForeCol, backHandCol, _armPose.handR, wFlexR, 1, _armPose.trailRx, _armPose.trailRy, _armPose.speedR);
+    drawArticulatedArm(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, prof.arm, s, backUpperCol, backForeCol, backHandCol, _armPose.handR, wFlexR, 1, _armPose.trailRx, _armPose.trailRy, _armPose.speedR, _armPose.scaleR);
   }
 
   // Scuba cylinder strapped to back for gear-tank & gear-ready (behind torso in front/side views!)
@@ -7303,12 +7370,14 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     drawTopsideFlowerLei(ctx, view, chestShiftX, neckX, shoulderY, shTilt, prof, s, bbx, bby);
   }
 
-  // 4c. Pass 2: Front/Near-Layer Articulated Arms (drawn cleanly OVER torso, BEFORE head/hair!)
+  // 4c. Pass 2: Front/Near-Layer Articulated Arms (with 3D torso cast shadows & perspective hand scaling, v324!)
   if (!_armPose.backL) {
-    drawArticulatedArm(ctx, _armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, _armPose.lx2, _armPose.ly2, prof.arm, s, upperArmCol, foreArmCol, skin, _armPose.handL, wFlexL, -1, _armPose.trailLx, _armPose.trailLy, _armPose.speedL);
+    drawArmTorsoCastShadow(ctx, _armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, _armPose.lx2, _armPose.ly2, chestShiftX, shoulderY, hipY, prof, s, _armPose.zCamL || 0);
+    drawArticulatedArm(ctx, _armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, _armPose.lx2, _armPose.ly2, prof.arm, s, lUpCol, lForeCol, lHandCol, _armPose.handL, wFlexL, -1, _armPose.trailLx, _armPose.trailLy, _armPose.speedL, _armPose.scaleL);
   }
   if (!_armPose.backR) {
-    drawArticulatedArm(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, prof.arm, s, upperArmCol, foreArmCol, skin, _armPose.handR, wFlexR, 1, _armPose.trailRx, _armPose.trailRy, _armPose.speedR);
+    drawArmTorsoCastShadow(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, chestShiftX, shoulderY, hipY, prof, s, _armPose.zCamR || 0);
+    drawArticulatedArm(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, prof.arm, s, rUpCol, rForeCol, rHandCol, _armPose.handR, wFlexR, 1, _armPose.trailRx, _armPose.trailRy, _armPose.speedR, _armPose.scaleR);
     if (!isGearReady && upperArmCol === skin && spec.skinDetail) {
       drawTopsideBodyTattoo(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, s, spec.skinDetail);
     }
@@ -7346,7 +7415,16 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     ctx.fill();
   }
 
-  // 4d. View-Aware Co-Ed Head, Hair/Cap/Hat, Accessories & Expressive Face (neck already drawn beneath swimwear straps!)
+  // 4d. View-Aware Co-Ed Head, Hair/Cap/Hat, Accessories & Live2D Parallax Expressive Face!
+  _faceOpts25D.expression = spec.expression;
+  _faceOpts25D.eyeShape = spec.eyeShape;
+  _faceOpts25D.noseStyle = spec.noseStyle;
+  _faceOpts25D.mouthStyle = spec.mouthStyle;
+  _faceOpts25D.skinDetail = spec.skinDetail;
+  _faceOpts25D.facialHair = spec.facialHair;
+  _faceOpts25D.eyeColor = spec.eyeColor;
+  _faceOpts25D.lipColor = spec.lipColor;
+  _faceOpts25D.faceYawSin = (isFrontView && !spec.noFaceParallax) ? _yaw25D.faceYawSin : 0;
   drawTopsideHead(
     ctx,
     neckX,
@@ -7371,7 +7449,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     spec.hairStyle || null,
     spec.accessory || null,
     _hairPhys,
-    spec
+    _faceOpts25D
   );
 
   ctx.restore();

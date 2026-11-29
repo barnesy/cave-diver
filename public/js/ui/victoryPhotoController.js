@@ -1,11 +1,13 @@
 /**
- * Post-Dive Topside Victory Photo Booth & Emote Dance Floor Controller (v322).
+ * Post-Dive Topside Victory Photo Booth & Interactive Dance Cypher Controller (v324).
  *
- * Delegates rendering to `victoryStageRenderer.js` for true graphical parity with the
- * live topside world (`skyBackdropImg`, biome hangouts/boats, hyper-real open treasure
- * chests, beat-synced Boombox & string lights, Scuba Gear Rack, SMB buoy, party raft,
- * custom Player Avatar with live Mood expression, Squad & Crowd choreography) and wires
- * the interactive Victory Photo Booth controls + stamped Expedition Polaroid PNG export.
+ * Delegates rendering & cypher physics to `victoryStageRenderer.js` for true graphical parity
+ * with the live topside world + an interactive Victory Dance Floor where players can:
+ *  - Strut/glide their dancer live across the pier (Tap/Drag on canvas OR WASD/Arrow keys!)
+ *  - Chain move combos (click dance pills, keys 1-6, or ⚡ Freestyle Combo) for escalating streaks
+ *  - Fire instant 🌀 360° 2.5D Pirouette Spin Stunts (Space)
+ *  - 🎤 Pass the Golden Spotlight to teammates (button, P key, or tap a teammate on stage!)
+ *  - Download a stamped Expedition Polaroid PNG & save to Career Logbook
  */
 
 import { POPULAR_DANCE_MOVES, DANCE_CATALOG } from '../game/renderers/topsidePeopleRenderer.js';
@@ -14,6 +16,14 @@ import {
   renderVictoryPolaroidCard,
   buildVictoryDiveHighlights,
   resolveVictoryChestSpriteKey,
+  ensureVictoryCypherState,
+  stepVictoryCypher,
+  moveVictorySpotlightTarget,
+  pickVictoryStageTargetAt,
+  triggerVictoryComboMove,
+  triggerVictorySpinStunt,
+  triggerVictoryFreestyleCombo,
+  passVictorySpotlight,
 } from '../game/renderers/victoryStageRenderer.js';
 import {
   getTopsideLightingProfile,
@@ -36,9 +46,19 @@ export {
   renderVictoryPolaroidCard,
   buildVictoryDiveHighlights,
   resolveVictoryChestSpriteKey,
+  ensureVictoryCypherState,
+  stepVictoryCypher,
+  moveVictorySpotlightTarget,
+  pickVictoryStageTargetAt,
+  triggerVictoryComboMove,
+  triggerVictorySpinStunt,
+  triggerVictoryFreestyleCombo,
+  passVictorySpotlight,
 };
 
 export const VICTORY_DANCE_MOVES = DANCE_CATALOG;
+
+const QUICK_HOTKEY_MOVES = Object.freeze(['gangnam', 'thriller', 'vogue', 'renegade', 'charleston', 'griddy']);
 
 export const VICTORY_MOOD_CYCLE = Object.freeze([
   { id: 'hyped', icon: '🤩', label: 'Hyped' },
@@ -63,7 +83,7 @@ function _fmtTime(sec) {
 }
 
 /**
- * Interactive DOM controller for the Post-Dive Topside Victory Photo Booth (v322).
+ * Interactive DOM controller for the Post-Dive Topside Victory Photo Booth & Dance Cypher (v324).
  */
 export function createVictoryPhotoController({
   showToast,
@@ -83,11 +103,40 @@ export function createVictoryPhotoController({
   const moodBtnEl = document.getElementById('btn-debrief-victory-mood');
   const highFiveBtnEl = document.getElementById('btn-debrief-victory-highfive');
   const volleyBtnEl = document.getElementById('btn-debrief-victory-volley');
+  const spinBtnEl = document.getElementById('btn-debrief-victory-spin');
+  const comboBtnEl = document.getElementById('btn-debrief-victory-combo');
+  const passBtnEl = document.getElementById('btn-debrief-victory-pass');
+  const cypherStatusEl = document.getElementById('debrief-victory-cypher-status');
   const ctx = canvasEl?.getContext?.('2d') || null;
 
   let rafId = 0;
   let startMs = 0;
+  let lastTickMs = 0;
   let activeState = null;
+  let draggingStage = false;
+  const heldKeys = new Set();
+
+  function nowStageSec() {
+    return (performance.now() - startMs) * 0.001;
+  }
+
+  function syncCypherUi() {
+    if (!activeState) return;
+    const cy = ensureVictoryCypherState(activeState);
+    if (passBtnEl && cy && cy.roster.length >= 2) {
+      const nextBuddy = cy.roster[(cy.spotlightIdx + 1) % cy.roster.length];
+      passBtnEl.textContent = `🎤 Pass to ${String(nextBuddy?.name || 'Buddy').slice(0, 10)}`;
+    }
+    if (cypherStatusEl && cy) {
+      const star = cy.roster[cy.spotlightIdx]?.name || 'You';
+      if (cy.comboCount >= 2) {
+        const bestStr = cy.comboBest > cy.comboCount ? ` · Best ×${cy.comboBest}` : '';
+        cypherStatusEl.textContent = `🎤 ${star} · 🔥 ×${cy.comboCount} COMBO${bestStr}`;
+      } else {
+        cypherStatusEl.textContent = `🎤 ${star} on Stage · Tap/Drag or WASD to move · 1-6 Combos · Space Spin`;
+      }
+    }
+  }
 
   function syncToolbarButtons() {
     if (lightingBtnEl) {
@@ -108,6 +157,7 @@ export function createVictoryPhotoController({
       volleyBtnEl.setAttribute('aria-pressed', on ? 'true' : 'false');
       volleyBtnEl.textContent = on ? '🏐 Volley ON' : '🏐 Volley';
     }
+    syncCypherUi();
   }
 
   function renderDiveStoryStrip() {
@@ -149,21 +199,52 @@ export function createVictoryPhotoController({
     }
   }
 
+  function applyMoveCombo(move) {
+    if (!activeState || !POPULAR_DANCE_MOVES.includes(move)) return;
+    const t = nowStageSec();
+    const cy = triggerVictoryComboMove(activeState, move, t);
+    renderDanceButtons();
+    syncCypherUi();
+    onPlayCheerSfx?.(cy && cy.comboCount >= 3 ? 0.72 : 0.45);
+  }
+
   dancesEl?.addEventListener('click', (e) => {
     const btn = e.target?.closest?.('[data-victory-dance]');
     if (!btn || !activeState) return;
     const move = btn.getAttribute('data-victory-dance');
-    if (!move || !POPULAR_DANCE_MOVES.includes(move)) return;
-    activeState.danceMove = move;
-    activeState.burstAt = (performance.now() - startMs) * 0.001;
+    if (move) applyMoveCombo(move);
+  });
+
+  spinBtnEl?.addEventListener('click', () => {
+    if (!activeState) return;
+    const cy = triggerVictorySpinStunt(activeState, nowStageSec());
+    syncCypherUi();
+    onPlayCheerSfx?.(0.68);
+    if (cy?.callout) showToast?.(cy.callout, 1.4);
+  });
+
+  comboBtnEl?.addEventListener('click', () => {
+    if (!activeState) return;
+    const res = triggerVictoryFreestyleCombo(activeState, nowStageSec());
     renderDanceButtons();
-    onPlayCheerSfx?.(0.45);
+    syncCypherUi();
+    onPlayCheerSfx?.(0.74);
+    if (res?.cypher?.callout) showToast?.(res.cypher.callout, 1.5);
+  });
+
+  passBtnEl?.addEventListener('click', () => {
+    if (!activeState) return;
+    const cy = passVictorySpotlight(activeState, nowStageSec());
+    renderDanceButtons();
+    syncCypherUi();
+    onPlayCheerSfx?.(0.82);
+    if (cy?.callout) showToast?.(cy.callout, 1.7);
   });
 
   syncBtnEl?.addEventListener('click', () => {
     if (!activeState) return;
     activeState.syncCrowd = !(activeState.syncCrowd !== false);
-    activeState.burstAt = (performance.now() - startMs) * 0.001;
+    activeState.burstAt = nowStageSec();
     renderDanceButtons();
     onPlayCheerSfx?.(0.6);
     showToast?.(activeState.syncCrowd ? '🔥 Crowd synced to your dance move!' : '💃 Crowd freestyling!', 1.8);
@@ -171,7 +252,7 @@ export function createVictoryPhotoController({
 
   cheerBtnEl?.addEventListener('click', () => {
     if (!activeState) return;
-    activeState.burstAt = (performance.now() - startMs) * 0.001;
+    activeState.burstAt = nowStageSec();
     onPlayCheerSfx?.(0.85);
     showToast?.('🎉 Crowd erupts in celebration!', 1.6);
   });
@@ -200,7 +281,7 @@ export function createVictoryPhotoController({
 
   highFiveBtnEl?.addEventListener('click', () => {
     if (!activeState) return;
-    const t = (performance.now() - startMs) * 0.001;
+    const t = nowStageSec();
     triggerSquadHighFive(t);
     activeState.burstAt = t;
     onPlayCheerSfx?.(0.85);
@@ -208,31 +289,108 @@ export function createVictoryPhotoController({
   });
 
   volleyBtnEl?.addEventListener('click', () => {
-    const t = (performance.now() - startMs) * 0.001;
+    const t = nowStageSec();
     if (isBeachBallVolleyActive()) {
       stopBeachBallVolley();
       showToast?.('🏐 Beach Ball Volley paused', 1.4);
     } else {
       startBeachBallVolley(t);
-      showToast?.('🏐 Beach Ball Volley ON — tap photo to spike!', 2.0);
+      showToast?.('🏐 Beach Ball Volley ON — tap sky to spike!', 2.0);
     }
     syncToolbarButtons();
   });
 
-  // Tap victory canvas to spike the beach ball when volley is live (or cheer burst otherwise!)
-  canvasEl?.addEventListener('click', (e) => {
+  // Pointer tap/drag on the Victory Stage:
+  //  - Tap a teammate -> instant 🎤 Pass Spotlight to that teammate!
+  //  - Tap/drag anywhere on the pier -> strut/glide your spotlight dancer live across stage!
+  //  - If Volley ON & tapping upper sky -> spike the beach ball!
+  function pointerToStage(e) {
+    const rect = canvasEl.getBoundingClientRect();
+    const xNorm = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
+    const yNorm = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.78;
+    const zNorm = Math.max(-1, Math.min(1, ((yNorm - 0.74) / 0.14)));
+    return { xNorm, yNorm, zNorm };
+  }
+
+  canvasEl?.addEventListener('pointerdown', (e) => {
     if (!activeState) return;
-    const t = (performance.now() - startMs) * 0.001;
-    if (isBeachBallVolleyActive()) {
-      const rect = canvasEl.getBoundingClientRect();
-      const relX = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
-      spikeBeachBall(relX < 0.5 ? 1 : -1, t);
+    const { xNorm, yNorm, zNorm } = pointerToStage(e);
+    const t = nowStageSec();
+    if (isBeachBallVolleyActive() && yNorm < 0.56) {
+      spikeBeachBall(xNorm < 0.5 ? 1 : -1, t);
       onPlayCheerSfx?.(0.35);
-    } else {
-      activeState.burstAt = t;
-      onPlayCheerSfx?.(0.5);
+      return;
     }
+    const tappedBuddyIdx = pickVictoryStageTargetAt(activeState, xNorm);
+    if (tappedBuddyIdx >= 0 && yNorm >= 0.48) {
+      const cy = passVictorySpotlight(activeState, t, tappedBuddyIdx);
+      renderDanceButtons();
+      syncCypherUi();
+      onPlayCheerSfx?.(0.8);
+      if (cy?.callout) showToast?.(cy.callout, 1.6);
+      return;
+    }
+    draggingStage = true;
+    try { canvasEl.setPointerCapture?.(e.pointerId); } catch {}
+    moveVictorySpotlightTarget(activeState, xNorm, zNorm);
   });
+
+  canvasEl?.addEventListener('pointermove', (e) => {
+    if (!draggingStage || !activeState) return;
+    const { xNorm, zNorm } = pointerToStage(e);
+    moveVictorySpotlightTarget(activeState, xNorm, zNorm);
+  });
+
+  const endStageDrag = () => { draggingStage = false; };
+  canvasEl?.addEventListener('pointerup', endStageDrag);
+  canvasEl?.addEventListener('pointercancel', endStageDrag);
+
+  // Keyboard Arcade Cypher Controls (WASD/Arrows move · Space 360° Spin · P Pass · C Combo · 1-6 Moves!)
+  function onKeyDown(e) {
+    if (!activeState || !wrapEl || wrapEl.hidden) return;
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const k = e.key;
+    if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown' || k === 'a' || k === 'd' || k === 'w' || k === 's' || k === 'A' || k === 'D' || k === 'W' || k === 'S') {
+      heldKeys.add(k.toLowerCase());
+      e.preventDefault();
+      return;
+    }
+    if (k === ' ') {
+      e.preventDefault();
+      triggerVictorySpinStunt(activeState, nowStageSec());
+      syncCypherUi();
+      onPlayCheerSfx?.(0.68);
+      return;
+    }
+    if (k === 'p' || k === 'P') {
+      e.preventDefault();
+      passVictorySpotlight(activeState, nowStageSec());
+      renderDanceButtons();
+      syncCypherUi();
+      onPlayCheerSfx?.(0.82);
+      return;
+    }
+    if (k === 'c' || k === 'C') {
+      e.preventDefault();
+      triggerVictoryFreestyleCombo(activeState, nowStageSec());
+      renderDanceButtons();
+      syncCypherUi();
+      onPlayCheerSfx?.(0.72);
+      return;
+    }
+    if (k >= '1' && k <= '6') {
+      const mv = QUICK_HOTKEY_MOVES[Number(k) - 1];
+      if (mv) {
+        e.preventDefault();
+        applyMoveCombo(mv);
+      }
+    }
+  }
+
+  function onKeyUp(e) {
+    heldKeys.delete(String(e.key || '').toLowerCase());
+  }
 
   snapBtnEl?.addEventListener('click', () => {
     if (!canvasEl || !activeState) return;
@@ -279,7 +437,16 @@ export function createVictoryPhotoController({
       rafId = 0;
       return;
     }
+    const dt = Math.min(0.05, Math.max(0.004, (nowMs - (lastTickMs || nowMs)) * 0.001));
+    lastTickMs = nowMs;
     const t = (nowMs - startMs) * 0.001;
+    let mx = 0;
+    let my = 0;
+    if (heldKeys.has('arrowleft') || heldKeys.has('a')) mx -= 1;
+    if (heldKeys.has('arrowright') || heldKeys.has('d')) mx += 1;
+    if (heldKeys.has('arrowup') || heldKeys.has('w')) my -= 1;
+    if (heldKeys.has('arrowdown') || heldKeys.has('s')) my += 1;
+    stepVictoryCypher(activeState, dt, t, (mx || my) ? { x: mx, y: my } : null);
     if (ctx && canvasEl) {
       renderVictoryPhotoFrame(ctx, canvasEl.width, canvasEl.height, activeState, t);
     }
@@ -290,6 +457,12 @@ export function createVictoryPhotoController({
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = 0;
+    }
+    heldKeys.clear();
+    draggingStage = false;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
     }
     activeState = null;
     if (wrapEl) wrapEl.hidden = true;
@@ -302,7 +475,7 @@ export function createVictoryPhotoController({
       return;
     }
     stopVictoryPhoto();
-    const defaultMove = opts.danceMove || getHomeDockAvatarDance() || 'kpop-hip-sway';
+    const defaultMove = opts.danceMove || getHomeDockAvatarDance() || 'gangnam';
     activeState = {
       level: opts.level || null,
       score: opts.score || 0,
@@ -326,13 +499,19 @@ export function createVictoryPhotoController({
       smbDeployed: Boolean(opts.smbDeployed),
       weatherId: opts.weatherId || '',
       skyBackdropImg: opts.skyBackdropImg || null,
-      danceMove: POPULAR_DANCE_MOVES.includes(defaultMove) ? defaultMove : 'kpop-hip-sway',
+      danceMove: POPULAR_DANCE_MOVES.includes(defaultMove) ? defaultMove : 'gangnam',
       mood: opts.mood || 'hyped',
       syncCrowd: true,
       burstAt: 0,
     };
+    ensureVictoryCypherState(activeState);
     wrapEl.hidden = false;
     startMs = performance.now();
+    lastTickMs = startMs;
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', onKeyDown);
+      window.addEventListener('keyup', onKeyUp);
+    }
     syncToolbarButtons();
     renderDiveStoryStrip();
     renderDanceButtons();

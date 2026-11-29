@@ -883,20 +883,27 @@ export function drawExpressiveHand(
   const handLen = armW * 0.66 * s;
   const handWid = armW * 0.34 * s;
 
-  // Subtle translucent silk motion-arc wisp on fast fluid hand sweeps!
-  if (s >= 22 && handSpeed > 2.35 && gesture !== 'fist' && gesture !== 'relaxed') {
+  // Subtle curved hand-drawn "smear arc" crescent on fast fluid hand whips & 360° spins (v324)!
+  if (s >= 20 && handSpeed > 1.85 && gesture !== 'relaxed') {
     const tdx = hx - trailX;
     const tdy = hy - trailY;
     const tDist = Math.hypot(tdx, tdy);
-    if (tDist > 1.5 && tDist < s * 0.55) {
+    if (tDist > 1.6 && tDist < s * 0.68) {
+      const tipX = hx + Math.cos(ang) * handLen * 0.72;
+      const tipY = hy + Math.sin(ang) * handLen * 0.72;
+      const midX = (trailX + tipX) * 0.5 - tdy * 0.16;
+      const midY = (trailY + tipY) * 0.5 + tdx * 0.16;
+      const nx = -tdy / tDist;
+      const ny = tdx / tDist;
+      const wSmear = Math.min(handWid * 1.45, Math.max(1.8, handWid * (0.75 + Math.min(1, handSpeed * 0.18))));
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.lineWidth = Math.max(1.2, handWid * 0.95);
-      ctx.lineCap = 'round';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
       ctx.beginPath();
       ctx.moveTo(trailX, trailY);
-      ctx.lineTo(hx + Math.cos(ang) * handLen * 0.65, hy + Math.sin(ang) * handLen * 0.65);
-      ctx.stroke();
+      ctx.quadraticCurveTo(midX + nx * wSmear, midY + ny * wSmear, tipX, tipY);
+      ctx.quadraticCurveTo(midX - nx * wSmear * 0.35, midY - ny * wSmear * 0.35, trailX, trailY);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
   }
@@ -1035,5 +1042,362 @@ export function drawExpressiveHand(
     ctx.stroke();
   }
 
+  ctx.restore();
+}
+
+
+// ============================================================================
+// v324: CONTINUOUS 2.5D YAW ENGINE, 3D LIMB PROJECTION, FORESHORTENING,
+//       LIVE2D FACE PARALLAX, FLOOR-PLANE SHADOWS & SPIN STUNTS
+// ============================================================================
+
+const TWO_PI = Math.PI * 2;
+
+function easeInOutCubic(u) {
+  const t = clamp(u, 0, 1);
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+/**
+ * Resolve continuous 2.5D character yaw angle (`yawRad` in [0, 2π)), seamless 3-view handoff
+ * (`front` <-> `3/4` <-> `side` <-> `back-3/4` <-> `back`), horizontal cosine foreshortening,
+ * Live2D-style face parallax (`faceYawSin`), and live mid-dance 360° spins!
+ * Writes into caller-supplied zero-allocation `out` object.
+ */
+export function resolveDance25DState(danceMove, role, baseView, explicitYawRad, spinElapsedSec, timeSec, ph, seed, out) {
+  const isDance = role === 'party-dance';
+  let yaw = 0;
+  let isSpinning = false;
+  let hasActive25D = false;
+
+  if (Number.isFinite(explicitYawRad)) {
+    // Explicit 360° Turntable or Victory Stage heading angle!
+    yaw = explicitYawRad;
+    hasActive25D = true;
+  } else {
+    // Base orientation from resolved 3-view angle
+    yaw = baseView === 'back' ? Math.PI : baseView === 'side' ? Math.PI * 0.5 : 0;
+  }
+
+  // Add authentic choreography 2.5D twist & mid-dance 360° spins when dancing (and not hard-locked in portrait!)
+  if (isDance && !Number.isFinite(explicitYawRad)) {
+    if (danceMove === 'salsa') {
+      // Smooth 360° Salsa pirouette turn on beats 6..8 of every 8-count + rhythmic ±24° hip turn!
+      const b = ((timeSec * 1.45 + ph * 0.25) % 8 + 8) % 8;
+      if (b >= 6.0) {
+        yaw += easeInOutCubic((b - 6.0) / 1.85) * TWO_PI;
+        isSpinning = true;
+      } else {
+        yaw += Math.sin(timeSec * 2.8 + ph) * 0.42;
+      }
+      hasActive25D = true;
+    } else if (danceMove === 'moonwalk') {
+      // Classic MJ smooth 360° spin-and-pose every 8 counts!
+      const b = ((timeSec * 1.35 + ph * 0.22) % 8 + 8) % 8;
+      if (b >= 6.3) {
+        yaw += easeInOutCubic((b - 6.3) / 1.55) * TWO_PI;
+        isSpinning = true;
+      }
+      hasActive25D = true;
+    } else if (danceMove === 'macarena') {
+      // Authentic 90° quarter-turn jump on the hop step (step 5 of 6)!
+      const rawStep = timeSec * 2.5 + seed;
+      const cycleIdx = Math.floor(rawStep / 6);
+      const stepInCycle = ((rawStep % 6) + 6) % 6;
+      const turnFrac = stepInCycle >= 5 ? easeInOutCubic(clamp((stepInCycle - 5) / 0.72, 0, 1)) : 0;
+      yaw = (cycleIdx + turnFrac) * (Math.PI * 0.5);
+      isSpinning = stepInCycle >= 5 && stepInCycle < 5.75;
+      hasActive25D = true;
+    } else if (danceMove === 'vogue') {
+      // Crisp Ballroom 3/4 runway pivots + sharp 360° runway spin on beat 7!
+      const b = ((timeSec * 1.35 + ph * 0.22) % 8 + 8) % 8;
+      if (b >= 6.8) {
+        yaw += easeInOutCubic((b - 6.8) / 1.05) * TWO_PI;
+        isSpinning = true;
+      } else {
+        yaw += Math.sin(b * Math.PI * 0.5) * 0.62;
+      }
+      hasActive25D = true;
+    } else if (danceMove === 'kpop-hip-sway' || danceMove === 'kpop-point' || danceMove === 'renegade' || danceMove === 'tiktok-hip-dip') {
+      // Expressive Live2D 3/4 face & shoulder counter-turn (±30°)
+      yaw += Math.sin(timeSec * 2.4 + ph) * 0.52;
+      hasActive25D = true;
+    } else if (danceMove === 'gangnam' || danceMove === 'thriller' || danceMove === 'charleston' || danceMove === 'griddy' || danceMove === 'disco' || danceMove === 'hula') {
+      // Lively rhythmic ±22° 3/4 angle sway so every dance shows volumetric depth!
+      yaw += Math.sin(timeSec * 2.1 + ph) * 0.38;
+      hasActive25D = true;
+    }
+  } else if (isDance && Number.isFinite(explicitYawRad)) {
+    // Subtle organic breathing twist on top of explicit Turntable / Stage yaw
+    yaw += Math.sin(timeSec * 2.4 + ph) * 0.14;
+  }
+
+  // Optional player-triggered 360° Spin Stunt overlay (`0.78s` silky pirouette!)
+  if (Number.isFinite(spinElapsedSec) && spinElapsedSec >= 0 && spinElapsedSec < 0.78) {
+    yaw += easeInOutCubic(spinElapsedSec / 0.78) * TWO_PI;
+    isSpinning = true;
+    hasActive25D = true;
+  }
+
+  // Normalize yaw into [0, 2π)
+  const normYaw = ((yaw % TWO_PI) + TWO_PI) % TWO_PI;
+  const cosY = Math.cos(normYaw);
+  const sinY = Math.sin(normYaw);
+
+  // Seamless 3-view bridge: front (cosY >= 0.42), back (cosY <= -0.42), side (|cosY| < 0.42)
+  let resolvedView = baseView;
+  let sideFlip = 1;
+  if (hasActive25D) {
+    if (cosY >= 0.42) {
+      resolvedView = 'front';
+    } else if (cosY <= -0.42) {
+      resolvedView = 'back';
+    } else {
+      resolvedView = 'side';
+      sideFlip = sinY >= 0 ? 1 : -1;
+    }
+  }
+
+  // Smooth horizontal torso/shoulder cosine foreshortening in 3/4 angles (never flattens below 0.78!)
+  const bodyWidthScale = resolvedView === 'side' ? 1.0 : clamp(0.76 + 0.24 * Math.abs(cosY), 0.76, 1.0);
+  // Live2D cylindrical face parallax (only in front 3/4 angles)
+  const faceYawSin = resolvedView === 'front' ? clamp(sinY, -0.82, 0.82) : 0;
+
+  out.yawRad = normYaw;
+  out.cosYaw = cosY;
+  out.sinYaw = sinY;
+  out.resolvedView = resolvedView;
+  out.sideFlip = sideFlip;
+  out.bodyWidthScale = bodyWidthScale;
+  out.faceYawSin = faceYawSin;
+  out.isSpinning = isSpinning;
+  out.hasActive25D = hasActive25D;
+  return out;
+}
+
+/**
+ * Project character-local 3D arm & foot depth (`z`) through live 2.5D yaw ->
+ * perspective hand scaling (+18% reaching forward / -13% swinging back),
+ * dynamic depth shading (`shadeL/R`), automatic pass-1 Z-order switching, and
+ * 3D floor-plane perspective foot drop! Zero heap allocations.
+ */
+export function compute3DDepthProjection(danceMove, role, yawState, timeSec, ph, s, armPose, footDepthOut) {
+  const isDance = role === 'party-dance';
+  const cosY = yawState.cosYaw;
+  const sinY = yawState.sinYaw;
+
+  // Character-local forward/back depth `z` in [-0.55 .. +0.55] (+z = forward in front of chest)
+  let lz = 0.08;
+  let rz = 0.08;
+  let lFootZ = 0;
+  let rFootZ = 0;
+
+  if (isDance) {
+    if (danceMove === 'thriller') {
+      // Zombie claws jut unmistakably forward into camera space!
+      const sw = Math.sin(timeSec * 2.55 + ph);
+      lz = 0.44 + sw * 0.10;
+      rz = 0.44 - sw * 0.10;
+      lFootZ = sw * 0.24;
+      rFootZ = -sw * 0.24;
+    } else if (danceMove === 'griddy') {
+      // Iconic alternating forward-back double-arm swing & heel-tap stride!
+      const beat = (timeSec * 3.25 + ph * 0.5) % 12;
+      if (beat >= 4 && beat < 8) {
+        lz = 0.46; rz = 0.46; // B-Glasses held crisp in front of eyes!
+      } else {
+        const sw = Math.sin(beat * Math.PI);
+        lz = sw * 0.44;
+        rz = sw * 0.44;
+      }
+      const step = Math.sin(beat * Math.PI);
+      lFootZ = step * 0.34;
+      rFootZ = -step * 0.34;
+    } else if (danceMove === 'gangnam') {
+      const beat = (timeSec * 3.1 + ph * 0.5) % 16;
+      lz = 0.40;
+      rz = (beat >= 8 && beat < 14) ? Math.sin((beat - 8) * Math.PI * 2.5) * 0.42 : 0.44;
+      const g = Math.sin(beat * Math.PI);
+      lFootZ = g * 0.20;
+      rFootZ = -g * 0.20;
+    } else if (danceMove === 'renegade') {
+      const beat = (timeSec * 3.0 + ph * 0.5) % 16;
+      const poseIdx = Math.floor(beat * 0.5);
+      lz = (poseIdx === 2 || poseIdx === 1) ? 0.46 : 0.22;
+      rz = (poseIdx === 2 || poseIdx === 6) ? 0.48 : 0.22;
+      lFootZ = Math.sin(beat * Math.PI * 0.5) * 0.16;
+      rFootZ = -lFootZ;
+    } else if (danceMove === 'vogue') {
+      const sw = Math.sin(timeSec * 2.7 + ph);
+      lz = 0.34 + sw * 0.16;
+      rz = 0.34 - sw * 0.16;
+      lFootZ = sw * 0.28;
+      rFootZ = -sw * 0.28;
+    } else if (danceMove === 'charleston') {
+      const beat = (timeSec * 3.15 + ph * 0.5) % 12;
+      const sw = Math.sin(beat * Math.PI);
+      lz = 0.26 + sw * 0.22;
+      rz = 0.26 - sw * 0.22;
+      lFootZ = sw * 0.38;
+      rFootZ = -sw * 0.38;
+    } else if (danceMove === 'running-man' || danceMove === 'moonwalk' || danceMove === 'shuffle') {
+      const stride = Math.sin(timeSec * (danceMove === 'moonwalk' ? 4.2 : 7.4) + ph);
+      lz = -stride * 0.36;
+      rz = stride * 0.36;
+      lFootZ = stride * 0.42;
+      rFootZ = -stride * 0.42;
+    } else if (danceMove === 'disco' || danceMove === 'kpop-point') {
+      const up = Math.sin(timeSec * 5.2 + ph);
+      lz = -0.10;
+      rz = 0.24 + Math.max(0, up) * 0.26;
+      lFootZ = up * 0.15;
+      rFootZ = -up * 0.15;
+    } else if (danceMove === 'salsa' || danceMove === 'hula' || danceMove === 'kpop-hip-sway') {
+      const sw = Math.sin(timeSec * 4.4 + ph);
+      lz = 0.16 + sw * 0.24;
+      rz = 0.16 - sw * 0.24;
+      lFootZ = sw * 0.26;
+      rFootZ = -sw * 0.26;
+    } else if (danceMove === 'floss') {
+      const sw = Math.sin(timeSec * 8.2 + ph);
+      lz = sw > 0 ? 0.34 : -0.34;
+      rz = sw > 0 ? -0.34 : 0.34;
+    } else {
+      const sw = Math.sin(timeSec * 4.6 + ph);
+      lz = 0.14 + sw * 0.18;
+      rz = 0.14 - sw * 0.18;
+      lFootZ = sw * 0.14;
+      rFootZ = -sw * 0.14;
+    }
+  }
+
+  // Rotate shoulder/hand local depth into camera space Z (`+` = toward camera, `-` = behind torso)
+  const shLocalX = 0.22;
+  const zCamL = (-shLocalX * sinY) + (lz * cosY);
+  const zCamR = (shLocalX * sinY) + (rz * cosY);
+  const footZCamL = (-0.18 * sinY) + (lFootZ * cosY);
+  const footZCamR = (0.18 * sinY) + (rFootZ * cosY);
+
+  // Subtle horizontal 3D depth parallax shift on hands when turning through 3/4 angles!
+  if (isDance && yawState.resolvedView !== 'side') {
+    const depthShiftL = lz * sinY * 0.18 * s;
+    const depthShiftR = rz * sinY * 0.18 * s;
+    armPose.lx2 += depthShiftL;
+    armPose.lx1 += depthShiftL * 0.45;
+    armPose.rx2 += depthShiftR;
+    armPose.rx1 += depthShiftR * 0.45;
+  }
+
+  // Perspective foreshortening scale & warm depth shading
+  armPose.zCamL = zCamL;
+  armPose.zCamR = zCamR;
+  armPose.scaleL = clamp(1 + zCamL * 0.34, 0.85, 1.24);
+  armPose.scaleR = clamp(1 + zCamR * 0.34, 0.85, 1.24);
+  armPose.shadeL = zCamL < -0.15;
+  armPose.shadeR = zCamR < -0.15;
+
+  // Dynamic Z-order flip during 360° spins & deep back-swings
+  if (yawState.hasActive25D && yawState.resolvedView !== 'side') {
+    if (zCamL < -0.22) armPose.backL = true;
+    else if (zCamL > 0.18 && danceMove !== 'floss') armPose.backL = false;
+    if (zCamR < -0.22) armPose.backR = true;
+    else if (zCamR > 0.18 && danceMove !== 'floss') armPose.backR = false;
+  }
+
+  // Boost smear arc visibility during 360° spins!
+  if (yawState.isSpinning) {
+    armPose.speedL = Math.max(armPose.speedL || 0, 3.2);
+    armPose.speedR = Math.max(armPose.speedR || 0, 3.2);
+  }
+
+  footDepthOut.lFootZ = footZCamL;
+  footDepthOut.rFootZ = footZCamR;
+  footDepthOut.lDropY = isDance ? clamp(footZCamL * 0.055 * s, -0.032 * s, 0.035 * s) : 0;
+  footDepthOut.rDropY = isDance ? clamp(footZCamR * 0.055 * s, -0.032 * s, 0.035 * s) : 0;
+  footDepthOut.rearIsRight = footZCamR < footZCamL - 0.06;
+  return footDepthOut;
+}
+
+/**
+ * Render articulated 2.5D per-foot floor contact shadows, swirling 360° pirouette rings,
+ * and subtle downbeat foot-tap dust/sparkle puffs on crisp dance landings (v324)!
+ */
+export function draw25DFloorShadowsAndPuffs(ctx, lFootX, lFootY, rFootX, rFootY, lFootZ, rFootZ, bounceY, s, timeSec, isDance, isSpinning) {
+  const groundY = 0.02 * s;
+  const lLift = Math.max(0, -(lFootY + 0.04 * s));
+  const rLift = Math.max(0, -(rFootY + 0.04 * s));
+  const lScale = clamp(1 - lLift / (0.38 * s), 0.35, 1.08);
+  const rScale = clamp(1 - rLift / (0.38 * s), 0.35, 1.08);
+  const lAlpha = clamp(0.32 * lScale, 0.10, 0.36);
+  const rAlpha = clamp(0.32 * rScale, 0.10, 0.36);
+
+  // Soft ambient body shadow beneath center of gravity
+  const airFactor = clamp(1 + bounceY / (0.48 * s), 0.58, 1.04);
+  ctx.fillStyle = 'rgba(6, 16, 26, 0.18)';
+  ctx.beginPath();
+  ctx.ellipse((lFootX + rFootX) * 0.5, groundY, 0.34 * airFactor * s, 0.072 * airFactor * s, 0, 0, TWO_PI);
+  ctx.fill();
+
+  // Articulated per-foot ground contact shadows projected onto tilted 3D deck plane!
+  ctx.fillStyle = `rgba(6, 16, 26, ${lAlpha.toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(lFootX, groundY + clamp(lFootZ * 0.045 * s, -0.025 * s, 0.025 * s), 0.145 * lScale * s, 0.038 * lScale * s, 0, 0, TWO_PI);
+  ctx.fill();
+
+  ctx.fillStyle = `rgba(6, 16, 26, ${rAlpha.toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(rFootX, groundY + clamp(rFootZ * 0.045 * s, -0.025 * s, 0.025 * s), 0.145 * rScale * s, 0.038 * rScale * s, 0, 0, TWO_PI);
+  ctx.fill();
+
+  // Swirling luminous pirouette floor ring during 360° spins!
+  if (isSpinning && s >= 18) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+    ctx.lineWidth = Math.max(1.4, 0.036 * s);
+    const spinA = timeSec * 11;
+    ctx.beginPath();
+    ctx.ellipse((lFootX + rFootX) * 0.5, groundY, 0.42 * s, 0.095 * s, 0, spinA, spinA + Math.PI * 1.25);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse((lFootX + rFootX) * 0.5, groundY, 0.34 * s, 0.075 * s, 0, spinA + Math.PI, spinA + Math.PI * 2.1);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Subtle downbeat foot-tap sparkle puffs on crisp dance contacts!
+  if (isDance && s >= 24) {
+    const beatF = (timeSec * 3.1) % 1;
+    if (beatF < 0.28) {
+      const u = beatF / 0.28;
+      const a = (1 - u) * 0.36;
+      const tapX = (Math.floor(timeSec * 3.1) & 1) === 0 ? lFootX : rFootX;
+      ctx.fillStyle = `rgba(224, 242, 254, ${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(tapX - (0.08 + u * 0.10) * s, groundY - u * 0.05 * s, (0.034 * (1 - u * 0.4)) * s, 0, TWO_PI);
+      ctx.arc(tapX + (0.08 + u * 0.10) * s, groundY - u * 0.05 * s, (0.030 * (1 - u * 0.4)) * s, 0, TWO_PI);
+      ctx.fill();
+    }
+  }
+}
+
+/**
+ * Draw a soft translucent limb-on-torso cast shadow strip when a foreground arm sweeps
+ * across the front of the chest (v324 volumetric 3D depth separation!).
+ */
+export function drawArmTorsoCastShadow(ctx, sx, sy, ex, ey, hx, hy, chestShiftX, shoulderY, hipY, prof, s, zCam) {
+  if (s < 20 || zCam <= 0.05) return;
+  const maxSpan = prof.sh * 1.15 * s;
+  if (Math.abs(hx - chestShiftX) > maxSpan && Math.abs(ex - chestShiftX) > maxSpan) return;
+  if (hy < shoulderY - 0.04 * s || hy > hipY + 0.14 * s) return;
+  ctx.save();
+  ctx.strokeStyle = `rgba(15, 23, 42, ${clamp(0.08 + zCam * 0.12, 0.08, 0.16).toFixed(3)})`;
+  ctx.lineWidth = Math.max(2.0, prof.arm * 0.72 * s);
+  ctx.lineCap = 'round';
+  const off = 0.032 * s;
+  ctx.beginPath();
+  ctx.moveTo(ex, ey + off);
+  ctx.lineTo(hx, hy + off);
+  ctx.stroke();
   ctx.restore();
 }

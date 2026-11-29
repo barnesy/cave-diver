@@ -146,6 +146,11 @@ export function createAvatarCreatorController({
   let draft = loadPlayerAvatar();
   let skinUndertone = 'neutral';
   let previewView = 'front';
+  let turntableYawRad = null;
+  let turntableDragging = false;
+  let turntableDragMoved = false;
+  let turntableStartX = 0;
+  let turntableStartYaw = 0;
   let activeTab = 'body';
   let faceZoom = false;
   let previewJumpStartedAt = -99;
@@ -621,6 +626,8 @@ export function createAvatarCreatorController({
           seed: 11,
           facing: 1,
           hypeEnergy: hfActive ? 0.92 : 0.35,
+          allow25DSpin: previewView === 'front',
+          ...(Number.isFinite(turntableYawRad) ? { yawRad: turntableYawRad } : null),
           ...(hfActive ? { expression: 'hyped' } : null),
         });
         drawTopsidePerson(ctx, px, py, Math.round(h * 0.275), t, spec);
@@ -628,6 +635,30 @@ export function createAvatarCreatorController({
         if (hfActive) {
           drawSquadHighFiveFx(ctx, px, dockY - 6, Math.round(h * 0.275), t);
         }
+        // Subtle 360° Drag-to-Orbit Turntable badge at bottom-right of Avatar Studio preview (v324)
+        const deg = Number.isFinite(turntableYawRad)
+          ? Math.round((((turntableYawRad * 180) / Math.PI) % 360 + 360) % 360)
+          : null;
+        const orbTxt = deg !== null ? `🔄 360° · ${deg}°` : '🔄 Drag to Orbit 360°';
+        ctx.save();
+        ctx.font = '700 10.5px system-ui, -apple-system, sans-serif';
+        const otw = ctx.measureText?.(orbTxt)?.width || orbTxt.length * 6;
+        const obw = otw + 14;
+        const obx = w - obw - 10;
+        const oby = h - 28;
+        ctx.fillStyle = deg !== null ? 'rgba(14, 116, 144, 0.84)' : 'rgba(15, 23, 42, 0.64)';
+        ctx.strokeStyle = deg !== null ? 'rgba(103, 232, 249, 0.72)' : 'rgba(148, 163, 184, 0.36)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(obx, oby, obw, 20, 10);
+        else ctx.rect(obx, oby, obw, 20);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = deg !== null ? '#ecfeff' : '#cbd5e1';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(orbTxt, obx + obw * 0.5, oby + 10.5);
+        ctx.restore();
       }
     }
     rafId = requestAnimationFrame(renderPreviewFrame);
@@ -825,6 +856,7 @@ export function createAvatarCreatorController({
   for (const btn of viewBtns) {
     btn.addEventListener('click', () => {
       previewView = btn.getAttribute('data-avatar-view') || 'front';
+    turntableYawRad = null;
       previewJumpStartedAt = -99;
       previewCannonStartedAt = -99;
       renderControls();
@@ -1147,7 +1179,42 @@ export function createAvatarCreatorController({
     showToast?.('🙌 Squad High-Five! Crew hyped up on the dock!', 1.9);
   });
 
+  // Interactive 360° Drag-to-Orbit Turntable directly on the Avatar Studio preview canvas (v324)!
+  if (previewCanvas) {
+    previewCanvas.style.cursor = 'grab';
+    previewCanvas.addEventListener('pointerdown', (e) => {
+      if (faceZoom) return;
+      turntableDragging = true;
+      turntableDragMoved = false;
+      turntableStartX = e.clientX;
+      turntableStartYaw = Number.isFinite(turntableYawRad)
+        ? turntableYawRad
+        : (previewView === 'back' ? Math.PI : previewView === 'side' ? Math.PI * 0.5 : 0);
+      previewCanvas.style.cursor = 'grabbing';
+      try { previewCanvas.setPointerCapture?.(e.pointerId); } catch {}
+    });
+    previewCanvas.addEventListener('pointermove', (e) => {
+      if (!turntableDragging || faceZoom) return;
+      const dx = e.clientX - turntableStartX;
+      if (Math.abs(dx) > 5) turntableDragMoved = true;
+      if (turntableDragMoved) {
+        turntableYawRad = turntableStartYaw + dx * 0.018;
+      }
+    });
+    const endOrbit = () => {
+      if (!turntableDragging) return;
+      turntableDragging = false;
+      previewCanvas.style.cursor = 'grab';
+    };
+    previewCanvas.addEventListener('pointerup', endOrbit);
+    previewCanvas.addEventListener('pointercancel', endOrbit);
+  }
+
   previewCanvas?.addEventListener('click', (e) => {
+    if (turntableDragMoved) {
+      turntableDragMoved = false;
+      return;
+    }
     if (faceZoom || !isBeachBallVolleyActive()) return;
     const rect = previewCanvas.getBoundingClientRect();
     const relX = rect.width > 0 ? ((e.clientX - rect.left) / rect.width) - 0.5 : 0;

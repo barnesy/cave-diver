@@ -24,6 +24,7 @@ import {
   drawDockBeachBallVolley,
   drawSquadHighFiveFx,
   POPULAR_DANCE_MOVES,
+  DANCE_CATALOG,
 } from './topsidePeopleRenderer.js';
 import {
   classifyTopsideBiome,
@@ -75,6 +76,249 @@ const BIOME_FALLBACK_SKY = Object.freeze({
 });
 
 const CONFETTI_COLS = Object.freeze(['#f43f5e', '#facc15', '#38bdf8', '#4ade80', '#c084fc', '#fb923c', '#f472b6']);
+
+const DANCE_META_BY_ID = new Map(DANCE_CATALOG.map((d) => [d.id, d]));
+const FREESTYLE_COMBO_POOL = Object.freeze([
+  'gangnam', 'vogue', 'renegade', 'thriller', 'charleston', 'griddy',
+  'kpop-hip-sway', 'kpop-point', 'salsa', 'disco', 'moonwalk', 'macarena',
+]);
+const SOLO_CREW_BUDDIES = Object.freeze([
+  { name: 'Maya', seed: 4 },
+  { name: 'Leo', seed: 5 },
+]);
+
+/**
+ * Initialize or return the live interactive Victory Dance Cypher state (`state.cypher`, v324):
+ * lets players physically strut around the stage, chain dance combos, trigger 360° spin stunts,
+ * and pass the golden spotlight to teammates!
+ */
+export function ensureVictoryCypherState(state) {
+  if (!state) return null;
+  if (state.cypher && Array.isArray(state.cypher.roster) && state.cypher.roster.length > 0) {
+    return state.cypher;
+  }
+  const rawSquad = Array.isArray(state.squad) && state.squad.length > 0
+    ? state.squad.slice(0, 3)
+    : SOLO_CREW_BUDDIES;
+  const startMove = POPULAR_DANCE_MOVES.includes(state.danceMove) ? state.danceMove : 'gangnam';
+  const count = 1 + rawSquad.length;
+  const slots = count === 2 ? [0.43, 0.59] : count === 3 ? [0.36, 0.51, 0.65] : [0.32, 0.44, 0.56, 0.68];
+  const roster = [
+    {
+      name: state.diverName || 'You',
+      livery: state.livery || null,
+      avatar: state.avatar || null,
+      isHero: true,
+      seed: 0,
+      xNorm: slots[0] ?? 0.44,
+      zNorm: 0.25,
+      targetX: slots[0] ?? 0.44,
+      targetZ: 0.25,
+      homeX: slots[0] ?? 0.44,
+      vx: 0,
+      danceMove: startMove,
+      spinStartedAt: -99,
+      lastX: slots[0] ?? 0.44,
+    },
+    ...rawSquad.map((s, idx) => ({
+      name: s?.name || `Buddy ${idx + 1}`,
+      livery: s?.livery || null,
+      avatar: s?.avatar || null,
+      isHero: false,
+      seed: s?.seed ?? (idx + 4),
+      xNorm: slots[idx + 1] ?? 0.62,
+      zNorm: -0.15,
+      targetX: slots[idx + 1] ?? 0.62,
+      targetZ: -0.15,
+      homeX: slots[idx + 1] ?? 0.62,
+      vx: 0,
+      danceMove: startMove,
+      spinStartedAt: -99,
+      lastX: slots[idx + 1] ?? 0.62,
+    })),
+  ];
+  state.cypher = {
+    roster,
+    spotlightIdx: 0,
+    comboCount: 0,
+    comboBest: 0,
+    comboExpiresAt: -99,
+    comboChain: [],
+    lastMoveId: startMove,
+    callout: '',
+    calloutAt: -99,
+    passFromX: roster[0].xNorm,
+    passToX: roster[0].xNorm,
+    passStartedAt: -99,
+    passCount: 0,
+  };
+  return state.cypher;
+}
+
+export function moveVictorySpotlightTarget(state, xNorm, zNorm = 0.2) {
+  const cy = ensureVictoryCypherState(state);
+  if (!cy) return null;
+  const act = cy.roster[cy.spotlightIdx] || cy.roster[0];
+  act.targetX = Math.max(0.22, Math.min(0.77, Number(xNorm) || 0.5));
+  act.targetZ = Math.max(-1, Math.min(1, Number(zNorm) || 0));
+  return act;
+}
+
+export function pickVictoryStageTargetAt(state, xNorm) {
+  const cy = ensureVictoryCypherState(state);
+  if (!cy) return -1;
+  let bestIdx = -1;
+  let bestDist = 0.068;
+  for (let i = 0; i < cy.roster.length; i++) {
+    if (i === cy.spotlightIdx) continue;
+    const d = Math.abs(cy.roster[i].xNorm - xNorm);
+    if (d < bestDist) {
+      bestDist = d;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
+export function triggerVictoryComboMove(state, danceMove, timeSec = 0, customCallout = '') {
+  const cy = ensureVictoryCypherState(state);
+  if (!cy || !POPULAR_DANCE_MOVES.includes(danceMove)) return cy;
+  const act = cy.roster[cy.spotlightIdx] || cy.roster[0];
+  const isNewMove = danceMove !== cy.lastMoveId;
+  const withinWindow = timeSec <= cy.comboExpiresAt;
+  act.danceMove = danceMove;
+  state.danceMove = danceMove;
+  if (state.syncCrowd !== false) {
+    for (let i = 0; i < cy.roster.length; i++) {
+      cy.roster[i].danceMove = danceMove;
+    }
+  }
+  cy.comboCount = withinWindow ? cy.comboCount + (isNewMove ? 1 : 0) : 1;
+  if (cy.comboCount < 1) cy.comboCount = 1;
+  if (cy.comboCount > cy.comboBest) cy.comboBest = cy.comboCount;
+  cy.comboExpiresAt = timeSec + 6.2;
+  cy.lastMoveId = danceMove;
+  const meta = DANCE_META_BY_ID.get(danceMove);
+  const icon = meta?.icon || '✨';
+  const label = meta?.label || danceMove;
+  if (isNewMove || cy.comboChain.length === 0) {
+    cy.comboChain.push({ id: danceMove, icon, label });
+    if (cy.comboChain.length > 4) cy.comboChain.shift();
+  }
+  cy.callout = customCallout || (
+    cy.comboCount >= 6 ? `👑 LEGENDARY ×${cy.comboCount}!` :
+    cy.comboCount >= 4 ? `🔥 STUNTING ×${cy.comboCount}!` :
+    cy.comboCount >= 2 ? `✨ ${label.toUpperCase()} ×${cy.comboCount}!` :
+    `${icon} ${label.toUpperCase()}!`
+  );
+  cy.calloutAt = timeSec;
+  state.burstAt = timeSec;
+  return cy;
+}
+
+export function triggerVictorySpinStunt(state, timeSec = 0) {
+  const cy = ensureVictoryCypherState(state);
+  if (!cy) return null;
+  const act = cy.roster[cy.spotlightIdx] || cy.roster[0];
+  act.spinStartedAt = timeSec;
+  const withinWindow = timeSec <= cy.comboExpiresAt;
+  cy.comboCount = withinWindow ? cy.comboCount + 1 : 1;
+  if (cy.comboCount > cy.comboBest) cy.comboBest = cy.comboCount;
+  cy.comboExpiresAt = timeSec + 6.2;
+  cy.callout = cy.comboCount >= 3 ? `🌀 360° SPIN ×${cy.comboCount}!` : '🌀 360° SPIN STUNT!';
+  cy.calloutAt = timeSec;
+  state.burstAt = timeSec;
+  return cy;
+}
+
+export function triggerVictoryFreestyleCombo(state, timeSec = 0) {
+  const cy = ensureVictoryCypherState(state);
+  if (!cy) return null;
+  const curIdx = FREESTYLE_COMBO_POOL.indexOf(cy.lastMoveId);
+  const nextMove = FREESTYLE_COMBO_POOL[(curIdx + 1 + (cy.comboCount % 3)) % FREESTYLE_COMBO_POOL.length];
+  triggerVictoryComboMove(state, nextMove, timeSec);
+  const act = cy.roster[cy.spotlightIdx] || cy.roster[0];
+  if (cy.comboCount % 2 === 0) act.spinStartedAt = timeSec;
+  return { cypher: cy, move: nextMove };
+}
+
+export function passVictorySpotlight(state, timeSec = 0, explicitTargetIdx = -1) {
+  const cy = ensureVictoryCypherState(state);
+  if (!cy || cy.roster.length < 2) return cy;
+  const prevIdx = cy.spotlightIdx;
+  const prevAct = cy.roster[prevIdx];
+  const nextIdx = (explicitTargetIdx >= 0 && explicitTargetIdx < cy.roster.length && explicitTargetIdx !== prevIdx)
+    ? explicitTargetIdx
+    : (prevIdx + 1) % cy.roster.length;
+  const nextAct = cy.roster[nextIdx];
+
+  cy.passFromX = prevAct.xNorm;
+  cy.passToX = nextAct.xNorm;
+  cy.passStartedAt = timeSec;
+  cy.passCount += 1;
+  cy.spotlightIdx = nextIdx;
+
+  // Previous dancer relaxes slightly upstage while new spotlight star steps forward & fires a fresh stunt + 360° spin!
+  prevAct.targetZ = -0.25;
+  nextAct.targetZ = 0.55;
+  nextAct.spinStartedAt = timeSec + 0.14;
+
+  const curIdx = FREESTYLE_COMBO_POOL.indexOf(cy.lastMoveId);
+  const freshMove = FREESTYLE_COMBO_POOL[(curIdx + 2 + cy.passCount) % FREESTYLE_COMBO_POOL.length];
+  const withinWindow = timeSec <= cy.comboExpiresAt;
+  cy.comboCount = withinWindow ? cy.comboCount + 2 : 2;
+  if (cy.comboCount > cy.comboBest) cy.comboBest = cy.comboCount;
+  cy.comboExpiresAt = timeSec + 6.8;
+  cy.lastMoveId = freshMove;
+  nextAct.danceMove = freshMove;
+  state.danceMove = freshMove;
+  const meta = DANCE_META_BY_ID.get(freshMove);
+  cy.comboChain.push({ id: freshMove, icon: meta?.icon || '🎤', label: meta?.label || freshMove });
+  if (cy.comboChain.length > 4) cy.comboChain.shift();
+  cy.callout = `🎤 PASS TO ${String(nextAct.name).toUpperCase()}! ×${cy.comboCount}`;
+  cy.calloutAt = timeSec;
+  state.burstAt = timeSec;
+  return cy;
+}
+
+export function stepVictoryCypher(state, dt, timeSec, moveInput = null) {
+  const cy = ensureVictoryCypherState(state);
+  if (!cy) return null;
+  const clampedDt = Math.min(0.05, Math.max(0.001, Number(dt) || 0.016));
+  const active = cy.roster[cy.spotlightIdx] || cy.roster[0];
+
+  // Live WASD / Arrow movement directly drives the spotlighted dancer around the stage!
+  if (moveInput && (Math.abs(moveInput.x || 0) > 0.01 || Math.abs(moveInput.y || 0) > 0.01)) {
+    active.targetX = Math.max(0.22, Math.min(0.77, active.targetX + (moveInput.x || 0) * 0.34 * clampedDt));
+    active.targetZ = Math.max(-1, Math.min(1, active.targetZ + (moveInput.y || 0) * 1.9 * clampedDt));
+  }
+
+  // Smooth spring glide for every dancer on stage
+  const k = 1 - Math.exp(-7.5 * clampedDt);
+  for (let i = 0; i < cy.roster.length; i++) {
+    const m = cy.roster[i];
+    const prevX = m.xNorm;
+    // Non-spotlighted crew members sway gently around their home slot
+    if (i !== cy.spotlightIdx) {
+      const sway = Math.sin(timeSec * 0.72 + i * 2.1) * 0.016;
+      const goalX = Math.max(0.22, Math.min(0.77, m.homeX + sway));
+      m.xNorm += (goalX - m.xNorm) * k;
+      m.zNorm += (m.targetZ - m.zNorm) * k;
+    } else {
+      m.xNorm += (m.targetX - m.xNorm) * k;
+      m.zNorm += (m.targetZ - m.zNorm) * k;
+    }
+    m.vx = (m.xNorm - prevX) / clampedDt;
+    m.lastX = prevX;
+  }
+
+  // Expire combo streak cleanly after countdown finishes
+  if (cy.comboCount > 0 && timeSec > cy.comboExpiresAt) {
+    cy.comboCount = 0;
+    cy.comboChain.length = 0;
+  }
+  return cy;
+}
 
 function _roundedRectPath(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -858,36 +1102,54 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
     ctx.restore();
   }
 
-  // ── 7. Hero Avatar + Real Squad + Cheering Crowd Choreography (Y-Sorted Painter's Order) ──
-  const squad = Array.isArray(state?.squad) ? state.squad.slice(0, 3) : [];
-  const heroRoster = [
-    { name: state?.diverName || 'You', livery: state?.livery || null, avatar: state?.avatar || null, isHero: true, seed: 0 },
-    ...squad.map((s, idx) => ({
-      name: s?.name || `Buddy ${idx + 1}`,
-      livery: s?.livery || null,
-      avatar: s?.avatar || null,
-      isHero: false,
-      seed: idx + 4,
-    })),
-  ];
+  // ── 7. Interactive Victory Dance Cypher (Spotlight + Movable Hero + Teammate Passes + Crowd!) ──
+  const cypher = ensureVictoryCypherState(state);
+  const heroRoster = cypher.roster;
   const centerStageX = w * 0.50;
-  const spacing = Math.min(scale * 2.35, (w * 0.42) / Math.max(1, heroRoster.length));
-  const startX = centerStageX - ((heroRoster.length - 1) * spacing) * 0.5;
-  const minStageX = w * 0.23;
-  const maxStageX = w * 0.77;
+  const minStageX = w * 0.22;
+  const maxStageX = w * 0.78;
   const stageActors = [];
+  const spotMember = heroRoster[cypher.spotlightIdx] || heroRoster[0];
+  const spotX = Math.max(minStageX, Math.min(maxStageX, spotMember.xNorm * w));
+  const spotY = pierY + 2 + spotMember.zNorm * 9.5;
+
+  // Volumetric Golden/Cyan Stage Spotlight Cone beaming onto the active spotlight dancer!
+  ctx.save();
+  const spotComboBoost = Math.min(1, cypher.comboCount * 0.16);
+  const coneGrad = ctx.createLinearGradient?.(spotX, h * 0.08, spotX, spotY + 12);
+  if (coneGrad && typeof coneGrad.addColorStop === 'function') {
+    coneGrad.addColorStop(0, `rgba(254, 240, 138, ${(0.22 + spotComboBoost * 0.16).toFixed(3)})`);
+    coneGrad.addColorStop(0.75, `rgba(56, 189, 248, ${(0.10 + spotComboBoost * 0.08).toFixed(3)})`);
+    coneGrad.addColorStop(1, 'rgba(254, 240, 138, 0.03)');
+    ctx.fillStyle = coneGrad;
+  } else {
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.16)';
+  }
+  ctx.beginPath();
+  ctx.moveTo(spotX - 16, h * 0.08);
+  ctx.lineTo(spotX + 16, h * 0.08);
+  ctx.lineTo(spotX + scale * 1.45, spotY + 12);
+  ctx.lineTo(spotX - scale * 1.45, spotY + 12);
+  ctx.closePath();
+  ctx.fill();
+  // Glowing golden spotlight floor pool beneath spotlight dancer's feet
+  ctx.fillStyle = `rgba(254, 240, 138, ${(0.18 + spotComboBoost * 0.18).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(spotX, spotY + 2, scale * 0.88, Math.max(5, scale * 0.19), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = `rgba(253, 224, 71, ${(0.45 + spotComboBoost * 0.35).toFixed(3)})`;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(spotX, spotY + 2, scale * 0.72, Math.max(4, scale * 0.14), 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 
   // Flanking cheering crowd dancers positioned cleanly outside the squad lane
   const syncCrowd = state?.syncCrowd !== false;
   const crowdSlots = [
-    { baseX: w * 0.255, roamX: w * 0.022, roamZ: 5.5, spdX: 0.68, spdZ: 0.52, ph: 0.5, move: danceMove, gender: 'female', seed: 2 },
-    { baseX: w * 0.735, roamX: w * 0.022, roamZ: 5.5, spdX: 0.64, spdZ: 0.48, ph: 2.8, move: syncCrowd ? danceMove : 'hula', gender: 'male', seed: 5 },
+    { baseX: w * 0.245, roamX: w * 0.018, roamZ: 5.0, spdX: 0.68, spdZ: 0.52, ph: 0.5, move: danceMove, gender: 'female', seed: 2 },
+    { baseX: w * 0.745, roamX: w * 0.018, roamZ: 5.0, spdX: 0.64, spdZ: 0.48, ph: 2.8, move: syncCrowd ? danceMove : 'hula', gender: 'male', seed: 5 },
   ];
-  if (heroRoster.length === 1) {
-    crowdSlots.push(
-      { baseX: w * 0.36, roamX: w * 0.022, roamZ: 5.5, spdX: 0.72, spdZ: 0.54, ph: 4.1, move: syncCrowd ? danceMove : 'shuffle', gender: 'male', seed: 1 }
-    );
-  }
   for (let i = 0; i < crowdSlots.length; i++) {
     const cs = crowdSlots[i];
     const tX = timeSec * cs.spdX + cs.ph;
@@ -896,58 +1158,43 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
     const vx = Math.cos(tX) * cs.spdX * cs.roamX;
     const dz = Math.sin(tZ);
     const xPos = Math.max(minStageX, Math.min(maxStageX, cs.baseX + dx));
-    const yPos = pierY - 4 + dz * cs.roamZ;
-    const depthScale = 0.84 + (dz + 1) * 0.045;
+    const yPos = pierY - 6 + dz * cs.roamZ;
+    const depthScale = 0.82 + (dz + 1) * 0.04;
     const facing = Math.abs(vx) > 4 ? (vx >= 0 ? 1 : -1) : (xPos < centerStageX ? 1 : -1);
-    const view =
-      cs.move === 'twerk'
-        ? (i % 2 === 0 ? 'back' : 'side')
-        : cs.move === 'moonwalk' || cs.move === 'running-man' || Math.abs(vx) > 22
-          ? 'side'
-          : 'front';
     stageActors.push({
       x: xPos,
       y: yPos,
       scale: scale * depthScale,
       name: '',
       isHero: false,
+      isSpotlight: false,
       spec: {
         id: 9000 + i,
         role: 'party-dance',
         danceMove: cs.move,
         gender: cs.gender,
-        view,
         seed: cs.seed,
         facing,
         hypeEnergy,
         expression: 'hyped',
+        allow25DSpin: true,
       },
     });
   }
 
-  // Hero Diver (actual saved Player Avatar + live Victory Mood!) + Real Co-op / AI Squad
+  // Hero Diver + Squad / Crew Teammates (movable spotlight dancer + 2.5D yaw & 360° spin stunts!)
   const heroMood = state?.mood || null;
   for (let i = 0; i < heroRoster.length; i++) {
     const member = heroRoster[i];
-    const baseMx = startX + i * spacing;
-    const roamX = member.isHero ? Math.min(w * 0.022, 15) : Math.min(w * 0.018, 12);
-    const roamZ = member.isHero ? 5.5 : 5.0;
-    const spdX = member.isHero ? 0.58 : 0.66 + i * 0.06;
-    const spdZ = member.isHero ? 0.44 : 0.52 + i * 0.05;
-    const ph = i * 1.85 + 0.6;
-    const dx = Math.sin(timeSec * spdX + ph) * roamX;
-    const vx = Math.cos(timeSec * spdX + ph) * spdX * roamX;
-    const dz = Math.sin(timeSec * spdZ + ph * 1.3);
-    const mx = Math.max(minStageX, Math.min(maxStageX, baseMx + dx));
-    const my = pierY + 2 + dz * roamZ;
-    const depthMult = 0.96 + (dz + 1) * 0.05;
-    const facing = Math.abs(vx) > 5 ? (vx >= 0 ? 1 : -1) : (i % 2 === 0 ? 1 : -1);
-    const memberView =
-      danceMove === 'twerk'
-        ? (i % 2 === 0 ? 'back' : 'side')
-        : danceMove === 'running-man' || danceMove === 'body-roll' || danceMove === 'moonwalk'
-          ? 'side'
-          : 'front';
+    const isSpotlight = i === cypher.spotlightIdx;
+    const mx = Math.max(minStageX, Math.min(maxStageX, member.xNorm * w));
+    const my = pierY + 2 + member.zNorm * 9.5;
+    const depthMult = (isSpotlight ? 1.04 : 0.94) + (member.zNorm + 1) * 0.055;
+    const moveId = POPULAR_DANCE_MOVES.includes(member.danceMove) ? member.danceMove : danceMove;
+    const spinElapsed = timeSec - (member.spinStartedAt ?? -99);
+    const hasSpin = spinElapsed >= 0 && spinElapsed < 0.78;
+    const strideYaw = Math.abs(member.vx || 0) > 0.03 ? Math.max(-0.65, Math.min(0.65, member.vx * 1.4)) : null;
+    const facing = Math.abs(member.vx || 0) > 0.04 ? (member.vx >= 0 ? 1 : -1) : (i % 2 === 0 ? 1 : -1);
 
     let spec;
     if (member.isHero) {
@@ -957,11 +1204,13 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
       spec = buildTopsideSpecFromAvatar(heroAv, {
         id: 9200 + i,
         role: 'party-dance',
-        danceMove,
-        view: memberView,
+        danceMove: moveId,
         seed: 11,
         facing,
-        hypeEnergy,
+        hypeEnergy: isSpotlight ? Math.max(hypeEnergy, 0.72) : hypeEnergy,
+        allow25DSpin: true,
+        ...(hasSpin ? { spinElapsedSec: spinElapsed } : {}),
+        ...(strideYaw !== null ? { yawRad: strideYaw } : {}),
         ...(heroMood ? { expression: heroMood } : {}),
       });
     } else {
@@ -970,12 +1219,14 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
       spec = buildTopsideSpecFromAvatar(buddyAv, {
         id: 9200 + i,
         role: 'party-dance',
-        danceMove,
-        view: memberView,
+        danceMove: moveId,
         seed: member.seed,
         facing,
-        hypeEnergy,
+        hypeEnergy: isSpotlight ? Math.max(hypeEnergy, 0.78) : hypeEnergy,
         expression: 'hyped',
+        allow25DSpin: true,
+        ...(hasSpin ? { spinElapsedSec: spinElapsed } : {}),
+        ...(strideYaw !== null ? { yawRad: strideYaw } : {}),
         ...(member.avatar ? {} : { customSwim: livSpec.customSwim }),
         customWet: livSpec.customWet,
       });
@@ -984,36 +1235,113 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
     stageActors.push({
       x: mx,
       y: my,
-      scale: scale * (member.isHero ? 1.12 : 0.98) * depthMult,
+      scale: scale * (member.isHero ? 1.10 : 0.99) * depthMult,
       name: member.name,
       isHero: member.isHero,
+      isSpotlight,
       spec,
     });
   }
 
-  // True 3D Y-sorted painter's order
+  // True 3D Y-sorted painter's order (note: per-foot 2.5D shadows are drawn inside drawTopsidePerson!)
   stageActors.sort((a, b) => a.y - b.y);
   for (let i = 0; i < stageActors.length; i++) {
     const act = stageActors[i];
-    ctx.fillStyle = 'rgba(10, 18, 30, 0.32)';
-    ctx.beginPath();
-    ctx.ellipse(act.x, act.y + 2, act.scale * 0.36, Math.max(2.6, act.scale * 0.088), 0, 0, Math.PI * 2);
-    ctx.fill();
     drawTopsidePerson(ctx, act.x, act.y, act.scale, timeSec, act.spec);
     if (act.name) {
-      const lbl = String(act.name).slice(0, 13);
+      const lbl = act.isSpotlight ? `🎤 ${String(act.name).slice(0, 11)}` : String(act.name).slice(0, 12);
       ctx.font = '800 9.5px ui-sans-serif, system-ui, sans-serif';
-      const nw = (ctx.measureText?.(lbl)?.width || lbl.length * 5.8) + 10;
+      const nw = (ctx.measureText?.(lbl)?.width || lbl.length * 5.8) + 12;
       const ny = Math.min(h - 28, act.y + 7);
-      ctx.fillStyle = act.isHero ? 'rgba(15, 23, 42, 0.78)' : 'rgba(15, 23, 42, 0.64)';
-      _roundedRectPath(ctx, act.x - nw * 0.5, ny, nw, 14, 7);
+      ctx.fillStyle = act.isSpotlight ? 'rgba(120, 53, 15, 0.88)' : act.isHero ? 'rgba(15, 23, 42, 0.78)' : 'rgba(15, 23, 42, 0.64)';
+      _roundedRectPath(ctx, act.x - nw * 0.5, ny, nw, 15, 7.5);
       ctx.fill();
+      if (act.isSpotlight) {
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = act.isHero ? '#fef08a' : '#e2e8f0';
-      ctx.fillText(lbl, act.x, ny + 7.5);
+      ctx.fillStyle = act.isSpotlight ? '#fef08a' : act.isHero ? '#fde68a' : '#e2e8f0';
+      ctx.fillText(lbl, act.x, ny + 8);
       ctx.textBaseline = 'alphabetic';
     }
+  }
+
+  // Flying Golden Star-Comet Pass Arc when passing spotlight to a teammate!
+  const passAge = timeSec - (cypher.passStartedAt ?? -99);
+  if (passAge >= 0 && passAge < 0.52) {
+    const u = passAge / 0.52;
+    const x0 = cypher.passFromX * w;
+    const x1 = cypher.passToX * w;
+    const mxArc = (x0 + x1) * 0.5;
+    const myArc = pierY - scale * 2.4;
+    const mt = 1 - u;
+    const px = mt * mt * x0 + 2 * mt * u * mxArc + u * u * x1;
+    const py = mt * mt * (pierY - scale * 1.1) + 2 * mt * u * myArc + u * u * (pierY - scale * 1.1);
+    ctx.save();
+    ctx.strokeStyle = `rgba(250, 204, 21, ${(1 - u) * 0.75})`;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(x0, pierY - scale * 1.1);
+    ctx.quadraticCurveTo(mxArc, myArc, px, py);
+    ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(px, py, 6.5 * (1 - u * 0.3), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Floating Live Stunt Callout right above the spotlight dancer!
+  const callAge = timeSec - (cypher.calloutAt ?? -99);
+  if (cypher.callout && callAge >= 0 && callAge < 1.85) {
+    const cu = callAge / 1.85;
+    const ca = cu < 0.14 ? cu / 0.14 : cu > 0.72 ? (1 - cu) / 0.28 : 1;
+    const cyText = Math.max(46, spotY - scale * 2.18 - cu * 16);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, ca));
+    ctx.font = '900 11px ui-sans-serif, system-ui, sans-serif';
+    const ctw = (ctx.measureText?.(cypher.callout)?.width || cypher.callout.length * 6.5) + 16;
+    const cxBox = Math.max(12, Math.min(w - ctw - 12, spotX - ctw * 0.5));
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.88)';
+    ctx.lineWidth = 1.25;
+    _roundedRectPath(ctx, cxBox, cyText - 10, ctw, 20, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(cypher.callout, cxBox + ctw * 0.5, cyText + 0.5);
+    ctx.restore();
+  }
+
+  // Upper-Center Live Combo Streak & Move Chain Pill when comboCount >= 2!
+  if (cypher.comboCount >= 2 && timeSec <= cypher.comboExpiresAt) {
+    const remFrac = Math.max(0, Math.min(1, (cypher.comboExpiresAt - timeSec) / 6.2));
+    const chainIcons = cypher.comboChain.map((c) => c.icon).join('→');
+    const comboTxt = `🔥 ×${cypher.comboCount} COMBO · ${chainIcons}`;
+    ctx.save();
+    ctx.font = '900 10.5px ui-sans-serif, system-ui, sans-serif';
+    const cw = Math.min(220, (ctx.measureText?.(comboTxt)?.width || comboTxt.length * 6.4) + 20);
+    const cx = w * 0.5 - cw * 0.5;
+    const cyPill = 35;
+    ctx.fillStyle = 'rgba(88, 28, 135, 0.84)';
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.88)';
+    ctx.lineWidth = 1.15;
+    _roundedRectPath(ctx, cx, cyPill, cw, 22, 11);
+    ctx.fill();
+    ctx.stroke();
+    // Glowing combo timer bar along bottom edge
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(cx + 10, cyPill + 18.5, Math.max(4, (cw - 20) * remFrac), 2);
+    ctx.fillStyle = '#fef9c3';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(comboTxt, cx + cw * 0.5, cyPill + 10);
+    ctx.restore();
   }
 
   // ── 8. Right-Foreground Hyper-Real Open Treasure Chest & Dive Haul Showcase! ──
