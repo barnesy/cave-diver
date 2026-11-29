@@ -16247,19 +16247,52 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   border-color: rgba(244, 114, 182, 0.72);
   color: #fce7f3;
 }
+.debrief-card {
+  max-width: 740px;
+}
+.debrief-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+.debrief-secondary-actions .btn.tiny {
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  opacity: 0.86;
+}
+.debrief-secondary-actions .btn.tiny:hover {
+  opacity: 1;
+}
+.debrief-sticky-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px max(10px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(6, 13, 24, 0.72), rgba(4, 10, 20, 0.96) 44%);
+}
+.debrief-sticky-actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 10px 14px;
+  font-size: 0.86rem;
+}
 .debrief-victory-wrap {
-  margin: 10px 0 14px;
-  padding: 10px 12px 12px;
+  margin: 8px 0 14px;
+  padding: 8px 10px 10px;
   border-radius: 16px;
   border: 1px solid rgba(56, 189, 248, 0.24);
   background: linear-gradient(180deg, rgba(15, 23, 42, 0.68), rgba(7, 17, 30, 0.84));
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
 }
-.debrief-victory-head {
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
+.victory-booth-footer {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
 }
 .victory-booth-actions {
   display: flex;
@@ -16271,19 +16304,23 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
 }
 .victory-booth-actions .btn.tiny {
   padding: 4px 8px;
-  font-size: 0.72rem;
+  font-size: 0.70rem;
+  opacity: 0.88;
+}
+.victory-booth-actions .btn.tiny:hover {
+  opacity: 1;
 }
 .victory-photo-canvas {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 720 / 310;
+  aspect-ratio: 720 / 410;
   border-radius: 12px;
-  margin-top: 8px;
+  margin-top: 0;
   background: #082f49;
   cursor: pointer;
   touch-action: none;
-  box-shadow: 0 6px 20px rgba(2, 6, 23, 0.45);
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.50);
 }
 .victory-cypher-bar {
   display: flex;

@@ -829,9 +829,11 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
   const biome = classifyTopsideBiome(level);
   const style = level?.theme?.surfaceStyle || '';
   const sky = SITE_SKY_PALETTES[style] || BIOME_FALLBACK_SKY[biome] || BIOME_FALLBACK_SKY.cenote;
-  const waterY = Math.round(h * 0.55);
-  const pierY = Math.round(h * 0.80);
-  const scale = Math.max(26, Math.min(48, h * 0.148));
+  const waterY = Math.round(h * 0.49);
+  const pierY = Math.round(h * 0.81);
+  // Generous hero-first scale so your avatar's face, 2.5D turns & fluid hand gestures shine clearly (v325!)
+  const scale = Math.max(34, Math.min(76, h * 0.192));
+  const propScale = Math.min(scale * 0.66, 48);
   const danceMove = POPULAR_DANCE_MOVES.includes(state?.danceMove) ? state.danceMove : 'kpop-hip-sway';
   const burstAge = Math.max(0, timeSec - (state?.burstAt || 0));
   const hypeEnergy = Math.max(0.42, Math.min(1, 0.48 + Math.max(0, 1 - burstAge / 3.2) * 0.52));
@@ -1048,7 +1050,7 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
   ctx.restore();
 
   // Floating Party Raft + High-Vis Orange Dive SMB Buoy marking the dive site below!
-  _drawWaterPropsAndSmb(ctx, w, waterY, pierY, scale, timeSec, state);
+  _drawWaterPropsAndSmb(ctx, w, waterY, pierY, propScale, timeSec, state);
 
   // ── 3. Biome-Matched Hangout Setpiece OR Shipwreck Charter Dive Boat ──
   if (biome === 'wreck') {
@@ -1058,9 +1060,9 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
       const bw = w * 0.62;
       const bh = bw * ((boatImg.naturalHeight || boatImg.height) / Math.max(1, boatImg.naturalWidth || boatImg.width));
       const bx = w * 0.48 - bw * 0.5;
-      const by = waterY - bh * 0.70 + boatBob;
+      const by = waterY - bh * 0.66 + boatBob;
       ctx.drawImage(boatImg, bx, by, bw, bh);
-      drawPartyDiveBoatEnhancements(ctx, w * 0.48, waterY + 8 + boatBob, bw, bh, scale * 0.66, timeSec, hypeEnergy, { isPhotoBoat: true });
+      drawPartyDiveBoatEnhancements(ctx, w * 0.48, waterY + 12 + boatBob, bw, bh, propScale * 0.68, timeSec, hypeEnergy, { isPhotoBoat: true });
     } else {
       ctx.fillStyle = '#f8fafc';
       ctx.beginPath();
@@ -1072,24 +1074,24 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
       ctx.fill();
       ctx.fillStyle = '#0284c7';
       ctx.fillRect(w * 0.18, waterY - h * 0.05, w * 0.64, h * 0.04);
-      drawPartyDiveBoatEnhancements(ctx, w * 0.5, waterY + 6, w * 0.72, h * 0.28, scale * 0.65, timeSec, hypeEnergy);
+      drawPartyDiveBoatEnhancements(ctx, w * 0.5, waterY + 6, w * 0.72, h * 0.28, propScale * 0.68, timeSec, hypeEnergy);
     }
   } else {
-    drawBiomeSurfaceHangout(ctx, level, w * 0.17, waterY + 8, scale * 0.88, timeSec, { facing: 1 });
+    drawBiomeSurfaceHangout(ctx, level, w * 0.16, waterY + 12, propScale * 0.92, timeSec, { facing: 1 });
   }
 
   // ── 4. Overhead Beat-Synced Festive Party String Lights (synced to Boombox Vibe!) ──
-  drawFestiveStringLights(ctx, w * 0.02, h * 0.12, w * 0.98, h * 0.13, scale * 0.66, timeSec, 0.42);
+  drawFestiveStringLights(ctx, w * 0.02, h * 0.10, w * 0.98, h * 0.11, propScale * 0.70, timeSec, 0.40);
 
   // ── 5. Biome-Accurate Foreground Stage Deck (Teak Boat Stern vs Timber Expedition Pier) ──
   _drawVictoryStageDeck(ctx, w, h, waterY, pierY, biome);
 
   // ── 6. Left-Side Hyper-Real Beach Props (Umbrella, Pulsing Boombox+Cooler, Scuba Gear Rack) ──
   if (biome !== 'polar') {
-    drawBeachUmbrella(ctx, w * 0.935, pierY + 2, scale * 0.88, biome === 'wreck' ? 1 : 0, -0.10);
+    drawBeachUmbrella(ctx, w * 0.94, pierY + 2, propScale * 0.94, biome === 'wreck' ? 1 : 0, -0.10);
   }
-  drawPartyGearProps(ctx, w * 0.085, pierY + 3, scale * 0.94, timeSec, 'party');
-  drawPartyGearProps(ctx, w * 0.185, pierY - 2, scale * 0.86, timeSec, 'gear');
+  drawPartyGearProps(ctx, w * 0.075, pierY + 3, propScale * 0.98, timeSec, 'party');
+  drawPartyGearProps(ctx, w * 0.17, pierY - 2, propScale * 0.88, timeSec, 'gear');
 
   // Subtle Boombox Vibe beat aura on the wooden boards at Sunset/Night
   if (isNight || isSunset) {
@@ -1144,11 +1146,11 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
   ctx.stroke();
   ctx.restore();
 
-  // Flanking cheering crowd dancers positioned cleanly outside the squad lane
+  // Flanking cheering crowd dancers tucked slightly upstage & smaller so Hero + Buddy stay the unmistakable stars!
   const syncCrowd = state?.syncCrowd !== false;
   const crowdSlots = [
-    { baseX: w * 0.245, roamX: w * 0.018, roamZ: 5.0, spdX: 0.68, spdZ: 0.52, ph: 0.5, move: danceMove, gender: 'female', seed: 2 },
-    { baseX: w * 0.745, roamX: w * 0.018, roamZ: 5.0, spdX: 0.64, spdZ: 0.48, ph: 2.8, move: syncCrowd ? danceMove : 'hula', gender: 'male', seed: 5 },
+    { baseX: w * 0.235, roamX: w * 0.014, roamZ: 4.5, spdX: 0.68, spdZ: 0.52, ph: 0.5, move: danceMove, gender: 'female', seed: 2 },
+    { baseX: w * 0.755, roamX: w * 0.014, roamZ: 4.5, spdX: 0.64, spdZ: 0.48, ph: 2.8, move: syncCrowd ? danceMove : 'hula', gender: 'male', seed: 5 },
   ];
   for (let i = 0; i < crowdSlots.length; i++) {
     const cs = crowdSlots[i];
@@ -1158,8 +1160,8 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
     const vx = Math.cos(tX) * cs.spdX * cs.roamX;
     const dz = Math.sin(tZ);
     const xPos = Math.max(minStageX, Math.min(maxStageX, cs.baseX + dx));
-    const yPos = pierY - 6 + dz * cs.roamZ;
-    const depthScale = 0.82 + (dz + 1) * 0.04;
+    const yPos = pierY - 12 + dz * cs.roamZ;
+    const depthScale = 0.64 + (dz + 1) * 0.035;
     const facing = Math.abs(vx) > 4 ? (vx >= 0 ? 1 : -1) : (xPos < centerStageX ? 1 : -1);
     stageActors.push({
       x: xPos,
@@ -1299,7 +1301,7 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
   if (cypher.callout && callAge >= 0 && callAge < 1.85) {
     const cu = callAge / 1.85;
     const ca = cu < 0.14 ? cu / 0.14 : cu > 0.72 ? (1 - cu) / 0.28 : 1;
-    const cyText = Math.max(46, spotY - scale * 2.18 - cu * 16);
+    const cyText = Math.max(62, spotY - scale * 2.24 - cu * 12);
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, ca));
     ctx.font = '900 11px ui-sans-serif, system-ui, sans-serif';
@@ -1345,11 +1347,11 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
   }
 
   // ── 8. Right-Foreground Hyper-Real Open Treasure Chest & Dive Haul Showcase! ──
-  _drawHyperRealTreasureShowcase(ctx, w * 0.855, pierY + 5, scale * 0.96, timeSec, biome, state);
+  _drawHyperRealTreasureShowcase(ctx, w * 0.87, pierY + 5, propScale * 1.02, timeSec, biome, state);
 
   // ── 9. Interactive Squad High-Five Burst & Live Beach Ball Volley FX ──
-  drawDockBeachBallVolley(ctx, centerStageX, pierY + 2, w * 0.44, scale * 0.92, timeSec);
-  drawSquadHighFiveFx(ctx, centerStageX, pierY - scale * 0.68, scale * 0.92, timeSec);
+  drawDockBeachBallVolley(ctx, centerStageX, pierY + 2, w * 0.44, propScale * 1.05, timeSec);
+  drawSquadHighFiveFx(ctx, centerStageX, pierY - scale * 0.55, propScale * 1.02, timeSec);
 
   // ── 10. Light Festive Confetti Ribbons (subtle so faces stay crisp!) ──
   for (let i = 0; i < 20; i++) {
@@ -1435,7 +1437,7 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
  */
 export function renderVictoryPolaroidCard(sourceCanvas, state = {}) {
   const pw = 780;
-  const ph = 448;
+  const ph = 538;
   const out = typeof document !== 'undefined' ? document.createElement('canvas') : null;
   if (!out) return null;
   out.width = pw;
@@ -1454,11 +1456,11 @@ export function renderVictoryPolaroidCard(sourceCanvas, state = {}) {
   }
   ctx.fillRect(0, 0, pw, ph);
 
-  // Subtle photo recess shadow & crisp photo frame
+  // Subtle photo recess shadow & crisp photo frame matching taller 720x410 victory stage!
   const padX = 24;
   const padY = 22;
   const imgW = pw - padX * 2;
-  const imgH = 315;
+  const imgH = 408;
   ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
   _roundedRectPath(ctx, padX - 2, padY - 2, imgW + 4, imgH + 4, 8);
   ctx.fill();

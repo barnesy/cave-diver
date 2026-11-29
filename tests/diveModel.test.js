@@ -15747,7 +15747,7 @@ test('v322 Win Screen Graphical Parity & Dive-Connected Victory Stage: 5 biomes,
   const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
   const mainSrc = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
-  assert.ok(html.includes('id="debrief-victory-canvas" class="victory-photo-canvas" width="720" height="310"'));
+  assert.ok(html.includes('id="debrief-victory-canvas" class="victory-photo-canvas" width="720" height="410"'));
   assert.ok(html.includes('id="btn-debrief-victory-vibe"') && html.includes('id="btn-debrief-victory-mood"'));
   assert.ok(html.includes('id="btn-debrief-victory-highfive"') && html.includes('id="btn-debrief-victory-volley"'));
   assert.ok(html.includes('id="debrief-victory-story"'));
@@ -15909,4 +15909,30 @@ test('v324 2.5D Continuous Yaw Rig, 3D Limb Depth Projection, 360 Turntable & In
   const avCtrl = fs.readFileSync(new URL('../public/js/ui/avatarCreatorController.js', import.meta.url), 'utf8');
   assert.ok(html.includes('id="btn-debrief-victory-spin"') && html.includes('id="btn-debrief-victory-combo"') && html.includes('id="btn-debrief-victory-pass"'));
   assert.ok(avCtrl.includes('turntableYawRad') && avCtrl.includes('Drag to Orbit 360°'));
+});
+
+test('v325 Taller Hero Victory Dance Floor (720x410), Slim 2-Button Sticky Footer & De-Emphasized Sharing', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/css/style.css', import.meta.url), 'utf8');
+
+  // 1. Taller 720x410 dance stage placed at the very top of #debrief-victory-wrap (before photo booth tools)
+  const canvasIdx = html.indexOf('id="debrief-victory-canvas"');
+  const cypherIdx = html.indexOf('id="debrief-victory-cypher"');
+  const dancesIdx = html.indexOf('id="debrief-victory-dances"');
+  const boothFooterIdx = html.indexOf('class="victory-booth-footer"');
+  assert.ok(canvasIdx > 0 && cypherIdx > canvasIdx && dancesIdx > cypherIdx && boothFooterIdx > dancesIdx, 'Dance canvas -> cypher -> moves must appear above secondary booth tools');
+  assert.ok(html.includes('width="720" height="410"'));
+  assert.ok(css.includes('aspect-ratio: 720 / 410'));
+
+  // 2. Sticky footer holds ONLY the 1-2 primary next-dive buttons; sharing & menu sit in non-sticky .debrief-secondary-actions
+  const secStart = html.indexOf('class="debrief-secondary-actions"');
+  const stickyStart = html.indexOf('class="menu-actions debrief-sticky-actions"');
+  const stickyBlock = html.slice(stickyStart, html.indexOf('</div>', stickyStart));
+  const secBlock = html.slice(secStart, stickyStart);
+  assert.ok(secStart > 0 && stickyStart > secStart);
+  assert.ok(secBlock.includes('id="btn-debrief-share-card"') && secBlock.includes('id="btn-debrief-challenge"') && secBlock.includes('id="btn-menu"'));
+  assert.ok(stickyBlock.includes('id="btn-next-level"') && stickyBlock.includes('id="btn-retry"'));
+  assert.equal(stickyBlock.includes('id="btn-debrief-share-card"'), false, 'Share Card must not bloat sticky action bar');
+  assert.equal(stickyBlock.includes('id="btn-debrief-challenge"'), false, 'Challenge must not bloat sticky action bar');
 });

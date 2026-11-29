@@ -409,8 +409,8 @@ export function createVictoryPhotoController({
         try {
           const tc = document.createElement('canvas');
           tc.width = 320;
-          tc.height = 138;
-          tc.getContext?.('2d')?.drawImage(canvasEl, 0, 0, 320, 138);
+          tc.height = 182;
+          tc.getContext?.('2d')?.drawImage(canvasEl, 0, 0, 320, 182);
           thumbUrl = tc.toDataURL('image/jpeg', 0.74);
         } catch {
           thumbUrl = '';
