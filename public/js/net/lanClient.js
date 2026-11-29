@@ -41,7 +41,7 @@ const nowMs = () => (typeof performance !== 'undefined' && performance.now ? per
 let trysteroModulePromise = null;
 function loadTrystero() {
   if (!trysteroModulePromise) {
-    trysteroModulePromise = import('../vendor/trystero-nostr.min.js?v=319');
+    trysteroModulePromise = import('../vendor/trystero-nostr.min.js?v=320');
   }
   return trysteroModulePromise;
 }

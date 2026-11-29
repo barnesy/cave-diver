@@ -97,6 +97,7 @@ export function createAvatarCreatorController({
   const viewBtns = Array.from(document.querySelectorAll('[data-avatar-view]'));
   const tabBtns = Array.from(document.querySelectorAll('[data-av-tab]'));
   const tabPanels = Array.from(document.querySelectorAll('[data-av-panel]'));
+  const tabScrollEl = modalEl?.querySelector?.('.av-tab-scroll') || null;
   const genderBtns = Array.from(document.querySelectorAll('[data-avatar-gender]'));
   const bodyHost = document.getElementById('avatar-body-pills');
   const skinHost = document.getElementById('avatar-skin-swatches');
@@ -224,6 +225,15 @@ export function createAvatarCreatorController({
     if (skinSlider) {
       const ut = AVATAR_SKIN_UNDERTONES.find((u) => u.id === skinUndertone) || AVATAR_SKIN_UNDERTONES[1];
       skinSlider.style.background = `linear-gradient(90deg, ${ut.stops.join(', ')})`;
+      // Sync slider thumb to perceived luminance of active skin hex (fair=0 -> deep=100) so presets & slider always agree!
+      if (/^#[0-9a-f]{6}$/i.test(activeSkinCol)) {
+        const r = parseInt(activeSkinCol.slice(1, 3), 16);
+        const g = parseInt(activeSkinCol.slice(3, 5), 16);
+        const b = parseInt(activeSkinCol.slice(5, 7), 16);
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b; // ~235 fair -> ~42 deep
+        const pct = Math.max(0, Math.min(100, Math.round(((236 - luma) / 192) * 100)));
+        if (document.activeElement !== skinSlider) skinSlider.value = String(pct);
+      }
     }
 
     // Hair swatches + custom color picker (v314)
@@ -424,7 +434,10 @@ export function createAvatarCreatorController({
     }
     if (volleyBtn) {
       const activeVolley = isBeachBallVolleyActive();
-      volleyBtn.textContent = activeVolley ? '🏐 Spike Ball! (Active)' : '🏐 Volley Beach Ball';
+      volleyBtn.textContent = activeVolley ? '🏐 Stop Volley' : '🏐 Volley Beach Ball';
+      volleyBtn.title = activeVolley
+        ? 'Stop Beach Ball Volley (or tap the preview canvas to spike the ball!)'
+        : 'Toss a live Beach Ball Volley! Tap preview to spike!';
       volleyBtn.classList.toggle('active', activeVolley);
     }
   }
@@ -607,7 +620,7 @@ export function createAvatarCreatorController({
           ...(hfActive ? { expression: 'hyped' } : null),
         });
         drawTopsidePerson(ctx, px, py, Math.round(h * 0.275), t, spec);
-        drawDockBeachBallVolley(ctx, Math.round(w * 0.44), dockY - 6, Math.round(w * 0.46), 78, t);
+        drawDockBeachBallVolley(ctx, Math.round(w * 0.68), dockY - 6, Math.round(w * 0.44), 78, t);
         if (hfActive) {
           drawSquadHighFiveFx(ctx, px, dockY - 6, Math.round(h * 0.275), t);
         }
@@ -713,6 +726,7 @@ export function createAvatarCreatorController({
     ctx.fillRect(0, dockY - 8, photoW, 4);
 
     drawBeachUmbrella(ctx, 72, dockY - 5, 62, 0, -0.07);
+    drawPartyGearProps(ctx, 32, dockY - 5, 44, 0.72, 'party');
 
     const spec = buildTopsideSpecFromAvatar(draft, {
       id: 888123,
@@ -1026,6 +1040,7 @@ export function createAvatarCreatorController({
   for (const tb of tabBtns) {
     tb.addEventListener('click', () => {
       activeTab = tb.getAttribute('data-av-tab') || 'body';
+      if (tabScrollEl) tabScrollEl.scrollTop = 0;
       if (activeTab === 'face') {
         faceZoom = true;
         if (previewView === 'back') previewView = 'front';
@@ -1109,11 +1124,11 @@ export function createAvatarCreatorController({
     previewJumpStartedAt = -99;
     previewCannonStartedAt = -99;
     if (isBeachBallVolleyActive()) {
-      const st = spikeBeachBall();
-      showToast?.(`🏐 Beach Ball Volley ×${st.count}! Tap preview to keep spiking!`, 1.8);
+      stopBeachBallVolley();
+      showToast?.('🏐 Beach Ball Volley paused.', 1.4);
     } else {
       startBeachBallVolley();
-      showToast?.('🏐 Beach Ball Volley live on the dock! Tap preview to spike!', 2.0);
+      showToast?.('🏐 Beach Ball Volley live! Tap preview to spike!', 2.0);
     }
     renderControls();
   });

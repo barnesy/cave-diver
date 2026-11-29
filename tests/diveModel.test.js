@@ -15582,3 +15582,37 @@ test('v319 Live Reactive Clear-Mask Expressions, Signal Wheel Mood Bar & Interac
     assert.ok(html.includes(id), `Missing v319 UI element: ${id}`);
   }
 });
+
+test('v320 Avatar Builder audit fixes: tapered male hairlines, bearded mouth cutout, portrait prop suppression, slider luminance sync & Volley ON/OFF toggle', async () => {
+  const fs = await import('node:fs');
+  const avMod = await import('../public/js/game/playerAvatar.js');
+  const topMod = await import('../public/js/game/renderers/topsidePeopleRenderer.js');
+
+  let ops = 0;
+  const mockCtx = {
+    canvas: { width: 460, height: 440 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, clip() {}, clearRect() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {},
+    fill() { ops++; }, stroke() { ops++; }, fillRect() { ops++; }, strokeRect() { ops++; }, fillText() { ops++; },
+    measureText() { return { width: 64 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+
+  for (const hs of avMod.AVATAR_MALE_HAIRSTYLES) {
+    const av = avMod.normalizePlayerAvatar({
+      configured: true, gender: 'male', hairStyle: hs.id, facialHair: 'full', expression: 'smirk', beachProp: 'drink',
+    });
+    topMod.drawTopsidePerson(mockCtx, 120, 220, 96, 0.8, avMod.buildTopsideSpecFromAvatar(av, { id: 980, role: 'portrait', view: 'front' }));
+    topMod.drawTopsidePerson(mockCtx, 120, 220, 96, 0.8, avMod.buildTopsideSpecFromAvatar(av, { id: 981, role: 'party-dance', danceMove: 'kpop-hip-sway', view: 'front' }));
+  }
+  assert.ok(ops > 400);
+
+  const ctrlSrc = fs.readFileSync(new URL('../public/js/ui/avatarCreatorController.js', import.meta.url), 'utf8');
+  assert.ok(ctrlSrc.includes('Stop Volley'), 'Beach Ball Volley button must toggle OFF cleanly');
+  assert.ok(ctrlSrc.includes('stopBeachBallVolley()'), 'Avatar Studio controller must call stopBeachBallVolley() when toggling off');
+  assert.ok(ctrlSrc.includes('0.299 * r + 0.587 * g + 0.114 * b'), 'Skin slider thumb must sync to active skin color luminance');
+  assert.ok(ctrlSrc.includes('tabScrollEl.scrollTop = 0'), 'Switching Avatar Studio tabs must reset scroll to top');
+});
