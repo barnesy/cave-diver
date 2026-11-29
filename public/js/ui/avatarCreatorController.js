@@ -540,17 +540,23 @@ export function createAvatarCreatorController({
       ctx.fillStyle = '#b45309';
       ctx.fillRect(0, dockY - 7, dockEndX, 4);
 
-      // Hyper-real beach umbrella planted at far left of dock
+      // Hyper-real beach umbrella + beat-synced Party Boombox stay planted on the dock during Jump-In & Cannonball!
       drawBeachUmbrella(ctx, 56, dockY - 5, 58, 0, -0.08);
+      if (!faceZoom) {
+        drawPartyGearProps(ctx, 28, dockY - 5, 42, t, 'party');
+      }
 
       // Play Squad Cannonball flip, OR Jump-In choreography, OR Face Portrait Zoom, OR live dancing avatar!
       const cannonElapsed = t - previewCannonStartedAt;
       const jumpElapsed = t - previewJumpStartedAt;
-      if (cannonElapsed >= 0 && cannonElapsed < 3.6) {
-        drawSquadCannonballEvent(ctx, 82, dockEndX - 8, dockY - 6, waterY + 4, 1, 56, t, {
+      if (cannonElapsed >= 0 && cannonElapsed < 4.2) {
+        drawSquadCannonballEvent(ctx, 84, dockEndX - 6, dockY - 6, waterY + 4, 1, 56, t, {
           forcedElapsed: cannonElapsed,
           avatar: draft,
-          squad: [{ id: 'preview-b1', name: 'Buddy' }],
+          squad: [
+            { id: 'preview-kai', name: 'Kai' },
+            { id: 'preview-maya', name: 'Maya' },
+          ],
         });
       } else if (jumpElapsed >= 0 && jumpElapsed < 4.0) {
         drawPlayerAvatarSiteJump(ctx, 82, dockEndX - 8, dockY - 6, waterY + 4, 1, 62, t, {
@@ -607,8 +613,6 @@ export function createAvatarCreatorController({
         const py = dockY - 6;
         const danceMove = getHomeDockAvatarDance();
         const hfActive = getSquadHighFiveState(t).active;
-        // Live beat-synced Party Boombox sitting right on the left side of the launch dock!
-        drawPartyGearProps(ctx, 28, dockY - 5, 42, t, 'party');
         const spec = buildTopsideSpecFromAvatar(draft, {
           id: 888099,
           role: 'party-dance',
@@ -1184,10 +1188,11 @@ export function createAvatarCreatorController({
   });
 
   dockCannonBtn?.addEventListener('click', () => {
-    const saved = savePlayerAvatar({ ...draft, configured: true });
-    syncFirstPlayStrip();
-    closeAvatarCreator();
-    onAvatarSaved?.(saved);
+    faceZoom = false;
+    previewJumpStartedAt = -99;
+    previewCannonStartedAt = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
+    renderControls();
+    onPlayJumpSfx?.();
     onLaunchCannonball?.();
   });
 

@@ -5979,6 +5979,12 @@ function computePersonArmPose(
     _armPose.rx1 = shR + 0.16 * s; _armPose.ry1 = waistY - 0.02 * s;
     _armPose.rx2 = chestShiftX + 0.10 * s; _armPose.ry2 = waistY + 0.02 * s - adj;
     if (isBackView) { _armPose.backL = true; _armPose.backR = true; }
+  } else if (role === 'cannonball-tuck') {
+    // Authentic tucked cannonball pose: both arms wrap tightly forward clasping tucked shins/knees!
+    _armPose.lx1 = shL + 0.14 * s; _armPose.ly1 = waistY + 0.08 * s;
+    _armPose.lx2 = lKneeX + 0.05 * s; _armPose.ly2 = lKneeY + 0.07 * s;
+    _armPose.rx1 = shR + 0.16 * s; _armPose.ry1 = waistY + 0.06 * s;
+    _armPose.rx2 = rKneeX + 0.06 * s; _armPose.ry2 = rKneeY + 0.05 * s;
   } else if (role === 'portrait') {
     // Relaxed neutral portrait stance — arms rest smoothly down at sides so Front & Side profiles stay 100% clear!
     const sway = Math.sin(timeSec * 1.8 + ph) * 0.012 * s;
@@ -6549,6 +6555,16 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
       lFootX = -0.23 * s;
       rFootX = 0.23 * s;
     }
+  } else if (role === 'cannonball-tuck') {
+    // Tight mid-air tucked cannonball ball: crouched torso + knees pulled snugly up toward chest!
+    squatDrop = 0.28 * s;
+    chestShiftX = 0.14 * s;
+    hipShiftX = -0.06 * s;
+    headNodY = 0.024 * s;
+    lFootX = 0.08 * s;
+    lFootY = -0.46 * s;
+    rFootX = 0.15 * s;
+    rFootY = -0.42 * s;
   } else if (isToast) {
     // Relaxed musical weight shift + subtle breathing & head nod
     const groove = grooveWave(timeSec * 3.4 + ph);
@@ -7267,11 +7283,11 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   } else if (!_armPose.backL && !isGearReady && upperArmCol === skin && spec.skinDetail) {
     drawTopsideBodyTattoo(ctx, _armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, s, spec.skinDetail);
   }
-  if (!isGearReady && role !== 'portrait' && spec.beachProp && spec.beachProp !== 'none') {
+  if (!isGearReady && role !== 'portrait' && role !== 'cannonball-tuck' && spec.beachProp && spec.beachProp !== 'none') {
     drawTopsideBeachProp(ctx, view, chestShiftX, s, timeSec, spec.beachProp, _armPose, swim);
   }
 
-  if (isDance && (seed % 2) === 0 && s >= 24) {
+  if (isDance && !spec.noMusicNote && (seed % 2) === 0 && s >= 24) {
     const np = (timeSec * 0.72 + seed * 0.31) % 1;
     drawMusicNote(
       ctx,
@@ -7451,6 +7467,8 @@ export function drawPlayerAvatarSiteJump(ctx, startX, edgeX, deckY, surfY, dir, 
     seed: 11,
     facing: dir,
     hypeEnergy: 0.75,
+    beachProp: 'none',
+    noMusicNote: true,
   });
   const skinCol = avSpec.customSkin?.skin || '#e0a878';
   const skinShade = avSpec.customSkin?.shade || '#bd7f50';
@@ -7777,7 +7795,12 @@ export function drawPlayerAvatarDiveLaunch(ctx, startX, edgeX, deckY, surfY, dir
     return c * c * c * (c * (c * 6 - 15) + 10);
   };
 
-  const avSpec = buildTopsideSpecFromAvatar(opts.avatar || null, { id: opts.actorId || 777009, seed: opts.actorSeed || 11 });
+  const avSpec = buildTopsideSpecFromAvatar(opts.avatar || null, {
+    id: opts.actorId || 777009,
+    seed: opts.actorSeed || 11,
+    beachProp: 'none',
+    noMusicNote: true,
+  });
   const badgePrefix = typeof opts.badgeName === 'string' && opts.badgeName ? opts.badgeName.slice(0, 10) : '';
   const pal = resolveDiverLiveryPalette(state.livery || opts.livery || null);
   const customWet = {
@@ -8095,22 +8118,23 @@ export function drawPlayerAvatarDiveLaunch(ctx, startX, edgeX, deckY, surfY, dir
 }
 
 /**
- * Synchronized Squad Cannonball Flip off the dock/boat stern with towering splash plumes & water rings (v316)!
+ * Synchronized Squad Cannonball Flip off the dock/boat stern with towering splash plumes,
+ * authentic tucked knees-to-chest somersaults, smooth water plunge & cheering bob-up (v316/v321)!
  */
 export function drawSquadCannonballEvent(ctx, startX, edgeX, deckY, surfY, dir, scale, timeSec, opts = {}) {
   const state = getSquadCannonballState();
   const elapsed = Number.isFinite(opts.forcedElapsed) ? opts.forcedElapsed : state.elapsed;
-  const active = Number.isFinite(opts.forcedElapsed) ? (elapsed >= 0 && elapsed < 3.9) : state.active;
+  const active = Number.isFinite(opts.forcedElapsed) ? (elapsed >= 0 && elapsed < 4.2) : state.active;
   if (!active || elapsed < 0) return false;
 
   const roster = [
-    { name: 'CANNONBALL!', avatar: opts.avatar || null, id: 778001, seed: 11, stagger: 0 },
-    ...(Array.isArray(opts.squad) && opts.squad.length > 0 ? opts.squad : (state.squad || [])).slice(0, 3).map((m, idx) => ({
+    { name: 'YOU', avatar: opts.avatar || null, id: 778001, seed: 11, stagger: 0 },
+    ...(Array.isArray(opts.squad) && opts.squad.length > 0 ? opts.squad : (state.squad || [])).slice(0, 2).map((m, idx) => ({
       name: m?.name ? String(m.name).slice(0, 10) : `Buddy ${idx + 1}`,
       avatar: buildSquadMemberAvatar(m, idx),
       id: 778010 + idx,
       seed: 14 + idx * 3,
-      stagger: (idx + 1) * 0.24,
+      stagger: (idx + 1) * 0.34,
     })),
   ];
 
@@ -8118,26 +8142,61 @@ export function drawSquadCannonballEvent(ctx, startX, edgeX, deckY, surfY, dir, 
     const c = clamp(u, 0, 1);
     return c * c * c * (c * (c * 6 - 15) + 10);
   };
+  const canvasW = ctx.canvas?.width || 0;
 
+  // Draw waiting buddies FIRST (back-to-front) so the whole crew is visibly lined up on the dock from t=0!
   ctx.save();
-  for (let r = 0; r < roster.length; r++) {
+  let bannerX = edgeX + dir * scale * 1.65;
+  let bannerY = deckY - scale * 2.15;
+  let showBanner = false;
+  let bannerText = 'CANNONBALL!';
+
+  for (let r = roster.length - 1; r >= 0; r--) {
     const mem = roster[r];
     const tMem = elapsed - mem.stagger;
-    if (tMem < 0 || tMem > 3.15) continue;
 
-    const shift = -dir * scale * (0.52 * r);
-    const sx0 = startX + shift;
-    const ex0 = edgeX + shift * 0.55;
-    const splashX = ex0 + dir * scale * (2.55 + r * 0.65);
+    // Queue positions stay cleanly ON the wooden dock (clamped between startX and edgeX)
+    const runSpan = Math.abs(edgeX - startX);
+    const queueFrac = roster.length > 1 ? (r / Math.max(2, roster.length)) * 0.42 : 0;
+    const sx0 = startX + dir * Math.min(runSpan * 0.45, scale * (0.48 * (roster.length - 1 - r))) - dir * runSpan * queueFrac * 0.15;
+    // Everyone sprints ALL THE WAY to the actual dock launch edge `edgeX` before jumping!
+    const launchX = edgeX;
+    // Distinct non-overlapping water landing targets safely inside the visible open water!
+    const rawSplashX = launchX + dir * scale * (2.15 + r * 0.62);
+    const splashX = canvasW > 120
+      ? (dir > 0 ? Math.min(canvasW - scale * 0.55, rawSplashX) : Math.max(scale * 0.55, rawSplashX))
+      : rawSplashX;
 
-    const tRunEnd = 0.62;
-    const tAirEnd = 1.66;
-    const tEnd = 3.05;
+    const tRunEnd = 0.54;
+    const tAirEnd = 1.56;
+    const tSubmergeEnd = 1.72;
+    const tEnd = 3.45;
+
+    if (tMem < 0) {
+      // Waiting crewmate hyping & bouncing excitedly on the dock (zero teleport pop-in!)
+      const hypeBounce = Math.abs(Math.sin(timeSec * 9.5 + r * 1.4)) * scale * 0.08;
+      const avSpec = buildTopsideSpecFromAvatar(mem.avatar, {
+        id: mem.id,
+        role: 'idle',
+        view: 'side',
+        seed: mem.seed,
+        facing: dir,
+        expression: 'hyped',
+        beachProp: 'none',
+        noMusicNote: true,
+        hypeEnergy: 0.9,
+      });
+      drawTopsidePerson(ctx, sx0, deckY - hypeBounce, scale * 0.92, timeSec, avSpec);
+      continue;
+    }
+
+    if (tMem > tEnd) continue;
 
     if (tMem < tRunEnd) {
+      // Phase 1: Sprint smoothly across the dock to the launch edge!
       const u = smoother(tMem / tRunEnd);
-      const px = sx0 + (ex0 - sx0) * u;
-      const bounce = Math.abs(Math.sin(tMem * 14.5)) * scale * 0.14;
+      const px = sx0 + (launchX - sx0) * u;
+      const bounce = Math.abs(Math.sin(tMem * 15.5)) * scale * 0.11;
       const avSpec = buildTopsideSpecFromAvatar(mem.avatar, {
         id: mem.id,
         role: 'party-dance',
@@ -8145,56 +8204,108 @@ export function drawSquadCannonballEvent(ctx, startX, edgeX, deckY, surfY, dir, 
         view: 'side',
         seed: mem.seed,
         facing: dir,
-        hypeEnergy: 1.0,
+        expression: 'hyped',
+        beachProp: 'none',
+        noMusicNote: true,
+        hypeEnergy: 0.9,
       });
-      drawTopsidePerson(ctx, px, deckY - bounce, scale * 0.94, timeSec * 1.45, avSpec);
-      if (r === 0) drawAvatarYouBadge(ctx, px, deckY - scale * 1.98, scale, 'CANNONBALL!');
-    } else if (tMem < tAirEnd) {
-      const u = clamp((tMem - tRunEnd) / (tAirEnd - tRunEnd), 0, 1);
-      const px = ex0 + (splashX - ex0) * u;
-      const arcH = Math.max(scale * 2.2, (surfY - deckY) * 0.85 + scale * 1.85);
-      const py = deckY + (surfY - deckY) * (u * u) - Math.sin(u * Math.PI) * arcH;
-      // Full tucked cannonball somersault rotation (1.65 spins forward!)
-      const spinRot = dir * u * Math.PI * 3.25;
-      const tuckScaleY = 1 - Math.sin(u * Math.PI) * 0.24;
-      const tuckScaleX = 1 + Math.sin(u * Math.PI) * 0.12;
+      drawTopsidePerson(ctx, px, deckY - bounce, scale * 0.92, timeSec * 1.5, avSpec);
+      if (r === 0) {
+        bannerX = px;
+        bannerY = deckY - scale * 2.05;
+        bannerText = 'CANNONBALL!';
+        showBanner = true;
+      }
+    } else if (tMem < tSubmergeEnd) {
+      // Phase 2: Authentic tucked knees-to-chest cannonball flip -> smooth plunge clipped at water surface!
+      const uRaw = (tMem - tRunEnd) / (tAirEnd - tRunEnd);
+      const u = clamp(uRaw, 0, 1.15);
+      const px = launchX + (splashX - launchX) * Math.min(1.06, u);
+      const baseArc = Math.max(scale * 1.85, (surfY - deckY) * 0.72 + scale * 1.55);
+      const arcH = baseArc * (1.04 - r * 0.08);
+      const py = u <= 1
+        ? (deckY + (surfY - deckY) * (u * u) - Math.sin(u * Math.PI) * arcH)
+        : (surfY + (u - 1) * scale * 3.6);
+      // Smooth 1.25 forward cannonball somersault around center-of-mass (hips/chest tuck!)
+      const spinRot = dir * Math.min(1.05, u) * Math.PI * 2.5;
       ctx.save();
-      ctx.translate(px, py - scale * 0.55);
+      // Clip cleanly at the water surface once entering the water so diver plunges IN instead of popping out!
+      if (u > 0.84) {
+        ctx.beginPath();
+        ctx.rect(0, 0, canvasW || 4000, surfY + scale * 0.06);
+        ctx.clip?.();
+      }
+      ctx.translate(px, py - scale * 0.72);
       ctx.rotate(spinRot);
-      ctx.scale(tuckScaleX, tuckScaleY);
       const avSpec = buildTopsideSpecFromAvatar(mem.avatar, {
         id: mem.id,
-        role: 'party-dance',
-        danceMove: 'dab',
+        role: 'cannonball-tuck',
         view: 'side',
         seed: mem.seed,
         facing: dir,
+        expression: 'hyped',
+        beachProp: 'none',
+        noMusicNote: true,
         noShadow: true,
       });
-      drawTopsidePerson(ctx, 0, scale * 0.78, scale * 0.92, timeSec, avSpec);
+      drawTopsidePerson(ctx, 0, scale * 0.92, scale * 0.90, timeSec, avSpec);
       ctx.restore();
-      if (r === 0 && u < 0.85) drawAvatarYouBadge(ctx, px, py - scale * 1.45, scale, '💦 CANNONBALL!');
-    } else if (tMem <= tEnd) {
+      if (r === 0 && u < 0.92) {
+        bannerX = px;
+        bannerY = Math.min(bannerY, py - scale * 1.55);
+        bannerText = '💦 CANNONBALL!';
+        showBanner = true;
+      }
+    }
+
+    if (tMem >= tAirEnd && tMem <= tEnd) {
+      // Phase 3: Giant multi-ring shockwaves, towering whitewater geyser & happy bobbing head resurfacing!
       const spT = clamp((tMem - tAirEnd) / (tEnd - tAirEnd), 0, 1);
-      const fade = clamp(1 - Math.max(0, spT - 0.15) / 0.85, 0, 1);
+      const fade = clamp(1 - Math.max(0, spT - 0.18) / 0.82, 0, 1);
+
+      // Resurfacing smiling head bobbing playfully in the water after splash peaks!
+      if (spT > 0.30 && spT < 0.96) {
+        const bobU = clamp((spT - 0.30) / 0.25, 0, 1);
+        const exitU = clamp((spT - 0.78) / 0.18, 0, 1);
+        const rise = smoother(bobU) * (1 - smoother(exitU));
+        const bobWave = Math.sin(timeSec * 6.5 + r * 2.1) * scale * 0.05;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, canvasW || 4000, surfY + scale * 0.04);
+        ctx.clip?.();
+        const bobSpec = buildTopsideSpecFromAvatar(mem.avatar, {
+          id: mem.id,
+          role: 'portrait',
+          view: 'front',
+          seed: mem.seed,
+          facing: dir,
+          expression: r === 0 ? 'hyped' : 'bliss',
+          beachProp: 'none',
+          noMusicNote: true,
+          noShadow: true,
+        });
+        drawTopsidePerson(ctx, splashX, surfY + scale * (1.76 - rise * 0.42) + bobWave, scale * 0.90, timeSec, bobSpec);
+        ctx.restore();
+      }
+
       // Giant multi-ring cannonball shockwaves
       for (let k = 0; k < 3; k++) {
-        const rt = clamp((spT - k * 0.12) / 0.86, 0, 1);
+        const rt = clamp((spT - k * 0.10) / 0.82, 0, 1);
         if (rt <= 0 || rt >= 1) continue;
         const ease = 1 - Math.pow(1 - rt, 2.2);
         ctx.strokeStyle = k === 1
           ? `rgba(103, 232, 249, ${((1 - rt) * 0.85).toFixed(3)})`
           : `rgba(240, 249, 255, ${((1 - rt) * 0.95).toFixed(3)})`;
-        ctx.lineWidth = Math.max(1.5, scale * (0.11 - k * 0.022) * (1 - rt * 0.45));
+        ctx.lineWidth = Math.max(1.5, scale * (0.10 - k * 0.02) * (1 - rt * 0.45));
         ctx.beginPath();
-        ctx.ellipse(splashX, surfY + scale * 0.05, scale * (0.45 + ease * (2.35 - k * 0.28)), scale * (0.12 + ease * 0.16), 0, 0, Math.PI * 2);
+        ctx.ellipse(splashX, surfY + scale * 0.05, scale * (0.42 + ease * (2.05 - k * 0.24)), scale * (0.11 + ease * 0.14), 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       // Towering whitewater geyser plume!
-      const surgeH = Math.sin(clamp(spT / 0.82, 0, 1) * Math.PI) * scale * 2.55;
-      const surgeW = scale * (0.52 + smoother(spT) * 1.15);
+      const surgeH = Math.sin(clamp(spT / 0.65, 0, 1) * Math.PI) * scale * 2.35;
+      const surgeW = scale * (0.48 + smoother(Math.min(1, spT * 1.25)) * 1.02);
       if (surgeH > 2) {
-        ctx.fillStyle = `rgba(224, 242, 254, ${(fade * 0.72).toFixed(3)})`;
+        ctx.fillStyle = `rgba(224, 242, 254, ${(fade * 0.78).toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(splashX - surgeW, surfY + scale * 0.05);
         ctx.quadraticCurveTo(splashX - surgeW * 0.52, surfY - surgeH * 1.05, splashX - surgeW * 0.16, surfY - surgeH * 0.46);
@@ -8206,21 +8317,28 @@ export function drawSquadCannonballEvent(ctx, startX, edgeX, deckY, surfY, dir, 
       // Ballistic spray droplets
       const dtSec = tMem - tAirEnd;
       const grav = scale * 8.4;
-      for (let d = 0; d < 14; d++) {
-        const frac = (d / 13) * 2 - 1;
-        const vx = frac * scale * (2.4 + (d % 3) * 0.48);
-        const vy0 = -scale * (4.1 + (1 - Math.abs(frac)) * 1.8 + (d % 2) * 0.45);
+      for (let d = 0; d < 12; d++) {
+        const frac = (d / 11) * 2 - 1;
+        const vx = frac * scale * (2.15 + (d % 3) * 0.44);
+        const vy0 = -scale * (3.85 + (1 - Math.abs(frac)) * 1.65 + (d % 2) * 0.42);
         const dx = splashX + vx * dtSec;
         const dy = surfY + vy0 * dtSec + 0.5 * grav * dtSec * dtSec;
-        if (dy > surfY + scale * 0.12) continue;
+        if (dy > surfY + scale * 0.10) continue;
         ctx.fillStyle = d % 2 === 0
           ? `rgba(255, 255, 255, ${(fade * 0.94).toFixed(3)})`
           : `rgba(125, 211, 252, ${(fade * 0.86).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(dx, dy, Math.max(1.8, scale * 0.13 * Math.max(0.25, fade)), 0, Math.PI * 2);
+        ctx.arc(dx, dy, Math.max(1.8, scale * 0.12 * Math.max(0.25, fade)), 0, Math.PI * 2);
         ctx.fill();
       }
     }
+  }
+
+  // Draw CANNONBALL! badge LAST (on top of all divers!) and clamped cleanly inside canvas!
+  if (showBanner) {
+    const safeX = canvasW > 140 ? clamp(bannerX, 74, canvasW - 74) : bannerX;
+    const safeY = Math.max(26, bannerY);
+    drawAvatarYouBadge(ctx, safeX, safeY, scale, bannerText);
   }
   ctx.restore();
   return true;

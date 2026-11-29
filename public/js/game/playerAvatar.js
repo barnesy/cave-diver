@@ -884,31 +884,32 @@ export function getAvatarDiveLaunchState(nowSec = _nowSec()) {
   };
 }
 
-// ── Squad Cannonball Flip Event (v316) ──
+// ── Squad Cannonball Flip Event (v316/v321) ──
 const _cannonballState = {
   triggeredAt: -99,
   levelId: '',
   squad: [],
-  duration: 3.9,
+  duration: 4.2,
   seq: 0,
 };
 
 /**
- * Launch your custom avatar + active squadmates into a synchronized tucked cannonball flip off
- * the dock or dive boat stern with a massive splash plume!
+ * Launch your custom avatar + active squadmates (or 2 beach-crew buddies when solo!) into a
+ * synchronized tucked cannonball flip off the dock or dive boat stern with a massive splash plume!
  */
 export function triggerSquadCannonball(levelId = '', squad = []) {
   _jumpState.triggeredAt = -99;
   _launchState.triggeredAt = -99;
   _cannonballState.triggeredAt = _nowSec();
   _cannonballState.levelId = String(levelId || '');
-  _cannonballState.squad = Array.isArray(squad)
-    ? squad.slice(0, 3).map((m, idx) => ({
-        id: m?.id || `cb-${idx}`,
-        name: m?.name || `Buddy ${idx + 1}`,
-        avatar: buildSquadMemberAvatar(m, idx),
-      }))
-    : [];
+  const crewInput = Array.isArray(squad) && squad.length > 0
+    ? squad
+    : [{ id: 'crew-kai', name: 'Kai' }, { id: 'crew-maya', name: 'Maya' }];
+  _cannonballState.squad = crewInput.slice(0, 2).map((m, idx) => ({
+    id: m?.id || `cb-${idx}`,
+    name: m?.name || `Buddy ${idx + 1}`,
+    avatar: buildSquadMemberAvatar(m, idx),
+  }));
   _cannonballState.seq += 1;
   return _cannonballState.seq;
 }

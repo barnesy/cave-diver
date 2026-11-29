@@ -15616,3 +15616,44 @@ test('v320 Avatar Builder audit fixes: tapered male hairlines, bearded mouth cut
   assert.ok(ctrlSrc.includes('0.299 * r + 0.587 * g + 0.114 * b'), 'Skin slider thumb must sync to active skin color luminance');
   assert.ok(ctrlSrc.includes('tabScrollEl.scrollTop = 0'), 'Switching Avatar Studio tabs must reset scroll to top');
 });
+
+test('v321 Group Cannonball playtest fixes: solo crew fallback, tucked cannonball-tuck pose, waiting dock queue, water plunge & bob-up', async () => {
+  const avMod = await import('../public/js/game/playerAvatar.js');
+  const topMod = await import('../public/js/game/renderers/topsidePeopleRenderer.js');
+
+  // Solo Squad Cannonball auto-populates 2 friendly beach crew buddies and lasts 4.2s
+  avMod.triggerSquadCannonball('cenote-el-abismo', []);
+  const cbSt = avMod.getSquadCannonballState();
+  assert.equal(cbSt.active, true);
+  assert.equal(cbSt.duration, 4.2);
+  assert.equal(cbSt.squad.length, 2, 'Solo Squad Cannonball must spawn 2 beach-crew buddies for a true 3-diver group flip');
+
+  // Render every phase of Group Cannonball (queue, run, tucked flip, water entry, splash & bob-up) in both dir=+1 and dir=-1
+  let ops = 0;
+  const mockCtx = {
+    canvas: { width: 460, height: 440 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, clip() {}, clearRect() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {},
+    fill() { ops++; }, stroke() { ops++; }, fillRect() { ops++; }, strokeRect() { ops++; }, fillText() { ops++; },
+    measureText() { return { width: 64 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+  const avWithProp = avMod.normalizePlayerAvatar({ configured: true, gender: 'female', beachProp: 'surfboard', expression: 'hyped' });
+  const squad = [{ id: 'b1', name: 'Kai' }, { id: 'b2', name: 'Maya' }];
+  for (const dir of [1, -1]) {
+    for (const t of [0.1, 0.55, 1.05, 1.48, 1.95, 2.65, 3.55]) {
+      assert.equal(
+        topMod.drawSquadCannonballEvent(mockCtx, dir > 0 ? 84 : 376, dir > 0 ? 240 : 220, 320, 348, dir, 54, 1.0 + t, {
+          forcedElapsed: t,
+          avatar: avWithProp,
+          squad,
+        }),
+        true
+      );
+    }
+  }
+  assert.ok(ops > 1000);
+});
