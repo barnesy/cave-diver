@@ -53,7 +53,6 @@ import {
   getActivePlayerAvatar,
   getHomeDockAvatarDance,
   cycleHomeDockAvatarDance,
-  cycleTopsideTimeOfDay,
   getTopsideLightingProfile,
 } from './game/playerAvatar.js';
 import { drawStagingBeachAvatar } from './game/renderers/topsidePeopleRenderer.js';
@@ -593,7 +592,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=316',
+  mapRasterUrl: './assets/map-expedition.jpg?v=317',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -2407,7 +2406,7 @@ const {
   applyProceduralLevelToMenu,
 } = sandboxCtrl;
 
-// === Multi-Dive Expedition Campaigns & Repetitive Surface Intervals (v160 / modularized v316) ===
+// === Multi-Dive Expedition Campaigns & Repetitive Surface Intervals (v160 / modularized v317) ===
 const debriefHighlightPillsEl = document.getElementById('debrief-highlight-pills');
 const debriefCampaignBoxEl = document.getElementById('debrief-campaign-box');
 let activeCampaignRun = null;
@@ -2458,40 +2457,23 @@ const playTopsideJumpAudio = () => {
     }, 1450);
   } catch {}
 };
-const triggerHomeDeckDanceSwitch = () => {
-  const nextDance = cycleHomeDockAvatarDance();
+const triggerHomeDeckDanceSwitch = (explicitDanceId = null) => {
+  const nextDance = cycleHomeDockAvatarDance(explicitDanceId);
   if (lan?.roomCode) lan.setPlayerStatus({ dockDance: nextDance.id });
   triggerTopsideHype(renderer, 'splashdown', 1.0, activeLevel?.spawnX || 0, 0);
   try { audio.playCrowdCheer?.(0.65); } catch {}
   showToast?.(`💃 Dock Dance: ${nextDance.label}`, 1.8);
 };
-screenMenu?.addEventListener('click', (e) => {
-  if (mode !== 'menu' || e.target !== screenMenu) return;
-  triggerHomeDeckDanceSwitch();
-});
-document.getElementById('btn-home-dock-dance')?.addEventListener('click', () => {
-  setHomeMenuOpen(false);
-  triggerHomeDeckDanceSwitch();
-});
-document.getElementById('btn-home-cannonball')?.addEventListener('click', () => {
-  setHomeMenuOpen(false);
+const triggerHomeDeckCannonball = () => {
   const sq = (lan?.room?.players || []).filter((p) => p && p.id !== lan.clientId);
   triggerSquadCannonball(activeLevel?.id || '', sq);
   triggerTopsideHype(renderer, 'splashdown', 1.0, activeLevel?.spawnX || 0, 0);
   playTopsideJumpAudio();
   showToast?.('💦 CANNONBALL!! Squad incoming!', 2.2);
-});
-const homeLightLbl = document.getElementById('home-lighting-label');
-const syncHomeLightLbl = () => {
-  if (!homeLightLbl) return;
-  const lp = getTopsideLightingProfile();
-  homeLightLbl.textContent = `${lp.icon} Lighting: ${lp.label.split(' ')[0]}`;
 };
-syncHomeLightLbl();
-document.getElementById('btn-home-lighting')?.addEventListener('click', () => {
-  const next = cycleTopsideTimeOfDay();
-  syncHomeLightLbl();
-  showToast?.(`${next.icon} Topside Lighting: ${next.label}`, 1.9);
+screenMenu?.addEventListener('click', (e) => {
+  if (mode !== 'menu' || e.target !== screenMenu) return;
+  triggerHomeDeckDanceSwitch();
 });
 
 const victoryPhotoCtrl = createVictoryPhotoController({
@@ -2510,9 +2492,13 @@ const avatarCreatorCtrl = createAvatarCreatorController({
   showToast,
   getActiveLevelId: () => activeLevel?.id,
   onPlayJumpSfx: playTopsideJumpAudio,
+  onDanceChanged: (danceId) => {
+    if (lan?.roomCode) lan.setPlayerStatus({ dockDance: danceId });
+  },
+  onLaunchCannonball: triggerHomeDeckCannonball,
   onAvatarSaved: (saved) => {
     if (lan.room) {
-      lan.setPlayerStatus({ livery: liveryWorkshop.getActiveRigLivery(), crewRoleId: activeCrewRoleId, avatar: saved });
+      lan.setPlayerStatus({ livery: liveryWorkshop.getActiveRigLivery(), crewRoleId: activeCrewRoleId, avatar: saved, dockDance: getHomeDockAvatarDance() });
     }
   },
 });
@@ -4088,7 +4074,7 @@ async function selectAndLoadLevel(chosenId, { focusMap = true } = {}) {
   if (leaderboardPanel && !leaderboardPanel.hidden && lbFilterLevelId !== 'overall') {
     refreshMenuLeaderboard();
   }
-  // v316 Live Biome Preview behind Borderless Home Screen: instant swap if cached, or debounced silent bake after 380ms
+  // v317 Live Biome Preview behind Borderless Home Screen: instant swap if cached, or debounced silent bake after 380ms
   const triggerBiomeSwapPulse = () => {
     if (!canvas) return;
     canvas.classList.remove('biome-swap');
@@ -5659,7 +5645,7 @@ lan.on('room_update', async (room) => {
   lanRoomBox.hidden = false;
   if (lanSetupControls) lanSetupControls.hidden = true;
   if (lanRoomsSection) lanRoomsSection.hidden = true;
-  // Sync custom rig livery, avatar & Crew Specialty Role into Co-op Lobby immediately (v213/v214/v316)
+  // Sync custom rig livery, avatar & Crew Specialty Role into Co-op Lobby immediately (v213/v214/v317)
   const myLiv = liveryWorkshop.getActiveRigLivery();
   const myAv = getActivePlayerAvatar();
   const myLivJson = JSON.stringify({ l: myLiv || {}, r: activeCrewRoleId, a: myAv || {} });
@@ -6884,7 +6870,7 @@ function stepSimulation(dt) {
     dt,
   });
 
-  // v316 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
+  // v317 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
   const isCalmNominalCruise =
     !compactHudEnabled &&
     !session.endedState &&
@@ -7453,7 +7439,7 @@ async function bootGame() {
   initGitHubAuth();
   requestAnimationFrame(frame);
 
-  // v316 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
+  // v317 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
   try {
     const qs = new URLSearchParams(location.search || '');
     if (qs.get('codexTrial') === '1' && !INITIAL_ROOM_CODE) {

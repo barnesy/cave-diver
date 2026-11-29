@@ -134,20 +134,21 @@ export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
   } else {
     const sunX = w * 0.78;
     const sunY = lightProf.id === 'sunset' ? h * 0.38 : h * 0.24;
+    const sunR = h * 0.085;
     ctx.fillStyle = lightProf.sunGlow;
     ctx.beginPath();
     ctx.arc(sunX, sunY, h * 0.18, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = lightProf.sunColor;
     ctx.beginPath();
-    ctx.arc(sunX, sunY, h * 0.085, 0, Math.PI * 2);
-    ctx.fill();
     if (lightProf.id === 'night') {
-      ctx.fillStyle = lightProf.skyStops[1];
-      ctx.beginPath();
-      ctx.arc(sunX + h * 0.032, sunY - h * 0.016, h * 0.068, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(sunX, sunY, sunR, 0.45 * Math.PI, 1.55 * Math.PI, false);
+      ctx.arc(sunX + sunR * 0.42, sunY, sunR * 0.86, 1.42 * Math.PI, 0.58 * Math.PI, true);
+      ctx.closePath();
+    } else {
+      ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
     }
+    ctx.fill();
   }
 
   // 2. Shimmering Horizon Water

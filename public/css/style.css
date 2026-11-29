@@ -16506,20 +16506,28 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
 }
 
 .avatar-creator-card {
-  max-width: 960px;
-  width: min(95vw, 960px);
+  max-width: 980px;
+  width: min(95vw, 980px);
+  max-height: min(90vh, 720px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .avatar-creator-layout {
   display: grid;
-  grid-template-columns: minmax(360px, 460px) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-  margin-top: 12px;
+  grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+  margin-top: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 .avatar-preview-col {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-height: 0;
 }
 .avatar-preview-stage {
   border-radius: 16px;
@@ -16527,6 +16535,9 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   border: 1px solid rgba(56, 189, 248, 0.38);
   background: #0c4a6e;
   box-shadow: 0 14px 34px rgba(2, 6, 23, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 .avatar-preview-stage canvas {
   display: block;
@@ -16544,7 +16555,7 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
 .avatar-preview-btns {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 .av-seg-group {
@@ -16573,7 +16584,54 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
 .avatar-controls-col {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+.av-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.av-tab {
+  padding: 8px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(15, 23, 42, 0.78);
+  color: #94a3b8;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+.av-tab.active {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.24);
+  color: #f0f9ff;
+}
+.av-tab-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.av-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.av-tab-panel[hidden] {
+  display: none !important;
+}
+.av-stage-action-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.av-stage-action-row .btn {
+  flex: 1 1 180px;
 }
 .av-field {
   display: flex;
@@ -16845,19 +16903,68 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   flex: 0 0 auto;
 }
 .av-actions {
-  margin-top: 4px;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  flex: 0 0 auto;
 }
 .av-actions .btn {
   width: 100%;
 }
 @media (max-width: 760px) {
+  .avatar-creator-card {
+    max-height: 92vh;
+  }
   .avatar-creator-layout {
     grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .avatar-preview-stage {
+    width: fit-content;
+    margin: 0 auto;
+    background: transparent;
   }
   .avatar-preview-stage canvas {
-    aspect-ratio: 460 / 340;
+    width: auto;
+    max-width: 100%;
+    height: min(226px, 27vh);
+    aspect-ratio: 460 / 440;
+  }
+  .av-tab {
+    font-size: 0.65rem;
+    padding: 7px 3px;
+  }
+  .av-field-pair {
+    grid-template-columns: 1fr;
   }
   .av-swim-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* v317 3x3 Balanced Signal & Underwater Emote Wheel (9 items: 6 signals + Shaka/Peace/Spin) */
+.signal-wheel {
+  width: min(468px, calc(100vw - 24px));
+  bottom: 108px;
+  max-height: calc(100vh - 136px);
+  overflow-y: auto;
+}
+.signal-wheel-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.signal-wheel-btn {
+  padding: 7px 8px;
+}
+@media (max-width: 540px) {
+  .signal-wheel-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .signal-wheel-btn strong {
+    font-size: 0.72rem;
+  }
+  .signal-wheel-btn span {
+    font-size: 0.58rem;
   }
 }

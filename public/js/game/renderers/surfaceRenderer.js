@@ -188,11 +188,12 @@ export const surfaceRendererMethods = {
           ctx.arc(sx, sy, (si % 4 === 0) ? 1.85 : 1.1, 0, Math.PI * 2);
           ctx.fill();
         }
-        // Luminous crescent moon for Starlight Night Party!
+        // Pure geometric luminous crescent moon for Starlight Night Party!
         if (lightProf.id === 'night') {
           const moonX = cw * 0.76 - parallaxCam * 0.02 * scale;
           const moonY = Math.max(28, Math.min(horizonY - 2.6 * scale, skyBotY * 0.24));
-          ctx.globalAlpha = 0.26;
+          const moonR = Math.max(10, 0.78 * scale);
+          ctx.globalAlpha = 0.24;
           ctx.fillStyle = '#bae6fd';
           ctx.beginPath();
           ctx.arc(moonX, moonY, Math.max(18, 1.8 * scale), 0, Math.PI * 2);
@@ -200,11 +201,9 @@ export const surfaceRendererMethods = {
           ctx.globalAlpha = 0.96;
           ctx.fillStyle = '#f8fafc';
           ctx.beginPath();
-          ctx.arc(moonX, moonY, Math.max(10, 0.78 * scale), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#0f172a';
-          ctx.beginPath();
-          ctx.arc(moonX + Math.max(3.5, 0.26 * scale), moonY - Math.max(1.5, 0.12 * scale), Math.max(8, 0.64 * scale), 0, Math.PI * 2);
+          ctx.arc(moonX, moonY, moonR, 0.45 * Math.PI, 1.55 * Math.PI, false);
+          ctx.arc(moonX + moonR * 0.42, moonY, moonR * 0.86, 1.42 * Math.PI, 0.58 * Math.PI, true);
+          ctx.closePath();
           ctx.fill();
         }
       }

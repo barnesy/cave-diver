@@ -15375,3 +15375,15 @@ test('v316 all 4 pillars: Avatar Wardrobe/Face Studio, Squad Cannonball & Beach 
   }
   assert.ok(ops > 500);
 });
+
+test('v317 consolidated tabbed Avatar & Beach Studio keeps Home Menu uncluttered and includes Face/Swim/Beach tabs + 3x3 Signal Wheel', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/css/style.css', import.meta.url), 'utf8');
+  assert.ok(html.includes('data-av-tab="face"') && html.includes('data-av-tab="swim"') && html.includes('data-av-tab="stage"'));
+  assert.ok(html.includes('id="avatar-lighting-pills"') && html.includes('id="avatar-dance-pills"') && html.includes('id="btn-avatar-dock-cannonball"'));
+  assert.equal(html.includes('id="btn-home-dock-dance"'), false, 'Dock dance must live inside Avatar Studio, not clutter Home Menu');
+  assert.equal(html.includes('id="btn-home-cannonball"'), false, 'Cannonball must live inside Avatar Studio, not clutter Home Menu');
+  assert.equal(html.includes('id="btn-home-lighting"'), false, 'Lighting must live inside Avatar Studio, not clutter Home Menu');
+  assert.ok(css.includes('grid-template-columns: repeat(3, minmax(0, 1fr));'), 'Signal Wheel must use balanced 3x3 grid for 9 items');
+});

@@ -23,6 +23,8 @@ import {
   AVATAR_FEMALE_TOP_STYLES,
   AVATAR_FEMALE_SWIMS,
   AVATAR_MALE_SWIMS,
+  HOME_DOCK_DANCES,
+  TOPSIDE_TIME_PRESETS,
   loadPlayerAvatar,
   savePlayerAvatar,
   loadSavedAvatarOutfits,
@@ -35,11 +37,18 @@ import {
   sampleSkinToneSpectrum,
   buildTopsideSpecFromAvatar,
   triggerAvatarSiteJump,
+  getHomeDockAvatarDance,
+  cycleHomeDockAvatarDance,
+  getTopsideTimeOfDay,
+  setTopsideTimeOfDay,
+  cycleTopsideTimeOfDay,
   getTopsideLightingProfile,
 } from '../game/playerAvatar.js';
 import {
   drawTopsidePerson,
   drawPlayerAvatarSiteJump,
+  drawSquadCannonballEvent,
+  drawFestiveStringLights,
   drawBeachUmbrella,
 } from '../game/renderers/topsidePeopleRenderer.js';
 
@@ -49,14 +58,20 @@ export function createAvatarCreatorController({
   getActiveLevelId = () => '',
   onAvatarSaved = null,
   onPlayJumpSfx = null,
+  onDanceChanged = null,
+  onLaunchCannonball = null,
 } = {}) {
   const modalEl = document.getElementById('avatar-creator-modal');
   const closeBtn = document.getElementById('btn-avatar-creator-close');
   const saveBtn = document.getElementById('btn-avatar-creator-save');
   const jumpTestBtn = document.getElementById('btn-avatar-test-jump');
-  const cycleDanceBtn = document.getElementById('btn-avatar-cycle-dance');
+  const cannonTestBtn = document.getElementById('btn-avatar-test-cannonball');
+  const dockCannonBtn = document.getElementById('btn-avatar-dock-cannonball');
+  const lightingBtn = document.getElementById('btn-avatar-lighting');
   const previewCanvas = document.getElementById('avatar-creator-canvas');
   const viewBtns = Array.from(document.querySelectorAll('[data-avatar-view]'));
+  const tabBtns = Array.from(document.querySelectorAll('[data-av-tab]'));
+  const tabPanels = Array.from(document.querySelectorAll('[data-av-panel]'));
   const genderBtns = Array.from(document.querySelectorAll('[data-avatar-gender]'));
   const bodyHost = document.getElementById('avatar-body-pills');
   const skinHost = document.getElementById('avatar-skin-swatches');
@@ -81,26 +96,19 @@ export function createAvatarCreatorController({
   const swimAccentPicker = document.getElementById('avatar-swim-accent-picker');
   const swimHost = document.getElementById('avatar-swim-swatches');
   const patternHost = document.getElementById('avatar-pattern-pills');
+  const lightingHost = document.getElementById('avatar-lighting-pills');
+  const danceHost = document.getElementById('avatar-dance-pills');
 
   const firstPlayStrip = document.getElementById('first-play-avatar-strip');
   const firstPlayMiniCanvas = document.getElementById('first-play-avatar-mini');
   const menuOpenBtn = document.getElementById('btn-home-open-avatar');
 
-  const PREVIEW_DANCES = [
-    { id: 'kpop-hip-sway', label: '✨ K-Pop Sway' },
-    { id: 'kpop-point', label: '💜 K-Pop Point' },
-    { id: 'tiktok-wave', label: '🌊 TikTok Wave' },
-    { id: 'tiktok-hip-dip', label: '🔥 Hip Dip' },
-    { id: 'salsa', label: '💃 Salsa' },
-    { id: 'disco', label: '🕺 Disco' },
-    { id: 'twerk', label: '🍑 Twerk' },
-  ];
-
   let draft = loadPlayerAvatar();
   let skinUndertone = 'neutral';
   let previewView = 'front';
-  let previewDanceIdx = 0;
+  let activeTab = 'face';
   let previewJumpStartedAt = -99;
+  let previewCannonStartedAt = -99;
   let rafId = 0;
 
   function renderMiniStripIcon() {
@@ -290,6 +298,36 @@ export function createAvatarCreatorController({
         .map((pat) => `<button type="button" class="av-pill${(draft.swimPattern || 'solid') === pat.id ? ' active' : ''}" data-av-pattern="${pat.id}">${pat.label}</button>`)
         .join('');
     }
+
+    // Active tab switching (Face & Body · Swim & Style · Beach & Moves, v317)
+    for (const tb of tabBtns) {
+      const active = tb.getAttribute('data-av-tab') === activeTab;
+      tb.classList.toggle('active', active);
+      tb.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+    for (const tp of tabPanels) {
+      tp.hidden = tp.getAttribute('data-av-panel') !== activeTab;
+    }
+
+    // Topside & Victory Party Lighting controls inside Avatar Studio (v317)
+    const activeLightId = getTopsideTimeOfDay();
+    const activeLight = getTopsideLightingProfile(activeLightId);
+    if (lightingBtn) {
+      lightingBtn.textContent = `${activeLight.icon} ${activeLight.label.split(' ')[0]}`;
+    }
+    if (lightingHost) {
+      lightingHost.innerHTML = TOPSIDE_TIME_PRESETS
+        .map((lp) => `<button type="button" class="av-pill${activeLightId === lp.id ? ' active' : ''}" data-av-light="${lp.id}">${lp.icon} ${lp.label}</button>`)
+        .join('');
+    }
+
+    // Active Dock & Co-op Dance selector inside Avatar Studio (v317)
+    const activeDanceId = getHomeDockAvatarDance();
+    if (danceHost) {
+      danceHost.innerHTML = HOME_DOCK_DANCES
+        .map((dm) => `<button type="button" class="av-pill${activeDanceId === dm.id ? ' active' : ''}" data-av-dance="${dm.id}">${dm.label}</button>`)
+        .join('');
+    }
   }
 
   function renderPreviewFrame(nowMs) {
@@ -335,21 +373,38 @@ export function createAvatarCreatorController({
         ctx.globalAlpha = 1;
       }
 
-      // Warm golden sun halo OR glowing moon in upper right sky
+      // Warm golden sun halo OR true luminous crescent moon in upper right sky
+      const celX = w * 0.82;
+      const celY = h * 0.17;
+      const celR = Math.min(w, h) * 0.068;
       ctx.fillStyle = lightProf.sunGlow;
       ctx.beginPath();
-      ctx.arc(w * 0.82, h * 0.17, Math.min(w, h) * 0.14, 0, Math.PI * 2);
+      ctx.arc(celX, celY, Math.min(w, h) * 0.14, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = lightProf.sunColor;
       ctx.beginPath();
-      ctx.arc(w * 0.82, h * 0.17, Math.min(w, h) * 0.068, 0, Math.PI * 2);
+      if (lightProf.id === 'night') {
+        // Pure geometric crescent moon (zero dark cutout smudge over halo!)
+        ctx.arc(celX, celY, celR, 0.45 * Math.PI, 1.55 * Math.PI, false);
+        ctx.arc(celX + celR * 0.42, celY, celR * 0.86, 1.42 * Math.PI, 0.58 * Math.PI, true);
+        ctx.closePath();
+      } else {
+        ctx.arc(celX, celY, celR, 0, Math.PI * 2);
+      }
       ctx.fill();
+
+      // Festive overhead beach party string lights (glow intensifies at Sunset & Starlight Night!)
+      drawFestiveStringLights(ctx, 10, h * 0.08, w - 10, h * 0.11, 32, t, 0.35);
 
       const sea = ctx.createLinearGradient(0, waterY, 0, h);
       sea.addColorStop(0, '#06b6d4');
       sea.addColorStop(1, '#0e7490');
       ctx.fillStyle = sea;
       ctx.fillRect(0, waterY, w, h - waterY);
+      if (lightProf.waterTint) {
+        ctx.fillStyle = lightProf.waterTint;
+        ctx.fillRect(0, waterY, w, h - waterY);
+      }
 
       // Gentle sunlit water ripples
       ctx.strokeStyle = 'rgba(224, 242, 254, 0.38)';
@@ -376,10 +431,16 @@ export function createAvatarCreatorController({
       // Hyper-real beach umbrella planted at far left of dock
       drawBeachUmbrella(ctx, 56, dockY - 5, 58, 0, -0.08);
 
-      // Either play the fluid 4.0s Jump-In choreography OR showcase the larger dancing avatar!
+      // Play Squad Cannonball flip, OR Jump-In choreography, OR live dancing avatar!
+      const cannonElapsed = t - previewCannonStartedAt;
       const jumpElapsed = t - previewJumpStartedAt;
-      const jumping = jumpElapsed >= 0 && jumpElapsed < 4.0;
-      if (jumping) {
+      if (cannonElapsed >= 0 && cannonElapsed < 3.6) {
+        drawSquadCannonballEvent(ctx, 82, dockEndX - 8, dockY - 6, waterY + 4, 1, 56, t, {
+          forcedElapsed: cannonElapsed,
+          avatar: draft,
+          squad: [{ id: 'preview-b1', name: 'Buddy' }],
+        });
+      } else if (jumpElapsed >= 0 && jumpElapsed < 4.0) {
         drawPlayerAvatarSiteJump(ctx, 82, dockEndX - 8, dockY - 6, waterY + 4, 1, 62, t, {
           forcedElapsed: jumpElapsed,
           avatar: draft,
@@ -387,7 +448,7 @@ export function createAvatarCreatorController({
       } else {
         const px = Math.round(dockEndX * 0.58);
         const py = dockY - 6;
-        const danceMove = PREVIEW_DANCES[previewDanceIdx % PREVIEW_DANCES.length]?.id || 'kpop-hip-sway';
+        const danceMove = getHomeDockAvatarDance();
         const spec = buildTopsideSpecFromAvatar(draft, {
           id: 888099,
           role: 'party-dance',
@@ -408,6 +469,7 @@ export function createAvatarCreatorController({
     setHomeMenuOpen?.(false);
     draft = loadPlayerAvatar();
     previewJumpStartedAt = -99;
+    previewCannonStartedAt = -99;
     renderControls();
     modalEl.hidden = false;
     if (!rafId && typeof requestAnimationFrame !== 'undefined') {
@@ -609,15 +671,56 @@ export function createAvatarCreatorController({
     renderControls();
   });
 
-  cycleDanceBtn?.addEventListener('click', () => {
+  for (const tb of tabBtns) {
+    tb.addEventListener('click', () => {
+      activeTab = tb.getAttribute('data-av-tab') || 'face';
+      renderControls();
+    });
+  }
+
+  lightingBtn?.addEventListener('click', () => {
+    const next = cycleTopsideTimeOfDay();
+    renderControls();
+    showToast?.(`${next.icon} Topside Lighting: ${next.label}`, 1.7);
+  });
+
+  lightingHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-light]');
+    if (!b) return;
+    const next = setTopsideTimeOfDay(b.getAttribute('data-av-light'));
+    renderControls();
+    showToast?.(`${next.icon} Topside Lighting: ${next.label}`, 1.7);
+  });
+
+  danceHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-dance]');
+    if (!b) return;
     previewJumpStartedAt = -99;
-    previewDanceIdx = (previewDanceIdx + 1) % PREVIEW_DANCES.length;
-    cycleDanceBtn.textContent = PREVIEW_DANCES[previewDanceIdx].label;
+    previewCannonStartedAt = -99;
+    const picked = cycleHomeDockAvatarDance(b.getAttribute('data-av-dance'));
+    onDanceChanged?.(picked.id);
+    renderControls();
+    showToast?.(`💃 Active Dock Dance: ${picked.label}`, 1.6);
   });
 
   jumpTestBtn?.addEventListener('click', () => {
+    previewCannonStartedAt = -99;
     previewJumpStartedAt = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
     onPlayJumpSfx?.();
+  });
+
+  cannonTestBtn?.addEventListener('click', () => {
+    previewJumpStartedAt = -99;
+    previewCannonStartedAt = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
+    onPlayJumpSfx?.();
+  });
+
+  dockCannonBtn?.addEventListener('click', () => {
+    const saved = savePlayerAvatar({ ...draft, configured: true });
+    syncFirstPlayStrip();
+    closeAvatarCreator();
+    onAvatarSaved?.(saved);
+    onLaunchCannonball?.();
   });
 
   saveBtn?.addEventListener('click', () => {
