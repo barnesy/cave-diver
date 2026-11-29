@@ -15755,3 +15755,70 @@ test('v322 Win Screen Graphical Parity & Dive-Connected Victory Stage: 5 biomes,
   assert.ok(sw.includes('./js/game/renderers/victoryStageRenderer.js'));
   assert.ok(mainSrc.includes('skyBackdropImg: renderer?.skyBackdropImg') && mainSrc.includes('collectedItems:'));
 });
+
+test('v323 Fluid Hand/Wrist Kinematics, 9 Expressive Hand Gestures & 6 Iconic Multi-Beat Sequence Dances (24 Total)', async () => {
+  const fs = await import('node:fs');
+  const choreo = await import('../public/js/game/renderers/danceChoreography.js');
+  const topMod = await import('../public/js/game/renderers/topsidePeopleRenderer.js');
+  const avMod = await import('../public/js/game/playerAvatar.js');
+  const vicMod = await import('../public/js/ui/victoryPhotoController.js');
+
+  // 1. 24 total dances including all 6 iconic multi-beat sequences
+  assert.equal(choreo.POPULAR_DANCE_MOVES.length, 24);
+  assert.equal(topMod.POPULAR_DANCE_MOVES.length, 24);
+  assert.equal(vicMod.VICTORY_DANCE_MOVES.length, 24);
+  const newSeqs = ['gangnam', 'thriller', 'vogue', 'renegade', 'charleston', 'griddy'];
+  for (const id of newSeqs) {
+    assert.ok(choreo.POPULAR_DANCE_MOVES.includes(id), `Missing sequence dance ${id}`);
+    assert.ok(avMod.HOME_DOCK_DANCES.some((d) => d.id === id), `HOME_DOCK_DANCES missing ${id}`);
+    assert.ok(vicMod.VICTORY_DANCE_MOVES.some((d) => d.id === id), `VICTORY_DANCE_MOVES missing ${id}`);
+  }
+  assert.equal(choreo.HAND_GESTURE_IDS.length, 9);
+
+  // 2. Fluid elbow-lead / wrist-lag inertia responds smoothly across consecutive frames & produces bounded wrist drag
+  const armPose = {
+    lx0: 100, ly0: 100, lx1: 80, ly1: 120, lx2: 65, ly2: 145,
+    rx0: 140, ry0: 100, rx1: 160, ry1: 120, rx2: 175, ry2: 145,
+  };
+  choreo.applyFluidArmKinematics('v323-test-char', armPose, 'vogue', 1.0, 60);
+  // Rapid upward whip on next frame
+  armPose.lx1 = 70; armPose.ly1 = 75; armPose.lx2 = 50; armPose.ly2 = 40;
+  armPose.rx1 = 170; armPose.ry1 = 75; armPose.rx2 = 190; armPose.ry2 = 40;
+  choreo.applyFluidArmKinematics('v323-test-char', armPose, 'vogue', 1.03, 60);
+  assert.ok(armPose.ly2 > 40 && armPose.ly2 < 145, 'Fluid wrist lag must smoothly interpolate rather than snap instantaneously');
+  assert.ok(Math.abs(armPose.wristDragL) > 0 && Math.abs(armPose.wristDragL) <= 0.52, 'Tangential wrist drag must be active and bounded');
+  assert.ok(armPose.speedL > 0.5, 'Hand speed must be tracked for silk motion-arc wisps');
+
+  // 3. Render all 9 expressive hand gestures + all 6 multi-beat sequences across multiple beats & views cleanly
+  let ops = 0;
+  const mockCtx = {
+    canvas: { width: 400, height: 400 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, clip() {}, clearRect() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {},
+    fill() { ops++; }, stroke() { ops++; }, fillRect() { ops++; }, strokeRect() { ops++; }, fillText() { ops++; },
+    measureText() { return { width: 48 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+  for (const g of choreo.HAND_GESTURE_IDS) {
+    choreo.drawExpressiveHand(mockCtx, 100, 100, 20, -15, 25, 0.10, 64, '#f4cca4', g, 0.25, 1, 90, 108, 3.2);
+  }
+  for (const id of newSeqs) {
+    for (const view of ['front', 'side', 'back']) {
+      for (let t = 0.2; t <= 4.6; t += 1.1) {
+        topMod.drawTopsidePerson(mockCtx, 200, 280, 60, t, {
+          id: 9600, role: 'party-dance', danceMove: id, view, seed: 2, facing: 1,
+        });
+      }
+    }
+  }
+  assert.ok(ops > 2000, `Expected high draw volume across 6 sequence dances & 9 hand gestures (got ${ops})`);
+
+  // 4. Verify PWA importmap & SW precache registration
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  assert.ok(html.includes('./js/game/renderers/danceChoreography.js'));
+  assert.ok(sw.includes('./js/game/renderers/danceChoreography.js'));
+});

@@ -16361,6 +16361,10 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   background: rgba(56, 189, 248, 0.22);
   border-color: rgba(56, 189, 248, 0.6);
 }
+.victory-dance-pill.is-sequence {
+  border-color: rgba(56, 189, 248, 0.48);
+  background: rgba(14, 116, 144, 0.28);
+}
 .victory-dance-pill.active {
   background: linear-gradient(135deg, rgba(236, 72, 153, 0.42), rgba(56, 189, 248, 0.38));
   border-color: rgba(253, 224, 71, 0.85);

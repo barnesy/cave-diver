@@ -199,12 +199,20 @@ export const AVATAR_SWIM_PATTERNS = Object.freeze([
 ]);
 
 export const HOME_DOCK_DANCES = Object.freeze([
+  { id: 'gangnam', label: '🐎 Gangnam' },
+  { id: 'thriller', label: '🧟 Thriller' },
+  { id: 'vogue', label: '💎 Vogue' },
+  { id: 'renegade', label: '👑 Renegade' },
+  { id: 'charleston', label: '🎷 Charleston' },
+  { id: 'griddy', label: '🕶️ Griddy' },
   { id: 'kpop-hip-sway', label: '✨ K-Pop Sway' },
   { id: 'kpop-point', label: '💜 K-Pop Point' },
   { id: 'tiktok-wave', label: '🌊 TikTok Wave' },
   { id: 'tiktok-hip-dip', label: '🔥 Hip Dip' },
   { id: 'salsa', label: '💃 Salsa' },
   { id: 'disco', label: '🕺 Disco' },
+  { id: 'macarena', label: '🎵 Macarena' },
+  { id: 'ymca', label: '🙌 YMCA' },
   { id: 'twerk', label: '🍑 Twerk' },
   { id: 'hula', label: '🌺 Hula' },
 ]);

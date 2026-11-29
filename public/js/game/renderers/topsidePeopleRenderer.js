@@ -33,6 +33,17 @@ import {
   getSquadHighFiveState,
 } from '../beachPartyDock.js';
 import { resolveDiverLiveryPalette } from '../rigLivery.js';
+import {
+  DANCE_CATALOG,
+  POPULAR_DANCE_MOVES,
+  computeSequenceDanceBody,
+  computeSequenceDanceArms,
+  assignClassicDanceHandStyle,
+  applyFluidArmKinematics,
+  drawExpressiveHand,
+} from './danceChoreography.js';
+
+export { DANCE_CATALOG, POPULAR_DANCE_MOVES };
 
 const SKIN_TONES = Object.freeze([
   '#f4cca4',
@@ -193,29 +204,15 @@ export const MALE_HAIR_STYLES = Object.freeze([
  */
 export const FEMALE_BUST_SIZES = Object.freeze([0.74, 0.85, 0.95, 1.05, 1.14]);
 
-/**
- * 18 unmistakable, lively popular dance moves (including modern K-Pop & TikTok fluid dances!).
- */
-export const POPULAR_DANCE_MOVES = Object.freeze([
-  'kpop-hip-sway',  // Silky K-Pop S-line hip roll, shoulder pop & graceful hair-flip / heart-frame hands
-  'kpop-point',     // Crisp K-Pop double hip-pop, fluid waist wave & diagonal point + overhead wrist sweep
-  'tiktok-wave',    // Viral TikTok hypnotic head -> chest -> waist -> hip -> knee full-body S-wave
-  'tiktok-hip-dip', // Viral TikTok syncopated hip drop, shoulder shimmy & sweeping overhead arm flow
-  'floss',          // Iconic alternating hip pop + fast opposite arm swings
-  'twerk',          // Curvy low squat booty-pop / hip drop bounce
-  'dab',            // Signature diagonal arm shoot + elbow face dip
-  'disco',          // Saturday Night Fever diagonal sky-point + hip sway
-  'salsa',          // Lush figure-8 hip sway + graceful overhead arm
-  'running-man',    // High-knee shuffle stomp + grounded slide & pumping elbows
-  'body-roll',      // Undulating head-shoulder-waist-hip wave + sweeping hands
-  'ymca',           // Festival jump cycling Y - M - C - A arms!
-  'moonwalk',       // Smooth side-profile heel-pop & backward gliding stride!
-  'shuffle',        // Energetic Melbourne shuffle heel-toe scissor steps + crisp arm bounce!
-  'robot',          // Snappy quantized mechanical 90-degree pose locks with micro-snap!
-  'hula',           // Tropical island figure-8 hip sway + synchronized flowing wave hands!
-  'macarena',       // Classic 6-beat cycle: hands out -> cross -> head -> hips -> hop!
-  'air-guitar',     // Rock-out power stance, headbanging groove & shredding hands!
-]);
+// `POPULAR_DANCE_MOVES` & `DANCE_CATALOG` (24 dances including 6 iconic multi-beat sequences)
+// are imported & re-exported from `./danceChoreography.js` (v323).
+
+// Zero-allocation scratch output for sequence-dance body kinematics
+const _seqBodyOut = {
+  bounceY: 0, hipShiftX: 0, chestShiftX: 0, squatDrop: 0, shTilt: 0,
+  headTiltX: 0, headNodY: 0, lFootX: 0, rFootX: 0, lFootY: 0, rFootY: 0,
+  useWideKnees: false,
+};
 
 // Bounded per-character secondary-motion spring-damper state pool (zero GC churn, auto-pruned)
 const _bouncePool = new Map();
@@ -1606,7 +1603,8 @@ export function resolveTopsidePersonView(spec = {}) {
   if (move === 'running-man' || move === 'body-roll' || move === 'moonwalk' || move === 'tiktok-wave') return seed % 3 === 0 ? 'front' : 'side';
   if (move === 'kpop-hip-sway' || move === 'tiktok-hip-dip') return seed % 3 === 0 ? 'back' : 'front';
   if (move === 'kpop-point') return seed % 3 === 0 ? 'side' : 'front';
-  if (move === 'macarena') return 'front';
+  if (move === 'macarena' || move === 'vogue' || move === 'renegade' || move === 'charleston') return 'front';
+  if (move === 'gangnam' || move === 'thriller' || move === 'griddy') return seed % 4 === 0 ? 'side' : 'front';
   if (move === 'air-guitar' || move === 'hula' || move === 'shuffle' || move === 'robot') {
     return seed % 3 === 0 ? 'side' : 'front';
   }
@@ -3765,7 +3763,26 @@ function drawArticulatedLeg(ctx, hx, hy, kx, ky, fx, fy, prof, s, color, drawBar
  * Full rounded deltoid shoulder cap -> natural bicep/tricep upper-arm curve -> smooth rounded elbow ->
  * anatomical curved forearm muscle belly tapering to a refined wrist + proportioned hand!
  */
-function drawArticulatedArm(ctx, sx, sy, ex, ey, hx, hy, armW, s, upperCol, forearmCol = upperCol, handCol = forearmCol) {
+function drawArticulatedArm(
+  ctx,
+  sx,
+  sy,
+  ex,
+  ey,
+  hx,
+  hy,
+  armW,
+  s,
+  upperCol,
+  forearmCol = upperCol,
+  handCol = forearmCol,
+  handGesture = 'graceful',
+  wristFlex = 0,
+  sideSign = 1,
+  trailX = hx,
+  trailY = hy,
+  handSpeed = 0
+) {
   const udx = ex - sx;
   const udy = ey - sy;
   const uLen = Math.hypot(udx, udy) || 1;
@@ -3812,14 +3829,8 @@ function drawArticulatedArm(ctx, sx, sy, ex, ey, hx, hy, armW, s, upperCol, fore
   ctx.closePath();
   ctx.fill();
 
-  // Proportioned sculpted hand aligned naturally with forearm direction
-  const ang = Math.atan2(fdy, fdx);
-  const handLen = armW * 0.68 * s;
-  const handWid = armW * 0.34 * s;
-  ctx.fillStyle = handCol;
-  ctx.beginPath();
-  ctx.ellipse(hx + (fdx / fLen) * handLen * 0.46, hy + (fdy / fLen) * handLen * 0.46, handLen, handWid, ang, 0, Math.PI * 2);
-  ctx.fill();
+  // Articulated wrist + expressive anatomical hand with gesture silhouettes & fluid motion follow-through (v323)!
+  drawExpressiveHand(ctx, hx, hy, fdx, fdy, fLen, armW, s, handCol, handGesture, wristFlex, sideSign, trailX, trailY, handSpeed);
 }
 
 /**
@@ -5671,6 +5682,11 @@ const _armPose = {
   rx0: 0, ry0: 0, rx1: 0, ry1: 0, rx2: 0, ry2: 0,
   backL: false, backR: false,
   toastX: 0, toastY: 0, hasToast: false,
+  handL: 'relaxed', handR: 'relaxed',
+  wristBendL: 0, wristBendR: 0,
+  wristDragL: 0, wristDragR: 0,
+  trailLx: 0, trailLy: 0, trailRx: 0, trailRy: 0,
+  speedL: 0, speedR: 0,
 };
 
 function computePersonArmPose(
@@ -5692,7 +5708,8 @@ function computePersonArmPose(
   lKneeX,
   lKneeY,
   rKneeX,
-  rKneeY
+  rKneeY,
+  charKey = null
 ) {
   const isSideView = view === 'side';
   const isBackView = view === 'back';
@@ -5713,9 +5730,19 @@ function computePersonArmPose(
   _armPose.backL = isSideView;
   _armPose.backR = false;
   _armPose.hasToast = false;
+  _armPose.handL = 'relaxed';
+  _armPose.handR = 'relaxed';
+  _armPose.wristBendL = 0;
+  _armPose.wristBendR = 0;
 
   if (isDance) {
-    if (danceMove === 'kpop-hip-sway') {
+    const handledSequence = computeSequenceDanceArms(
+      danceMove, isSideView, isBackView, timeSec, ph, seed, s, prof,
+      shL, shLY, shR, shRY, chestShiftX, hipShiftX, waistY, hipY, headY, _armPose
+    );
+    if (handledSequence) {
+      // Handled with elbow-lead/wrist-lag keyframes & expressive hand gestures!
+    } else if (danceMove === 'kpop-hip-sway') {
       // Silky K-Pop S-line choreo: one hand glides sensuously along hip curve while the other sweeps overhead hair-flip / frame!
       const sw = Math.sin(timeSec * 4.4 + ph);
       const sw2 = Math.cos(timeSec * 4.4 + ph);
@@ -5931,30 +5958,9 @@ function computePersonArmPose(
       _armPose.rx1 = shR + 0.18 * s; _armPose.ry1 = waistY - 0.02 * s;
       _armPose.rx2 = chestShiftX + 0.05 * s; _armPose.ry2 = waistY + 0.06 * s + strum;
       if (isBackView) { _armPose.backL = true; _armPose.backR = true; }
-    } else {
-      // 'ymca': Y -> M -> C -> A
-      const step = Math.floor(timeSec * 2.1 + seed) % 4;
-      if (step === 0) {
-        _armPose.lx1 = shL - 0.26 * s; _armPose.ly1 = shLY - 0.24 * s;
-        _armPose.lx2 = shL - 0.44 * s; _armPose.ly2 = shLY - 0.48 * s;
-        _armPose.rx1 = shR + 0.26 * s; _armPose.ry1 = shRY - 0.24 * s;
-        _armPose.rx2 = shR + 0.44 * s; _armPose.ry2 = shRY - 0.48 * s;
-      } else if (step === 1) {
-        _armPose.lx1 = shL - 0.28 * s; _armPose.ly1 = headY - 0.06 * s;
-        _armPose.lx2 = chestShiftX - 0.04 * s; _armPose.ly2 = headY - 0.16 * s;
-        _armPose.rx1 = shR + 0.28 * s; _armPose.ry1 = headY - 0.06 * s;
-        _armPose.rx2 = chestShiftX + 0.04 * s; _armPose.ry2 = headY - 0.16 * s;
-      } else if (step === 2) {
-        _armPose.lx1 = shL - 0.24 * s; _armPose.ly1 = shLY + 0.12 * s;
-        _armPose.lx2 = shL - 0.38 * s; _armPose.ly2 = shLY + 0.04 * s;
-        _armPose.rx1 = chestShiftX + 0.05 * s; _armPose.ry1 = headY - 0.28 * s;
-        _armPose.rx2 = shL - 0.24 * s; _armPose.ry2 = headY - 0.24 * s;
-      } else {
-        _armPose.lx1 = shL - 0.16 * s; _armPose.ly1 = headY - 0.14 * s;
-        _armPose.lx2 = chestShiftX; _armPose.ly2 = headY - 0.4 * s;
-        _armPose.rx1 = shR + 0.16 * s; _armPose.ry1 = headY - 0.14 * s;
-        _armPose.rx2 = chestShiftX; _armPose.ry2 = headY - 0.4 * s;
-      }
+    }
+    if (!handledSequence) {
+      assignClassicDanceHandStyle(danceMove, timeSec, ph, _armPose);
     }
   } else if (isToast) {
     const raise = Math.sin(timeSec * 3.4 + ph) * 0.11 * s;
@@ -6030,6 +6036,20 @@ function computePersonArmPose(
   const cR = clampArm(_armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, 1);
   if (cR) {
     _armPose.rx1 = cR.ex; _armPose.ry1 = cR.ey; _armPose.rx2 = cR.hx; _armPose.ry2 = cR.hy;
+  }
+
+  // Real-time elbow-lead / wrist-lag inertia, wrist flexion drag & smooth cross-fade on dance/step switch (v323)!
+  if (isDance && charKey) {
+    applyFluidArmKinematics(charKey, _armPose, danceMove, timeSec, s);
+    const sL = clampArm(_armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, _armPose.lx2, _armPose.ly2, -1);
+    if (sL) { _armPose.lx1 = sL.ex; _armPose.ly1 = sL.ey; _armPose.lx2 = sL.hx; _armPose.ly2 = sL.hy; }
+    const sR = clampArm(_armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, 1);
+    if (sR) { _armPose.rx1 = sR.ex; _armPose.ry1 = sR.ey; _armPose.rx2 = sR.hx; _armPose.ry2 = sR.hy; }
+  } else {
+    _armPose.wristDragL = 0; _armPose.wristDragR = 0;
+    _armPose.trailLx = _armPose.lx2; _armPose.trailLy = _armPose.ly2;
+    _armPose.trailRx = _armPose.rx2; _armPose.trailRy = _armPose.ry2;
+    _armPose.speedL = 0; _armPose.speedR = 0;
   }
 }
 
@@ -6335,7 +6355,17 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     const medCos = Math.cos(timeSec * 5.6 + ph);
     const slow = grooveWave(timeSec * 3.3 + ph);
 
-    if (danceMove === 'kpop-hip-sway') {
+    _seqBodyOut.bounceY = 0; _seqBodyOut.hipShiftX = 0; _seqBodyOut.chestShiftX = 0;
+    _seqBodyOut.squatDrop = 0; _seqBodyOut.shTilt = 0; _seqBodyOut.headTiltX = 0;
+    _seqBodyOut.headNodY = 0; _seqBodyOut.lFootX = lFootX; _seqBodyOut.rFootX = rFootX;
+    _seqBodyOut.lFootY = lFootY; _seqBodyOut.rFootY = rFootY; _seqBodyOut.useWideKnees = false;
+
+    if (computeSequenceDanceBody(danceMove, timeSec, ph, seed, s, _seqBodyOut)) {
+      bounceY = _seqBodyOut.bounceY; hipShiftX = _seqBodyOut.hipShiftX; chestShiftX = _seqBodyOut.chestShiftX;
+      squatDrop = _seqBodyOut.squatDrop; shTilt = _seqBodyOut.shTilt; headTiltX = _seqBodyOut.headTiltX;
+      headNodY = _seqBodyOut.headNodY; lFootX = _seqBodyOut.lFootX; rFootX = _seqBodyOut.rFootX;
+      lFootY = _seqBodyOut.lFootY; rFootY = _seqBodyOut.rFootY; useWideKnees = _seqBodyOut.useWideKnees;
+    } else if (danceMove === 'kpop-hip-sway') {
       // Silky K-Pop S-line figure-8 hip roll + opposite shoulder isolation + sultry knee dip & heel pop!
       const sw = Math.sin(timeSec * 4.4 + ph);
       const sw2 = Math.cos(timeSec * 4.4 + ph);
@@ -6725,13 +6755,15 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   computePersonArmPose(
     view, role, danceMove, timeSec, ph, seed, s, prof,
     chestShiftX, hipShiftX, shoulderY, waistY, hipY, headY, shTilt,
-    lKneeX, lKneeY, rKneeX, rKneeY
+    lKneeX, lKneeY, rKneeX, rKneeY, charKey
   );
+  const wFlexL = (_armPose.wristBendL || 0) + (_armPose.wristDragL || 0);
+  const wFlexR = (_armPose.wristBendR || 0) + (_armPose.wristDragR || 0);
   if (_armPose.backL) {
-    drawArticulatedArm(ctx, _armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, _armPose.lx2, _armPose.ly2, prof.arm, s, backUpperCol, backForeCol, backHandCol);
+    drawArticulatedArm(ctx, _armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, _armPose.lx2, _armPose.ly2, prof.arm, s, backUpperCol, backForeCol, backHandCol, _armPose.handL, wFlexL, -1, _armPose.trailLx, _armPose.trailLy, _armPose.speedL);
   }
   if (_armPose.backR) {
-    drawArticulatedArm(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, prof.arm, s, backUpperCol, backForeCol, backHandCol);
+    drawArticulatedArm(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, prof.arm, s, backUpperCol, backForeCol, backHandCol, _armPose.handR, wFlexR, 1, _armPose.trailRx, _armPose.trailRy, _armPose.speedR);
   }
 
   // Scuba cylinder strapped to back for gear-tank & gear-ready (behind torso in front/side views!)
@@ -7273,10 +7305,10 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
 
   // 4c. Pass 2: Front/Near-Layer Articulated Arms (drawn cleanly OVER torso, BEFORE head/hair!)
   if (!_armPose.backL) {
-    drawArticulatedArm(ctx, _armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, _armPose.lx2, _armPose.ly2, prof.arm, s, upperArmCol, foreArmCol, skin);
+    drawArticulatedArm(ctx, _armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, _armPose.lx2, _armPose.ly2, prof.arm, s, upperArmCol, foreArmCol, skin, _armPose.handL, wFlexL, -1, _armPose.trailLx, _armPose.trailLy, _armPose.speedL);
   }
   if (!_armPose.backR) {
-    drawArticulatedArm(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, prof.arm, s, upperArmCol, foreArmCol, skin);
+    drawArticulatedArm(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, prof.arm, s, upperArmCol, foreArmCol, skin, _armPose.handR, wFlexR, 1, _armPose.trailRx, _armPose.trailRy, _armPose.speedR);
     if (!isGearReady && upperArmCol === skin && spec.skinDetail) {
       drawTopsideBodyTattoo(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, s, spec.skinDetail);
     }

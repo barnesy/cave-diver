@@ -8,7 +8,7 @@
  * the interactive Victory Photo Booth controls + stamped Expedition Polaroid PNG export.
  */
 
-import { POPULAR_DANCE_MOVES } from '../game/renderers/topsidePeopleRenderer.js';
+import { POPULAR_DANCE_MOVES, DANCE_CATALOG } from '../game/renderers/topsidePeopleRenderer.js';
 import {
   renderVictoryPhotoFrame,
   renderVictoryPolaroidCard,
@@ -38,26 +38,7 @@ export {
   resolveVictoryChestSpriteKey,
 };
 
-export const VICTORY_DANCE_MOVES = Object.freeze([
-  { id: 'kpop-hip-sway', icon: '✨', label: 'K-Pop Sway' },
-  { id: 'kpop-point', icon: '💜', label: 'K-Pop Point' },
-  { id: 'tiktok-wave', icon: '🌊', label: 'TikTok Wave' },
-  { id: 'tiktok-hip-dip', icon: '🔥', label: 'Hip Dip' },
-  { id: 'twerk', icon: '🍑', label: 'Twerk' },
-  { id: 'floss', icon: '⚡', label: 'Floss' },
-  { id: 'disco', icon: '🕺', label: 'Disco' },
-  { id: 'salsa', icon: '💃', label: 'Salsa' },
-  { id: 'dab', icon: '😎', label: 'Dab' },
-  { id: 'running-man', icon: '👟', label: 'Run Man' },
-  { id: 'body-roll', icon: '🌀', label: 'Body Roll' },
-  { id: 'ymca', icon: '🙌', label: 'YMCA' },
-  { id: 'moonwalk', icon: '🌙', label: 'Moonwalk' },
-  { id: 'shuffle', icon: '⚡', label: 'Shuffle' },
-  { id: 'robot', icon: '🤖', label: 'Robot' },
-  { id: 'hula', icon: '🌺', label: 'Hula' },
-  { id: 'macarena', icon: '🎵', label: 'Macarena' },
-  { id: 'air-guitar', icon: '🎸', label: 'Air Guitar' },
-]);
+export const VICTORY_DANCE_MOVES = DANCE_CATALOG;
 
 export const VICTORY_MOOD_CYCLE = Object.freeze([
   { id: 'hyped', icon: '🤩', label: 'Hyped' },
@@ -158,7 +139,8 @@ export function createVictoryPhotoController({
     if (!dancesEl || !activeState) return;
     dancesEl.innerHTML = VICTORY_DANCE_MOVES.map((m) => {
       const act = activeState.danceMove === m.id ? ' active' : '';
-      return `<button type="button" class="victory-dance-pill${act}" data-victory-dance="${m.id}" aria-pressed="${act ? 'true' : 'false'}">${m.icon} ${m.label}</button>`;
+      const seq = m.category === 'sequence' ? ' is-sequence' : '';
+      return `<button type="button" class="victory-dance-pill${seq}${act}" data-victory-dance="${m.id}" aria-pressed="${act ? 'true' : 'false'}" title="${m.label} (${m.beats || 8}-count routine)">${m.icon} ${m.label}</button>`;
     }).join('');
     if (syncBtnEl) {
       const synced = activeState.syncCrowd !== false;
