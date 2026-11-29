@@ -15657,3 +15657,101 @@ test('v321 Group Cannonball playtest fixes: solo crew fallback, tucked cannonbal
   }
   assert.ok(ops > 1000);
 });
+
+test('v322 Win Screen Graphical Parity & Dive-Connected Victory Stage: 5 biomes, hyper-real chest tiers, telemetry chips, photo booth UI & Polaroid', async () => {
+  const fs = await import('node:fs');
+  const stageMod = await import('../public/js/game/renderers/victoryStageRenderer.js');
+  const ctrlMod = await import('../public/js/ui/victoryPhotoController.js');
+
+  // Re-export parity from victoryPhotoController.js
+  assert.equal(ctrlMod.renderVictoryPhotoFrame, stageMod.renderVictoryPhotoFrame);
+  assert.equal(ctrlMod.renderVictoryPolaroidCard, stageMod.renderVictoryPolaroidCard);
+  assert.equal(ctrlMod.resolveVictoryChestSpriteKey, stageMod.resolveVictoryChestSpriteKey);
+  assert.equal(ctrlMod.buildVictoryDiveHighlights, stageMod.buildVictoryDiveHighlights);
+  assert.ok(Array.isArray(ctrlMod.VICTORY_MOOD_CYCLE) && ctrlMod.VICTORY_MOOD_CYCLE.length >= 6);
+
+  // Biome & haul-tier hyper-real open chest selector
+  assert.equal(stageMod.resolveVictoryChestSpriteKey('cenote', { boss: { name: 'Leviathan' } }), 'chest-vault-open');
+  assert.equal(stageMod.resolveVictoryChestSpriteKey('wreck', { lootCount: 2 }), 'chest-brass-open');
+  assert.equal(stageMod.resolveVictoryChestSpriteKey('quarry', { lootCount: 2 }), 'gearcache-open');
+  assert.equal(stageMod.resolveVictoryChestSpriteKey('cenote', { lootCount: 2, totalCollectibles: 5 }), 'chest-grotto-open');
+  assert.equal(stageMod.resolveVictoryChestSpriteKey('cenote', { lootCount: 4, totalCollectibles: 4 }), 'chest-vault-open');
+
+  // Dive-connected highlight builder reflects real run accomplishments
+  const highlights = stageMod.buildVictoryDiveHighlights({
+    boss: { name: 'Abyssal Leviathan', trophyName: 'Leviathan Fang', icon: '🐉' },
+    lootCount: 3,
+    totalCollectibles: 4,
+    collectedItems: [{ name: 'Jade Ritual Mask' }],
+    bodyRecovered: true,
+    blackBoxRecovered: true,
+    hatchesOpened: 2,
+    photosTaken: 3,
+    techGear: { ccr: true, dpv: true, sonar: true },
+    smbDeployed: true,
+  });
+  const ids = new Set(highlights.map((h) => h.id));
+  for (const reqId of ['boss', 'relics', 'recovery', 'blackbox', 'hatches', 'photos', 'ccr', 'dpv', 'sonar', 'smb']) {
+    assert.ok(ids.has(reqId), `Expected dive highlight chip "${reqId}"`);
+  }
+
+  // Render all 5 biomes across Midday / Sunset / Starlight + skyBackdropImg + storm rainbow cleanly in Node
+  let ops = 0;
+  const mockCtx = {
+    canvas: { width: 720, height: 310 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, clip() {}, clearRect() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {},
+    fill() { ops++; }, stroke() { ops++; }, fillRect() { ops++; }, strokeRect() { ops++; },
+    fillText() { ops++; }, drawImage() { ops++; },
+    measureText(s) { return { width: String(s || '').length * 6 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+  const fakeSky = { naturalWidth: 1024, naturalHeight: 512 };
+  const biomes = [
+    { id: 'cenote-el-abismo', name: 'Cenote El Abismo', theme: { surfaceStyle: 'yucatan' }, lightingId: 'midday' },
+    { id: 'wreck6_thistlegorm', name: 'SS Thistlegorm', isWreck: true, theme: { surfaceStyle: 'sinai-coast' }, lightingId: 'sunset', weatherId: 'storm' },
+    { id: 'level22_scoresby', name: 'Scoresby Sund', theme: { surfaceStyle: 'greenland-iceberg' }, lightingId: 'midday' },
+    { id: 'grjotagja-rift', name: 'Grjótagjá Rift', theme: { surfaceStyle: 'grjotagja-rift' }, lightingId: 'night' },
+    { id: 'ojamo-mine', name: 'Ojamo Mine', theme: { surfaceStyle: 'nordic-mine' }, lightingId: 'sunset' },
+  ];
+  for (const b of biomes) {
+    stageMod.renderVictoryPhotoFrame(mockCtx, 720, 310, {
+      level: b,
+      score: 18500,
+      grade: 'S+',
+      diverName: 'Chris',
+      squad: [{ name: 'Maya' }, { name: 'Leo' }],
+      lootCount: 3,
+      totalCollectibles: 4,
+      collectedItems: [{ name: 'BSA Motorcycle Badge' }],
+      maxDepthM: 54,
+      diveTimeSec: 392,
+      exploredPct: 92,
+      hatchesOpened: 2,
+      bodyRecovered: b.id === 'grjotagja-rift',
+      techGear: { ccr: true, dpv: true },
+      smbDeployed: true,
+      weatherId: b.weatherId || '',
+      lightingId: b.lightingId,
+      mood: 'hyped',
+      danceMove: 'kpop-hip-sway',
+      skyBackdropImg: fakeSky,
+    }, 1.5);
+  }
+  assert.ok(ops > 800, `Expected rich canvas draw volume across 5 biomes (got ${ops})`);
+
+  // Verify DOM & PWA wiring
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  const mainSrc = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="debrief-victory-canvas" class="victory-photo-canvas" width="720" height="310"'));
+  assert.ok(html.includes('id="btn-debrief-victory-vibe"') && html.includes('id="btn-debrief-victory-mood"'));
+  assert.ok(html.includes('id="btn-debrief-victory-highfive"') && html.includes('id="btn-debrief-victory-volley"'));
+  assert.ok(html.includes('id="debrief-victory-story"'));
+  assert.ok(html.includes('./js/game/renderers/victoryStageRenderer.js'));
+  assert.ok(sw.includes('./js/game/renderers/victoryStageRenderer.js'));
+  assert.ok(mainSrc.includes('skyBackdropImg: renderer?.skyBackdropImg') && mainSrc.includes('collectedItems:'));
+});

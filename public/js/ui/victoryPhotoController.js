@@ -1,25 +1,42 @@
 /**
- * Post-Dive Topside Victory Photo & Emote Dance Floor Controller (v284).
- * Renders a live 60 FPS biome-matched celebratory topside snapshot featuring
- * your diver + AI/Co-op squad in their actual equipped liveries/swimsuits,
- * cheering bouncy topside crowds, boss trophy / treasure pedestal,
- * interactive 8-move dance pose picker, and one-click PNG Polaroid export.
+ * Post-Dive Topside Victory Photo Booth & Emote Dance Floor Controller (v322).
+ *
+ * Delegates rendering to `victoryStageRenderer.js` for true graphical parity with the
+ * live topside world (`skyBackdropImg`, biome hangouts/boats, hyper-real open treasure
+ * chests, beat-synced Boombox & string lights, Scuba Gear Rack, SMB buoy, party raft,
+ * custom Player Avatar with live Mood expression, Squad & Crowd choreography) and wires
+ * the interactive Victory Photo Booth controls + stamped Expedition Polaroid PNG export.
  */
 
-import { drawTopsidePerson, drawFestiveStringLights, POPULAR_DANCE_MOVES } from '../game/renderers/topsidePeopleRenderer.js';
+import { POPULAR_DANCE_MOVES } from '../game/renderers/topsidePeopleRenderer.js';
 import {
-  classifyTopsideBiome,
-  drawBiomeSurfaceHangout,
-  drawPartyDiveBoatEnhancements,
-} from '../game/renderers/topsidePropsRenderer.js';
-import { resolveDiverLiveryPalette } from '../game/rigLivery.js';
-import { getHyperRealSprite } from '../game/hyperRealSprites.js';
+  renderVictoryPhotoFrame,
+  renderVictoryPolaroidCard,
+  buildVictoryDiveHighlights,
+  resolveVictoryChestSpriteKey,
+} from '../game/renderers/victoryStageRenderer.js';
 import {
-  buildTopsideSpecFromAvatar,
-  buildSquadMemberAvatar,
   getTopsideLightingProfile,
   cycleTopsideTimeOfDay,
+  getHomeDockAvatarDance,
+  getActivePlayerAvatar,
 } from '../game/playerAvatar.js';
+import {
+  getBoomboxVibe,
+  cycleBoomboxVibe,
+  triggerSquadHighFive,
+  isBeachBallVolleyActive,
+  startBeachBallVolley,
+  stopBeachBallVolley,
+  spikeBeachBall,
+} from '../game/beachPartyDock.js';
+
+export {
+  renderVictoryPhotoFrame,
+  renderVictoryPolaroidCard,
+  buildVictoryDiveHighlights,
+  resolveVictoryChestSpriteKey,
+};
 
 export const VICTORY_DANCE_MOVES = Object.freeze([
   { id: 'kpop-hip-sway', icon: '✨', label: 'K-Pop Sway' },
@@ -42,415 +59,100 @@ export const VICTORY_DANCE_MOVES = Object.freeze([
   { id: 'air-guitar', icon: '🎸', label: 'Air Guitar' },
 ]);
 
-const BIOME_SKY = Object.freeze({
-  cenote: ['#0ea5e9', '#38bdf8', '#fde68a', '#0891b2'],
-  wreck: ['#0369a1', '#0ea5e9', '#bae6fd', '#0c4a6e'],
-  polar: ['#0f172a', '#1e3a5f', '#67e8f9', '#0e7490'],
-  volcanic: ['#1e1b4b', '#7c2d12', '#fb923c', '#134e4a'],
-  quarry: ['#1e293b', '#334155', '#93c5fd', '#0f4c5c'],
-});
+export const VICTORY_MOOD_CYCLE = Object.freeze([
+  { id: 'hyped', icon: '🤩', label: 'Hyped' },
+  { id: 'bliss', icon: '🥰', label: 'Bliss' },
+  { id: 'smile', icon: '😊', label: 'Smile' },
+  { id: 'smirk', icon: '😎', label: 'Smirk' },
+  { id: 'wink', icon: '😉', label: 'Wink' },
+  { id: 'surprised', icon: '😮', label: 'Whoa' },
+]);
 
-const CONFETTI_COLS = Object.freeze(['#f43f5e', '#facc15', '#38bdf8', '#4ade80', '#c084fc', '#fb923c', '#f472b6']);
+function _escapeHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
-function _liveryToTopsideSpec(livery, fallbackSeed = 0) {
-  const pal = resolveDiverLiveryPalette(livery || null);
-  return {
-    role: 'party-dance',
-    customSwim: {
-      primary: pal.accent || '#fb7185',
-      accent: pal.trim || '#fef08a',
-      style: fallbackSeed % 2 === 0 ? 'bikini' : 'onepiece',
-    },
-    customWet: {
-      suit: pal.suitMid || '#1e293b',
-      trim: pal.trim || '#38bdf8',
-      tank: pal.tankFinish?.mid || '#eab308',
-      fin: pal.finColor || '#38bdf8',
-    },
-    seed: fallbackSeed,
-  };
+function _fmtTime(sec) {
+  const total = Math.max(0, Math.round(Number(sec) || 0));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
 /**
- * Pure 2D Canvas renderer for the live Topside Victory Photo scene.
+ * Interactive DOM controller for the Post-Dive Topside Victory Photo Booth (v322).
  */
-export function renderVictoryPhotoFrame(ctx, w, h, state, timeSec = 0) {
-  if (!ctx || !w || !h) return;
-  const biome = classifyTopsideBiome(state?.level);
-  const sky = BIOME_SKY[biome] || BIOME_SKY.cenote;
-  const waterY = Math.round(h * 0.62);
-  const pierY = Math.round(h * 0.84);
-  const scale = Math.max(24, Math.min(44, h * 0.165));
-  const danceMove = POPULAR_DANCE_MOVES.includes(state?.danceMove) ? state.danceMove : 'twerk';
-  const burstAge = Math.max(0, timeSec - (state?.burstAt || 0));
-  const hypeEnergy = Math.max(0.38, Math.min(1, 0.45 + Math.max(0, 1 - burstAge / 3.2) * 0.55));
-
-  ctx.save();
-
-  // 1. Biome Sky Gradient (with Midday Sun · Golden Sunset · Starlight Party override, v316!)
-  const lightProf = getTopsideLightingProfile(state?.lightingId);
-  const skyGrad = ctx.createLinearGradient?.(0, 0, 0, waterY);
-  if (skyGrad && typeof skyGrad.addColorStop === 'function') {
-    if (lightProf.skyStops) {
-      skyGrad.addColorStop(0, lightProf.skyStops[0]);
-      skyGrad.addColorStop(0.45, lightProf.skyStops[1]);
-      skyGrad.addColorStop(0.82, lightProf.skyStops[2]);
-      skyGrad.addColorStop(1, lightProf.skyStops[3]);
-    } else {
-      skyGrad.addColorStop(0, sky[0]);
-      skyGrad.addColorStop(0.58, sky[1]);
-      skyGrad.addColorStop(1, sky[2]);
-    }
-    ctx.fillStyle = skyGrad;
-  } else {
-    ctx.fillStyle = lightProf.skyStops ? lightProf.skyStops[1] : sky[1];
-  }
-  ctx.fillRect(0, 0, w, waterY);
-
-  if (lightProf.starAlpha > 0.05) {
-    ctx.save();
-    ctx.fillStyle = '#f8fafc';
-    const starCount = lightProf.id === 'night' ? 32 : 12;
-    for (let si = 0; si < starCount; si++) {
-      const sx = (si * 97 + 23) % w;
-      const sy = (si * 31 + 11) % Math.max(18, Math.round(waterY * 0.68));
-      const tw = 0.42 + 0.58 * Math.sin(timeSec * 2.5 + si * 1.7);
-      ctx.globalAlpha = lightProf.starAlpha * tw;
-      ctx.beginPath();
-      ctx.arc(sx, sy, (si % 3 === 0) ? 1.8 : 1.05, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  // Sun halo / Crescent Moon / Polar Aurora ribbon
-  if (biome === 'polar' && lightProf.id === 'midday') {
-    ctx.strokeStyle = 'rgba(74, 222, 128, 0.34)';
-    ctx.lineWidth = Math.max(8, h * 0.06);
-    ctx.beginPath();
-    ctx.moveTo(0, h * 0.18);
-    ctx.bezierCurveTo(w * 0.3, h * 0.06 + Math.sin(timeSec) * 8, w * 0.65, h * 0.28, w, h * 0.12);
-    ctx.stroke();
-  } else {
-    const sunX = w * 0.78;
-    const sunY = lightProf.id === 'sunset' ? h * 0.38 : h * 0.24;
-    const sunR = h * 0.085;
-    ctx.fillStyle = lightProf.sunGlow;
-    ctx.beginPath();
-    ctx.arc(sunX, sunY, h * 0.18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = lightProf.sunColor;
-    ctx.beginPath();
-    if (lightProf.id === 'night') {
-      ctx.arc(sunX, sunY, sunR, 0.45 * Math.PI, 1.55 * Math.PI, false);
-      ctx.arc(sunX + sunR * 0.42, sunY, sunR * 0.86, 1.42 * Math.PI, 0.58 * Math.PI, true);
-      ctx.closePath();
-    } else {
-      ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
-    }
-    ctx.fill();
-  }
-
-  // 2. Shimmering Horizon Water
-  const watGrad = ctx.createLinearGradient?.(0, waterY, 0, h);
-  if (watGrad && typeof watGrad.addColorStop === 'function') {
-    watGrad.addColorStop(0, sky[3]);
-    watGrad.addColorStop(1, '#042033');
-    ctx.fillStyle = watGrad;
-  } else {
-    ctx.fillStyle = sky[3];
-  }
-  ctx.fillRect(0, waterY, w, h - waterY);
-  if (lightProf.waterTint) {
-    ctx.fillStyle = lightProf.waterTint;
-    ctx.fillRect(0, waterY, w, h - waterY);
-  }
-
-  // Water shimmer lines
-  ctx.strokeStyle = 'rgba(224, 242, 254, 0.28)';
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i < 6; i++) {
-    const wy = waterY + 8 + i * ((h - waterY) * 0.12);
-    const shift = Math.sin(timeSec * 1.8 + i * 1.3) * 18;
-    ctx.beginPath();
-    ctx.moveTo(w * (0.1 + i * 0.13) + shift, wy);
-    ctx.lineTo(w * (0.24 + i * 0.13) + shift, wy);
-    ctx.stroke();
-  }
-
-  // 3. Biome Surface Hangout / Party Boat Backdrop
-  if (biome === 'wreck') {
-    const boatImg = getHyperRealSprite('dive-boat');
-    if (boatImg) {
-      const bw = w * 0.72;
-      const bh = bw * ((boatImg.naturalHeight || boatImg.height) / Math.max(1, boatImg.naturalWidth || boatImg.width));
-      ctx.drawImage(boatImg, w * 0.5 - bw * 0.5, waterY - bh * 0.78, bw, bh);
-      drawPartyDiveBoatEnhancements(ctx, w * 0.5, waterY + 4, bw, bh, scale * 0.65, timeSec, hypeEnergy, { isPhotoBoat: true });
-    } else {
-      // Party boat hull silhouette behind victory deck
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.moveTo(w * 0.08, waterY + 8);
-      ctx.lineTo(w * 0.92, waterY + 8);
-      ctx.lineTo(w * 0.86, waterY - h * 0.14);
-      ctx.lineTo(w * 0.14, waterY - h * 0.14);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#0284c7';
-      ctx.fillRect(w * 0.14, waterY - h * 0.06, w * 0.72, h * 0.045);
-      drawPartyDiveBoatEnhancements(ctx, w * 0.5, waterY + 4, w * 0.76, h * 0.3, scale * 0.65, timeSec, hypeEnergy);
-    }
-  } else {
-    drawBiomeSurfaceHangout(ctx, state?.level, w * 0.2, waterY + 2, scale * 0.78, timeSec, { facing: 1 });
-  }
-
-  // Festive overhead party string lights
-  drawFestiveStringLights(ctx, w * 0.04, h * 0.1, w * 0.96, h * 0.12, scale * 0.65, timeSec, 0.36);
-
-  // 4. Sunlit Wooden Victory Pier / Deck Stage
-  ctx.fillStyle = '#78350f';
-  ctx.fillRect(0, pierY - 6, w, h - pierY + 6);
-  ctx.fillStyle = '#92400e';
-  ctx.fillRect(0, pierY - 6, w, 9);
-  ctx.fillStyle = '#b45309';
-  ctx.fillRect(0, pierY - 6, w, 3);
-  // Deck planks
-  ctx.strokeStyle = 'rgba(41, 18, 5, 0.45)';
-  ctx.lineWidth = 1.2;
-  for (let px = 24; px < w; px += 38) {
-    ctx.beginPath();
-    ctx.moveTo(px, pierY - 6);
-    ctx.lineTo(px - 10, h);
-    ctx.stroke();
-  }
-
-  // 5 & 6. Dynamic Roaming Stage Choreography (v296):
-  // Every dancer grooves smoothly left-to-right & weaves gently front-to-back with real perspective
-  // depth scaling, velocity-based facing turns, moving foot shadows & Y-sorted painter's order!
-  const squad = Array.isArray(state?.squad) ? state.squad.slice(0, 3) : [];
-  const heroRoster = [
-    { name: state?.diverName || 'You', livery: state?.livery || null, avatar: state?.avatar || null, isHero: true, seed: 0 },
-    ...squad.map((s, idx) => ({
-      name: s?.name || `Buddy ${idx + 1}`,
-      livery: s?.livery || null,
-      avatar: s?.avatar || null,
-      isHero: false,
-      seed: idx + 4,
-    })),
-  ];
-  const spacing = Math.min(scale * 2.1, (w * 0.44) / Math.max(1, heroRoster.length));
-  const startX = w * 0.5 - ((heroRoster.length - 1) * spacing) * 0.5;
-  const minStageX = w * 0.08;
-  const maxStageX = w * 0.92;
-  const stageActors = [];
-
-  // Flanking cheering crowd dancers with lively left-right & front-back roaming orbits (v308 crowd sync!)
-  const syncCrowd = state?.syncCrowd !== false;
-  const crowdSlots = [
-    { baseX: w * 0.13, roamX: w * 0.075, roamZ: 9.5, spdX: 0.72, spdZ: 0.55, ph: 0.4, move: danceMove, gender: 'female', seed: 2 },
-    { baseX: w * 0.25, roamX: w * 0.085, roamZ: 10.5, spdX: 0.64, spdZ: 0.48, ph: 2.1, move: syncCrowd ? danceMove : 'shuffle', gender: 'male', seed: 5 },
-    { baseX: w * 0.76, roamX: w * 0.085, roamZ: 10.0, spdX: 0.68, spdZ: 0.52, ph: 3.7, move: syncCrowd ? danceMove : 'hula', gender: 'female', seed: 3 },
-    { baseX: w * 0.87, roamX: w * 0.075, roamZ: 9.0, spdX: 0.76, spdZ: 0.58, ph: 5.0, move: danceMove, gender: 'male', seed: 1 },
-  ];
-  for (let i = 0; i < crowdSlots.length; i++) {
-    const cs = crowdSlots[i];
-    const tX = timeSec * cs.spdX + cs.ph;
-    const tZ = timeSec * cs.spdZ + cs.ph * 1.4;
-    const dx = Math.sin(tX) * cs.roamX + Math.sin(tX * 0.5 + 1.1) * cs.roamX * 0.22;
-    const vx = Math.cos(tX) * cs.spdX * cs.roamX;
-    const dz = Math.sin(tZ); // -1 (upstage/back) .. +1 (downstage/front)
-    const xPos = Math.max(minStageX, Math.min(maxStageX, cs.baseX + dx));
-    const yPos = pierY + dz * cs.roamZ;
-    const depthScale = 0.86 + (dz + 1) * 0.055; // 0.86x back-stage -> 0.97x front-stage
-    const facing = Math.abs(vx) > 4 ? (vx >= 0 ? 1 : -1) : (xPos < w * 0.5 ? 1 : -1);
-    const view =
-      cs.move === 'twerk'
-        ? (i % 2 === 0 ? 'back' : 'side')
-        : cs.move === 'moonwalk' || cs.move === 'running-man' || Math.abs(vx) > 22
-          ? 'side'
-          : 'front';
-    stageActors.push({
-      x: xPos,
-      y: yPos,
-      scale: scale * depthScale,
-      name: '',
-      isHero: false,
-      spec: {
-        id: 9000 + i,
-        role: 'party-dance',
-        danceMove: cs.move,
-        gender: cs.gender,
-        view,
-        seed: cs.seed,
-        facing,
-        hypeEnergy,
-      },
-    });
-  }
-
-  // Hero Diver (using saved Custom Player Avatar!) + Squad grooving center-stage left/right & front/back!
-  for (let i = 0; i < heroRoster.length; i++) {
-    const member = heroRoster[i];
-    const baseMx = startX + i * spacing;
-    const roamX = member.isHero ? Math.min(w * 0.095, 58) : Math.min(w * 0.07, 42);
-    const roamZ = member.isHero ? 9.5 : 8.5;
-    const spdX = member.isHero ? 0.62 : 0.70 + i * 0.06;
-    const spdZ = member.isHero ? 0.46 : 0.54 + i * 0.05;
-    const ph = i * 1.85 + 0.6;
-    const dx = Math.sin(timeSec * spdX + ph) * roamX;
-    const vx = Math.cos(timeSec * spdX + ph) * spdX * roamX;
-    const dz = Math.sin(timeSec * spdZ + ph * 1.3);
-    const mx = Math.max(minStageX, Math.min(maxStageX, baseMx + dx));
-    const my = pierY + 2 + dz * roamZ;
-    const depthMult = 0.96 + (dz + 1) * 0.055; // smooth perspective scale as they step forward/back!
-    const facing = Math.abs(vx) > 5 ? (vx >= 0 ? 1 : -1) : (i % 2 === 0 ? 1 : -1);
-    const memberView =
-      danceMove === 'twerk'
-        ? (i % 2 === 0 ? 'back' : 'side')
-        : danceMove === 'running-man' || danceMove === 'body-roll' || danceMove === 'moonwalk'
-          ? 'side'
-          : Math.abs(vx) > 20 && dz < 0.2
-            ? 'side'
-            : 'front';
-
-    let spec;
-    if (member.isHero) {
-      spec = buildTopsideSpecFromAvatar(state?.avatar || null, {
-        id: 9200 + i,
-        role: 'party-dance',
-        danceMove,
-        view: memberView,
-        seed: 11,
-        facing,
-        hypeEnergy,
-      });
-    } else {
-      const livSpec = _liveryToTopsideSpec(member.livery, member.seed);
-      const buddyAv = buildSquadMemberAvatar(member, i);
-      spec = buildTopsideSpecFromAvatar(buddyAv, {
-        id: 9200 + i,
-        role: 'party-dance',
-        danceMove,
-        view: memberView,
-        seed: member.seed,
-        facing,
-        hypeEnergy,
-        ...(member.avatar ? {} : { customSwim: livSpec.customSwim }),
-        customWet: livSpec.customWet,
-      });
-    }
-
-    stageActors.push({
-      x: mx,
-      y: my,
-      scale: scale * (member.isHero ? 1.08 : 0.95) * depthMult,
-      name: member.name,
-      isHero: member.isHero,
-      spec,
-    });
-  }
-
-  // True 3D painter's sort by foot Y so dancers stepping downstage overlap cleanly in front of upstage dancers!
-  stageActors.sort((a, b) => a.y - b.y);
-  for (let i = 0; i < stageActors.length; i++) {
-    const act = stageActors[i];
-    // Grounded moving shadow oval on wooden pier boards
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
-    ctx.beginPath();
-    ctx.ellipse(act.x, act.y + 2, act.scale * 0.34, Math.max(2.5, act.scale * 0.085), 0, 0, Math.PI * 2);
-    ctx.fill();
-    drawTopsidePerson(ctx, act.x, act.y, act.scale, timeSec, act.spec);
-    if (act.name) {
-      ctx.font = '800 10px ui-sans-serif, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = act.isHero ? '#fef08a' : '#e2e8f0';
-      ctx.fillText(String(act.name).slice(0, 12), act.x, Math.min(h - 4, act.y + 16));
-    }
-  }
-
-  // 7. Boss Trophy / Treasure Haul Pedestal right beside hero!
-  const hasBoss = Boolean(state?.boss?.name);
-  const lootCount = Math.max(0, Number(state?.lootCount) || 0);
-  if (hasBoss || lootCount > 0) {
-    const pedX = Math.min(w * 0.71, startX + (heroRoster.length - 0.1) * spacing + scale * 0.55);
-    const pedY = pierY + 1;
-    const pulse = 0.55 + 0.45 * Math.sin(timeSec * 4.5);
-    ctx.fillStyle = hasBoss ? `rgba(250, 204, 21, ${(0.24 + pulse * 0.22).toFixed(2)})` : 'rgba(56, 189, 248, 0.28)';
-    ctx.beginPath();
-    ctx.arc(pedX, pedY - scale * 0.62, scale * 0.65, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#1e293b';
-    ctx.strokeStyle = hasBoss ? '#facc15' : '#38bdf8';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.roundRect(pedX - scale * 0.42, pedY - scale * 0.44, scale * 0.84, scale * 0.44, 5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.font = `700 ${Math.round(scale * 0.62)}px ui-sans-serif, system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(hasBoss ? (state.boss.icon || '🏆') : '💎', pedX, pedY - scale * 0.72);
-    ctx.font = '800 9px ui-monospace, monospace';
-    ctx.fillStyle = hasBoss ? '#fef08a' : '#bae6fd';
-    ctx.fillText(hasBoss ? 'TROPHY' : `×${lootCount} LOOT`, pedX, pedY - scale * 0.2);
-    ctx.textBaseline = 'alphabetic';
-  }
-
-  // 8. Live Falling Festive Confetti Ribbons
-  for (let i = 0; i < 26; i++) {
-    const ph = ((timeSec * (0.28 + (i % 5) * 0.06) + i * 0.137) % 1);
-    const cx = ((i * 53 + Math.sin(timeSec * 2.2 + i) * 18) % w + w) % w;
-    const cy = ph * (h * 0.92);
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(timeSec * (2.5 + (i % 4)) + i);
-    ctx.fillStyle = CONFETTI_COLS[i % CONFETTI_COLS.length];
-    ctx.globalAlpha = ph > 0.85 ? (1 - ph) / 0.15 : 0.92;
-    ctx.fillRect(-3.5, -1.8, 7, 3.6);
-    ctx.restore();
-  }
-
-  // 9. Expedition Polaroid Stamp Pill
-  const siteTitle = String(state?.level?.name || 'Expedition Site').slice(0, 32);
-  const stampText = `${siteTitle} · GRADE ${state?.grade || 'S'} · ${Math.round(Number(state?.score) || 0).toLocaleString()} PTS`;
-  ctx.font = '800 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-  const tw = ctx.measureText(stampText).width;
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.68)';
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(10, 10, tw + 18, 22, 11);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#f8fafc';
-  ctx.textAlign = 'left';
-  ctx.fillText(stampText, 19, 24.5);
-
-  ctx.restore();
-}
-
-/**
- * Interactive DOM controller for the Post-Dive Topside Victory Photo & Emote Dance Floor (v284 / v308).
- */
-export function createVictoryPhotoController({ showToast, onSaveToLogbook = null, onPlayCheerSfx = null } = {}) {
+export function createVictoryPhotoController({
+  showToast,
+  onSaveToLogbook = null,
+  onPlayCheerSfx = null,
+  onBoomboxVibeChanged = null,
+} = {}) {
   const wrapEl = document.getElementById('debrief-victory-wrap');
   const canvasEl = document.getElementById('debrief-victory-canvas');
+  const storyEl = document.getElementById('debrief-victory-story');
   const dancesEl = document.getElementById('debrief-victory-dances');
   const snapBtnEl = document.getElementById('btn-debrief-victory-snap');
   const syncBtnEl = document.getElementById('btn-debrief-victory-sync');
   const cheerBtnEl = document.getElementById('btn-debrief-victory-cheer');
   const lightingBtnEl = document.getElementById('btn-debrief-victory-lighting');
+  const vibeBtnEl = document.getElementById('btn-debrief-victory-vibe');
+  const moodBtnEl = document.getElementById('btn-debrief-victory-mood');
+  const highFiveBtnEl = document.getElementById('btn-debrief-victory-highfive');
+  const volleyBtnEl = document.getElementById('btn-debrief-victory-volley');
   const ctx = canvasEl?.getContext?.('2d') || null;
-
-  function syncLightingBtn() {
-    if (!lightingBtnEl) return;
-    const lp = getTopsideLightingProfile();
-    lightingBtnEl.textContent = `${lp.icon} ${lp.label.split(' ')[0]}`;
-  }
 
   let rafId = 0;
   let startMs = 0;
   let activeState = null;
+
+  function syncToolbarButtons() {
+    if (lightingBtnEl) {
+      const lp = getTopsideLightingProfile();
+      lightingBtnEl.textContent = `${lp.icon} ${lp.label.split(' ')[0]}`;
+    }
+    if (vibeBtnEl) {
+      const vb = getBoomboxVibe();
+      vibeBtnEl.textContent = `${vb.icon} ${vb.shortLabel}`;
+    }
+    if (moodBtnEl && activeState) {
+      const cur = VICTORY_MOOD_CYCLE.find((m) => m.id === activeState.mood) || VICTORY_MOOD_CYCLE[0];
+      moodBtnEl.textContent = `${cur.icon} ${cur.label}`;
+    }
+    if (volleyBtnEl) {
+      const on = isBeachBallVolleyActive();
+      volleyBtnEl.classList.toggle('active', on);
+      volleyBtnEl.setAttribute('aria-pressed', on ? 'true' : 'false');
+      volleyBtnEl.textContent = on ? '🏐 Volley ON' : '🏐 Volley';
+    }
+  }
+
+  function renderDiveStoryStrip() {
+    if (!storyEl || !activeState) return;
+    const pills = [];
+    const depth = Math.round(Number(activeState.maxDepthM) || 0);
+    const dur = Number(activeState.diveTimeSec) || 0;
+    const mapPct = Math.round(Number(activeState.exploredPct) || 0);
+    if (depth > 0) pills.push(`<span class="victory-story-chip chip-meta">📏 ${depth}m Max</span>`);
+    if (dur > 0) pills.push(`<span class="victory-story-chip chip-meta">⏱ ${_fmtTime(dur)}</span>`);
+    if (mapPct > 0) pills.push(`<span class="victory-story-chip chip-meta">🗺️ ${mapPct}% Explored</span>`);
+    const highlights = buildVictoryDiveHighlights(activeState);
+    for (let i = 0; i < highlights.length; i++) {
+      const h = highlights[i];
+      pills.push(`<span class="victory-story-chip chip-${h.accent || 'cyan'}">${h.icon} ${_escapeHtml(h.label)}</span>`);
+    }
+    const items = Array.isArray(activeState.collectedItems) ? activeState.collectedItems : [];
+    if (items.length > 1) {
+      const extras = items.slice(1, 3).map((it) => it?.name).filter(Boolean);
+      for (let i = 0; i < extras.length; i++) {
+        pills.push(`<span class="victory-story-chip chip-relic">✨ ${_escapeHtml(extras[i])}</span>`);
+      }
+    }
+    storyEl.innerHTML = pills.join('');
+    storyEl.hidden = pills.length === 0;
+  }
 
   function renderDanceButtons() {
     if (!dancesEl || !activeState) return;
@@ -494,28 +196,82 @@ export function createVictoryPhotoController({ showToast, onSaveToLogbook = null
 
   lightingBtnEl?.addEventListener('click', () => {
     const next = cycleTopsideTimeOfDay();
-    syncLightingBtn();
+    syncToolbarButtons();
     showToast?.(`${next.icon} Stage Lighting: ${next.label}`, 1.7);
+  });
+
+  vibeBtnEl?.addEventListener('click', () => {
+    const next = cycleBoomboxVibe();
+    syncToolbarButtons();
+    onBoomboxVibeChanged?.(next);
+    showToast?.(`${next.icon} Boombox Vibe: ${next.label} (${next.bpm} BPM)`, 1.9);
+  });
+
+  moodBtnEl?.addEventListener('click', () => {
+    if (!activeState) return;
+    const idx = VICTORY_MOOD_CYCLE.findIndex((m) => m.id === activeState.mood);
+    const next = VICTORY_MOOD_CYCLE[(idx + 1) % VICTORY_MOOD_CYCLE.length];
+    activeState.mood = next.id;
+    syncToolbarButtons();
+    showToast?.(`${next.icon} Victory Expression: ${next.label}`, 1.5);
+  });
+
+  highFiveBtnEl?.addEventListener('click', () => {
+    if (!activeState) return;
+    const t = (performance.now() - startMs) * 0.001;
+    triggerSquadHighFive(t);
+    activeState.burstAt = t;
+    onPlayCheerSfx?.(0.85);
+    showToast?.('🙌 Squad High-Five!', 1.6);
+  });
+
+  volleyBtnEl?.addEventListener('click', () => {
+    const t = (performance.now() - startMs) * 0.001;
+    if (isBeachBallVolleyActive()) {
+      stopBeachBallVolley();
+      showToast?.('🏐 Beach Ball Volley paused', 1.4);
+    } else {
+      startBeachBallVolley(t);
+      showToast?.('🏐 Beach Ball Volley ON — tap photo to spike!', 2.0);
+    }
+    syncToolbarButtons();
+  });
+
+  // Tap victory canvas to spike the beach ball when volley is live (or cheer burst otherwise!)
+  canvasEl?.addEventListener('click', (e) => {
+    if (!activeState) return;
+    const t = (performance.now() - startMs) * 0.001;
+    if (isBeachBallVolleyActive()) {
+      const rect = canvasEl.getBoundingClientRect();
+      const relX = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
+      spikeBeachBall(relX < 0.5 ? 1 : -1, t);
+      onPlayCheerSfx?.(0.35);
+    } else {
+      activeState.burstAt = t;
+      onPlayCheerSfx?.(0.5);
+    }
   });
 
   snapBtnEl?.addEventListener('click', () => {
     if (!canvasEl || !activeState) return;
     try {
-      const pngUrl = canvasEl.toDataURL('image/png');
+      const polaroid = renderVictoryPolaroidCard(canvasEl, activeState);
+      const exportCanvas = polaroid || canvasEl;
+      const pngUrl = exportCanvas.toDataURL('image/png');
       const link = document.createElement('a');
       const slug = String(activeState.level?.id || 'expedition').replace(/[^a-z0-9-_]/gi, '-');
       link.download = `techno-dive-victory-${slug}.png`;
       link.href = pngUrl;
       link.click();
-      // Save lightweight JPEG thumbnail directly into Career Logbook Victory Album (v308)!
+      // Save lightweight JPEG thumbnail directly into Career Logbook Victory Album!
       if (typeof onSaveToLogbook === 'function') {
         let thumbUrl = '';
         try {
           const tc = document.createElement('canvas');
           tc.width = 320;
-          tc.height = 118;
-          tc.getContext?.('2d')?.drawImage(canvasEl, 0, 0, 320, 118);
-          thumbUrl = tc.toDataURL('image/jpeg', 0.72);
+          tc.height = 138;
+          tc.getContext?.('2d')?.drawImage(canvasEl, 0, 0, 320, 138);
+          thumbUrl = tc.toDataURL('image/jpeg', 0.74);
         } catch {
           thumbUrl = '';
         }
@@ -530,7 +286,7 @@ export function createVictoryPhotoController({ showToast, onSaveToLogbook = null
           dataUrl: thumbUrl,
         });
       }
-      showToast?.('📸 Victory Photo downloaded & saved to Logbook!', 2.4);
+      showToast?.('📸 Expedition Polaroid downloaded & saved to Logbook!', 2.4);
     } catch {
       showToast?.('📸 Victory snapshot ready!', 1.8);
     }
@@ -564,21 +320,39 @@ export function createVictoryPhotoController({ showToast, onSaveToLogbook = null
       return;
     }
     stopVictoryPhoto();
+    const defaultMove = opts.danceMove || getHomeDockAvatarDance() || 'kpop-hip-sway';
     activeState = {
       level: opts.level || null,
       score: opts.score || 0,
       grade: opts.grade || 'S',
       diverName: opts.diverName || 'You',
       livery: opts.livery || null,
+      avatar: opts.avatar || getActivePlayerAvatar(),
       squad: Array.isArray(opts.squad) ? opts.squad : [],
       boss: opts.boss || null,
       lootCount: opts.lootCount || 0,
-      danceMove: opts.danceMove || 'twerk',
+      totalCollectibles: opts.totalCollectibles || opts.level?.collectibles?.length || 0,
+      collectedItems: Array.isArray(opts.collectedItems) ? opts.collectedItems : [],
+      maxDepthM: opts.maxDepthM || 0,
+      diveTimeSec: opts.diveTimeSec || 0,
+      exploredPct: opts.exploredPct || 0,
+      bodyRecovered: Boolean(opts.bodyRecovered),
+      blackBoxRecovered: Boolean(opts.blackBoxRecovered),
+      hatchesOpened: opts.hatchesOpened || 0,
+      photosTaken: opts.photosTaken || 0,
+      techGear: opts.techGear || null,
+      smbDeployed: Boolean(opts.smbDeployed),
+      weatherId: opts.weatherId || '',
+      skyBackdropImg: opts.skyBackdropImg || null,
+      danceMove: POPULAR_DANCE_MOVES.includes(defaultMove) ? defaultMove : 'kpop-hip-sway',
+      mood: opts.mood || 'hyped',
+      syncCrowd: true,
       burstAt: 0,
     };
     wrapEl.hidden = false;
     startMs = performance.now();
-    syncLightingBtn();
+    syncToolbarButtons();
+    renderDiveStoryStrip();
     renderDanceButtons();
     renderVictoryPhotoFrame(ctx, canvasEl.width, canvasEl.height, activeState, 0.05);
     rafId = requestAnimationFrame(tick);

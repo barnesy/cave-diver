@@ -592,7 +592,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=321',
+  mapRasterUrl: './assets/map-expedition.jpg?v=322',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -2406,7 +2406,7 @@ const {
   applyProceduralLevelToMenu,
 } = sandboxCtrl;
 
-// === Multi-Dive Expedition Campaigns & Repetitive Surface Intervals (v160 / modularized v321) ===
+// === Multi-Dive Expedition Campaigns & Repetitive Surface Intervals (v160 / modularized v322) ===
 const debriefHighlightPillsEl = document.getElementById('debrief-highlight-pills');
 const debriefCampaignBoxEl = document.getElementById('debrief-campaign-box');
 let activeCampaignRun = null;
@@ -2485,6 +2485,9 @@ const victoryPhotoCtrl = createVictoryPhotoController({
   },
   onPlayCheerSfx: (intensity = 0.7) => {
     try { audio.playCrowdCheer?.(intensity); } catch {}
+  },
+  onBoomboxVibeChanged: (vibe) => {
+    if (vibe?.radioTrackId) { audio.radio.playTrackById?.(vibe.radioTrackId); syncRadioButtonLabel(); }
   },
 });
 const avatarCreatorCtrl = createAvatarCreatorController({
@@ -3177,7 +3180,7 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
     }
   }
   audio.stopBossMusic?.();
-  victoryPhotoCtrl.showVictoryPhoto({ success, level, score: teamSummary.teamScore, grade: teamSummary.teamRank?.grade || 'S', diverName: diver.name || playerNameInput?.value.trim() || 'You', livery: diver.livery || liveryWorkshop?.getActiveRigLivery?.() || null, squad: [...(session.aiSquad || []), ...(isMultiplayer ? lan.getPeers() : [])], boss: session.secretLair?.bossDefeated ? session.secretLair?.spec?.boss : null, lootCount: diveState.collectiblesFound || 0 });
+  victoryPhotoCtrl.showVictoryPhoto({ success, level, score: teamSummary.teamScore, grade: teamSummary.teamRank?.grade || 'S', diverName: diver.name || playerNameInput?.value.trim() || 'You', livery: diver.livery || liveryWorkshop?.getActiveRigLivery?.() || null, squad: [...(session.aiSquad || []), ...(isMultiplayer ? lan.getPeers() : [])], boss: session.secretLair?.bossDefeated ? session.secretLair?.spec?.boss : null, lootCount: diveState.collectiblesFound || 0, totalCollectibles: level.collectibles?.length || 0, collectedItems: (level.collectibles || []).filter((c) => session.collectedIds?.has(c.id)).slice(0, 6), maxDepthM: diveState.maxDepthM || 0, diveTimeSec: diveState.diveTimeSec || 0, exploredPct: localSummary.exploredPct || 0, bodyRecovered: Boolean(session.bodyRecovered), blackBoxRecovered: Boolean(session.blackBox?.recovered), hatchesOpened: session.openedHatchIds?.size || 0, photosTaken: session.camera?.photos?.length || 0, techGear: session.gear || null, smbDeployed: Boolean(session.smbDeployed), weatherId: session.weather?.id || '', skyBackdropImg: renderer?.skyBackdropImg || null });
   const runChallengeCfg = {
     siteId: level.id,
     difficulty: runDiff,
@@ -4081,7 +4084,7 @@ async function selectAndLoadLevel(chosenId, { focusMap = true } = {}) {
   if (leaderboardPanel && !leaderboardPanel.hidden && lbFilterLevelId !== 'overall') {
     refreshMenuLeaderboard();
   }
-  // v321 Live Biome Preview behind Borderless Home Screen: instant swap if cached, or debounced silent bake after 380ms
+  // v322 Live Biome Preview behind Borderless Home Screen: instant swap if cached, or debounced silent bake after 380ms
   const triggerBiomeSwapPulse = () => {
     if (!canvas) return;
     canvas.classList.remove('biome-swap');
@@ -5652,7 +5655,7 @@ lan.on('room_update', async (room) => {
   lanRoomBox.hidden = false;
   if (lanSetupControls) lanSetupControls.hidden = true;
   if (lanRoomsSection) lanRoomsSection.hidden = true;
-  // Sync custom rig livery, avatar & Crew Specialty Role into Co-op Lobby immediately (v213/v214/v321)
+  // Sync custom rig livery, avatar & Crew Specialty Role into Co-op Lobby immediately (v213/v214/v322)
   const myLiv = liveryWorkshop.getActiveRigLivery();
   const myAv = getActivePlayerAvatar();
   const myLivJson = JSON.stringify({ l: myLiv || {}, r: activeCrewRoleId, a: myAv || {} });
@@ -6877,7 +6880,7 @@ function stepSimulation(dt) {
     dt,
   });
 
-  // v321 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
+  // v322 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
   const isCalmNominalCruise =
     !compactHudEnabled &&
     !session.endedState &&
@@ -7446,7 +7449,7 @@ async function bootGame() {
   initGitHubAuth();
   requestAnimationFrame(frame);
 
-  // v321 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
+  // v322 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
   try {
     const qs = new URLSearchParams(location.search || '');
     if (qs.get('codexTrial') === '1' && !INITIAL_ROOM_CODE) {
