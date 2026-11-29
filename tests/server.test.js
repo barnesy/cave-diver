@@ -1843,6 +1843,15 @@ test('LAN server sanitizes and relays custom player avatar in room_update and pe
     assert.equal(hV318.avatar.skinDetail, 'compass-tat');
     assert.equal(hV318.avatar.beachProp, 'drink');
 
+    // v319: LAN server relays live underwater mask mood in peer_state
+    const moodP = nextMsg(guest, (m) => m.type === 'peer_state' && m.state?.mood === 'bliss');
+    host.send(JSON.stringify({
+      type: 'player_state',
+      state: { x: 12, y: 8, vx: 0.5, vy: 0, angle: 0, depthM: 8, mood: 'bliss' },
+    }));
+    const moodMsg = await moodP;
+    assert.equal(moodMsg.state.mood, 'bliss');
+
     host.close();
     guest.close();
   } finally {

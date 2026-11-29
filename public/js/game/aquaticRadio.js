@@ -72,6 +72,66 @@ export const RADIO_TRACKS = [
   },
 ];
 
+// v319 Party Boombox Vibe tracks (separate from core 5-slot underwater RADIO_TRACKS cycle!)
+export const BOOMBOX_RADIO_TRACKS = [
+  {
+    id: 'tropical-house',
+    name: 'Tropical House',
+    bpm: 116,
+    stepsPerBeat: 2,
+    padChords: [
+      [53, 60, 65, 69, 72], // Fmaj7
+      [55, 62, 67, 71, 74], // G6
+      [57, 64, 67, 72, 76], // Am7
+      [52, 59, 64, 67, 71], // Em7
+    ],
+    bassNotes: [41, null, 41, 45, 43, null, 43, 47, 45, null, 45, 48, 40, null, 43, null],
+    melodyNotes: [76, null, 72, 74, 76, null, 79, null, 81, null, 79, 76, 74, null, 72, null],
+  },
+  {
+    id: 'sunset-synth',
+    name: 'Sunset Synth',
+    bpm: 104,
+    stepsPerBeat: 2,
+    padChords: [
+      [48, 55, 60, 64, 71], // Cmaj7
+      [45, 52, 57, 64, 67], // Am7
+      [41, 48, 53, 60, 64], // Fmaj7
+      [43, 50, 55, 59, 62], // G
+    ],
+    bassNotes: [36, 36, null, 36, 33, 33, null, 33, 29, 29, null, 29, 31, 31, null, 35],
+    melodyNotes: [72, null, 76, null, 79, 76, 74, null, 72, null, 69, 72, 74, null, 76, null],
+  },
+  {
+    id: 'chill-lofi',
+    name: 'Chill Lo-Fi',
+    bpm: 84,
+    stepsPerBeat: 2,
+    padChords: [
+      [50, 57, 60, 64, 69], // Dm9
+      [43, 50, 53, 59, 64], // G13
+      [48, 55, 59, 62, 67], // Cmaj9
+      [45, 52, 55, 59, 64], // Am9
+    ],
+    bassNotes: [38, null, null, 38, 31, null, null, 31, 36, null, null, 36, 33, null, 36, null],
+    melodyNotes: [69, null, 72, null, 71, 67, null, 64, 67, null, 71, 74, null, 72, null, null],
+  },
+  {
+    id: 'reef-techno',
+    name: 'Reef Techno',
+    bpm: 128,
+    stepsPerBeat: 2,
+    padChords: [
+      [45, 52, 57, 60, 64], // Am
+      [45, 52, 57, 60, 67], // Am7
+      [41, 48, 53, 57, 60], // F
+      [43, 50, 55, 59, 62], // G
+    ],
+    bassNotes: [33, 45, 33, 45, 33, 45, 36, 45, 29, 41, 29, 41, 31, 43, 31, 43],
+    melodyNotes: [69, 72, null, 76, 72, null, 79, 76, 65, 69, null, 72, 74, null, 76, 79],
+  },
+];
+
 export function midiToFreq(midiNote) {
   return 440 * Math.pow(2, (midiNote - 69) / 12);
 }
@@ -81,6 +141,7 @@ export class AquaticRadio {
     this.getAudioCtx = getAudioCtx;
     this.isMutedFn = isMutedFn;
     this.trackIndex = 0; // 0 = Off
+    this._customTrack = null;
     this.volume = 0.65; // 0..1 mixer fader (v133)
     this._timer = null;
     this._step = 0;
@@ -91,7 +152,7 @@ export class AquaticRadio {
   }
 
   getCurrentTrack() {
-    return RADIO_TRACKS[this.trackIndex] || RADIO_TRACKS[0];
+    return this._customTrack || RADIO_TRACKS[this.trackIndex] || RADIO_TRACKS[0];
   }
 
   getButtonLabel() {
@@ -100,6 +161,7 @@ export class AquaticRadio {
   }
 
   setTrackIndex(idx) {
+    this._customTrack = null;
     const clean = ((Math.round(Number(idx) || 0) % RADIO_TRACKS.length) + RADIO_TRACKS.length) % RADIO_TRACKS.length;
     this.trackIndex = clean;
     if (clean === 0) {
@@ -112,6 +174,16 @@ export class AquaticRadio {
 
   cycleTrack() {
     return this.setTrackIndex(this.trackIndex + 1);
+  }
+
+  playTrackById(trackId) {
+    const idx = RADIO_TRACKS.findIndex((t) => t.id === trackId);
+    if (idx >= 0) return this.setTrackIndex(idx);
+    const bb = BOOMBOX_RADIO_TRACKS.find((t) => t.id === trackId);
+    if (!bb) return null;
+    this._customTrack = bb;
+    this.start();
+    return bb;
   }
 
   _ensureBus(ctx) {

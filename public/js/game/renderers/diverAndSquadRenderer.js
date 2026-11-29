@@ -6,6 +6,21 @@ import { createDiverBody } from '../diverBody.js';
 import { getScubaSignalById } from '../diveSignals.js';
 import { resolveDiverLiveryPalette } from '../rigLivery.js';
 import { getDiverAvatarAppearance, buildSquadMemberAvatar } from '../playerAvatar.js';
+import { resolveLiveDiverExpression } from '../beachPartyDock.js';
+
+const _liveExprCtx = {
+  moodOverride: null,
+  moodOverrideExpiresAt: 0,
+  signalId: null,
+  signalExpiresAt: 0,
+  activeDrillKind: null,
+  lowGas: false,
+  decoWarning: false,
+  ppo2Warning: false,
+  lowHealth: false,
+  celebrating: false,
+  surprisedEvent: false,
+};
 import {
   drawStyledDiverRig,
   drawArticulatedDiverLeg,
@@ -825,6 +840,20 @@ export const diverAndSquadRendererMethods = {
     const avatarApp = isPeer
       ? getDiverAvatarAppearance(buildSquadMemberAvatar(diver, diver._squadIdx || 0))
       : getDiverAvatarAppearance(diver.avatar || null);
+    const ds = mechCtx?.diveState || null;
+    const activeMix = ds?.mixes?.[ds?.activeGasId];
+    _liveExprCtx.moodOverride = diver.moodOverride || diver.mood || null;
+    _liveExprCtx.moodOverrideExpiresAt = diver.moodOverrideExpiresAt ?? Infinity;
+    _liveExprCtx.signalId = diver.signalId || null;
+    _liveExprCtx.signalExpiresAt = diver.signalExpiresAt ?? 0;
+    _liveExprCtx.activeDrillKind = mechCtx?.drills?.activeDrill?.kind || null;
+    _liveExprCtx.lowGas = Boolean(activeMix && Number.isFinite(activeMix.litersRemaining) && Number.isFinite(activeMix.capacityLiters) && activeMix.capacityLiters > 0 && (activeMix.litersRemaining / activeMix.capacityLiters) < 0.25);
+    _liveExprCtx.decoWarning = Boolean(ds && (ds.ceilingM || 0) > 0 && (ds.depthM || 0) < (ds.ceilingM || 0) + 0.4);
+    _liveExprCtx.ppo2Warning = Boolean(ds && ((ds.ppo2 || 0) > 1.42 || (ds.ppo2 || 0) < 0.20));
+    _liveExprCtx.lowHealth = Boolean(ds && Number.isFinite(ds.health) && ds.health < 40);
+    _liveExprCtx.celebrating = Boolean(diver.signalId === 'spin' || diver.signalId === 'peace');
+    _liveExprCtx.surprisedEvent = false;
+    const liveExpression = resolveLiveDiverExpression(avatarApp?.expression || 'smile', _liveExprCtx, nowSigMs);
     drawStyledDiverRig(ctx, u, scale, isPeer, rollScale, {
       hasCcr: diver.hasCcr,
       hasDpv: diver.hasDpv,
@@ -833,6 +862,7 @@ export const diverAndSquadRendererMethods = {
       timeSec,
       liveryPalette,
       avatar: avatarApp,
+      liveExpression,
       swimSpeed: Math.hypot(diver.vx || 0, diver.vy || 0),
     });
     ctx.restore();

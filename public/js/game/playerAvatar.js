@@ -709,12 +709,13 @@ export function buildTopsideSpecFromAvatar(avatar = null, overrides = {}) {
 }
 
 /**
- * Resolve skin tone, hair color & hairstyle for underwater diver rendering continuity (v308/v314).
+ * Resolve skin tone, hair color, hairstyle & facial features for underwater clear-mask continuity (v308/v319).
  */
 export function getDiverAvatarAppearance(avatar = null) {
   if (!avatar && _cachedDiverAppearance) return _cachedDiverAppearance;
   const av = avatar ? normalizePlayerAvatar(avatar) : getActivePlayerAvatar();
   const skinCols = _resolveSkinFromNorm(av);
+  const eyeObj = AVATAR_EYE_COLORS.find((e) => e.id === av.eyeColor) || AVATAR_EYE_COLORS[0];
   const res = {
     gender: av.gender,
     bodyType: av.bodyType,
@@ -723,6 +724,11 @@ export function getDiverAvatarAppearance(avatar = null) {
     hair: _resolveHairFromNorm(av),
     hairStyle: av.hairStyle,
     accessory: av.accessory || 'none',
+    eyeColor: eyeObj.color,
+    eyeShape: av.eyeShape || 'round',
+    expression: av.expression || 'smile',
+    skinDetail: av.skinDetail || 'none',
+    noseStyle: av.noseStyle || 'classic',
   };
   if (!avatar) _cachedDiverAppearance = res;
   return res;

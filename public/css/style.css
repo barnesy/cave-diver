@@ -16657,12 +16657,19 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   display: none !important;
 }
 .av-stage-action-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 }
 .av-stage-action-row .btn {
-  flex: 1 1 180px;
+  padding: 6px 6px;
+  font-size: 0.70rem;
+  white-space: nowrap;
+}
+.av-stage-action-row .btn.active {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.22);
+  color: #fef08a;
 }
 .av-field {
   display: flex;
@@ -16972,6 +16979,9 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   .av-share-row {
     grid-template-columns: 1fr;
   }
+  .av-stage-action-row {
+    grid-template-columns: 1fr;
+  }
   .av-field-pair {
     grid-template-columns: 1fr;
   }
@@ -16994,6 +17004,44 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
 .signal-wheel-btn {
   padding: 7px 8px;
 }
+.signal-wheel-mood-wrap {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.signal-wheel-mood-lbl {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.signal-wheel-moods {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  flex: 1 1 auto;
+}
+.signal-mood-btn {
+  padding: 4px 0;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.8);
+  font-size: 0.92rem;
+  line-height: 1.1;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.signal-mood-btn:hover,
+.signal-mood-btn.active {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.22);
+  transform: scale(1.08);
+}
 @media (max-width: 540px) {
   .signal-wheel-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -17004,5 +17052,13 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   }
   .signal-wheel-btn span {
     font-size: 0.58rem;
+  }
+  .signal-wheel-mood-wrap {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+  .signal-wheel-moods {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }

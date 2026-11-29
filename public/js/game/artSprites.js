@@ -1306,16 +1306,170 @@ export function drawStyledDiverRig(ctx, u, scale, isPeer, rollScale, gearOpts = 
     }
   }
 
+  /**
+   * Draw the diver's live expressive eye, brow & optional freckles right inside the clear dive mask glass (v319)!
+   */
+  const drawUnderwaterMaskFace = (gx, gy, gw, gh, isExo) => {
+    if (!av || !av.skin) return;
+    const expr = gearOpts?.liveExpression || av.expression || 'smile';
+    const eyeShape = av.eyeShape || 'round';
+    const eyeCol = av.eyeColor || '#1c120d';
+    const hairCol = av.hair || '#1c1917';
+    const darkInk = '#090d16';
+
+    ctx.save();
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(gx, gy, gw, gh, u * 0.05);
+    else ctx.rect(gx, gy, gw, gh);
+    ctx.clip?.();
+
+    // Warm translucent skin visible behind the clear mask lens
+    ctx.fillStyle = av.skin;
+    ctx.fillRect(gx, gy, gw, gh);
+
+    // Subtle cheek freckles peeking through bottom of lens
+    if (av.skinDetail === 'freckles' && u >= 12) {
+      ctx.fillStyle = av.skinShade || 'rgba(120, 62, 30, 0.55)';
+      const fr = Math.max(0.7, u * 0.011);
+      ctx.beginPath();
+      ctx.arc(gx + gw * 0.34, gy + gh * 0.78, fr, 0, Math.PI * 2);
+      ctx.arc(gx + gw * 0.54, gy + gh * 0.84, fr, 0, Math.PI * 2);
+      ctx.arc(gx + gw * 0.70, gy + gh * 0.76, fr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Eye center (facing +x toward front of mask lens!)
+    const ex = gx + gw * (isExo ? 0.56 : 0.55);
+    const ey = gy + gh * (isExo ? 0.48 : 0.56);
+    const baseR = Math.max(1.5, u * (eyeShape === 'wide' || expr === 'surprised' ? 0.044 : eyeShape === 'almond' ? 0.036 : 0.039));
+
+    if (expr === 'bliss' || expr === 'wink') {
+      // Happy upturned arc (^ or cheeky wink)
+      ctx.strokeStyle = darkInk;
+      ctx.lineWidth = Math.max(1.2, u * 0.022);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(ex, ey + baseR * 0.42, baseR * 1.15, Math.PI * 1.14, Math.PI * 1.86);
+      ctx.stroke();
+      if (expr === 'bliss') {
+        ctx.fillStyle = 'rgba(244, 114, 140, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(ex - baseR * 0.3, ey + baseR * 1.1, baseR * 0.9, baseR * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (expr === 'calm') {
+      // Peaceful closed serene curve
+      ctx.strokeStyle = darkInk;
+      ctx.lineWidth = Math.max(1.1, u * 0.020);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(ex, ey - baseR * 0.2, baseR * 1.05, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.stroke();
+    } else {
+      const scRx = eyeShape === 'almond' ? baseR * 1.32 : eyeShape === 'wide' || expr === 'surprised' ? baseR * 1.26 : baseR * 1.14;
+      const scRy = eyeShape === 'almond' ? baseR * 0.86 : eyeShape === 'relaxed' ? baseR * 0.82 : eyeShape === 'wide' || expr === 'surprised' ? baseR * 1.24 : baseR * 1.04;
+      // Bright sclera
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, scRx, scRy, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Colored iris looking slightly forward (+x)
+      const irisR = baseR * (expr === 'surprised' ? 0.72 : expr === 'angry' ? 0.82 : 0.90);
+      ctx.fillStyle = eyeCol;
+      ctx.beginPath();
+      ctx.arc(ex + irisR * 0.22, ey, irisR, 0, Math.PI * 2);
+      ctx.fill();
+      // Pupil + catchlight
+      ctx.fillStyle = darkInk;
+      ctx.beginPath();
+      ctx.arc(ex + irisR * 0.26, ey, irisR * 0.50, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - irisR * 0.08, ey - irisR * 0.28, Math.max(0.75, irisR * (expr === 'hyped' ? 0.36 : 0.28)), 0, Math.PI * 2);
+      ctx.fill();
+      // Angry / Smirk / Relaxed upper eyelid trim
+      if (expr === 'angry' || expr === 'smirk' || eyeShape === 'relaxed') {
+        ctx.fillStyle = av.skin;
+        ctx.beginPath();
+        if (expr === 'angry') {
+          ctx.moveTo(ex - scRx * 1.15, ey - scRy * 1.15);
+          ctx.lineTo(ex + scRx * 1.15, ey - scRy * 1.15);
+          ctx.lineTo(ex + scRx * 1.15, ey + scRy * 0.20);
+          ctx.lineTo(ex - scRx * 1.15, ey - scRy * 0.45);
+        } else {
+          ctx.rect(ex - scRx * 1.15, ey - scRy * 1.15, scRx * 2.3, scRy * 0.82);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Upper lash line
+      ctx.strokeStyle = darkInk;
+      ctx.lineWidth = Math.max(0.85, u * 0.015);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      if (expr === 'angry') {
+        ctx.moveTo(ex - scRx * 0.95, ey - scRy * 0.55);
+        ctx.lineTo(ex + scRx * 1.0, ey + scRy * 0.12);
+      } else {
+        ctx.moveTo(ex - scRx * 0.95, ey - scRy * 0.22);
+        ctx.quadraticCurveTo(ex, ey - scRy * 1.06, ex + scRx * 0.95, ey - scRy * 0.22);
+      }
+      ctx.stroke();
+      // Glistening tear drop on Sad
+      if (expr === 'sad') {
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.92)';
+        ctx.beginPath();
+        ctx.arc(ex + scRx * 0.36, ey + scRy * 0.95, Math.max(1.0, u * 0.016), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Expressive eyebrow above eye inside mask lens
+    const by = ey - baseR * 1.48;
+    const bx0 = ex - baseR * 1.15;
+    const bx1 = ex + baseR * 1.15;
+    let by0 = by;
+    let bym = by - baseR * 0.28;
+    let by1 = by;
+    if (expr === 'angry') {
+      by0 = by - baseR * 0.25; bym = by + baseR * 0.15; by1 = by + baseR * 0.65;
+    } else if (expr === 'worried' || expr === 'sad') {
+      by0 = by + baseR * 0.48; bym = by - baseR * 0.05; by1 = by - baseR * 0.48;
+    } else if (expr === 'hyped' || expr === 'surprised') {
+      by0 = by - baseR * 0.35; bym = by - baseR * 0.85; by1 = by - baseR * 0.35;
+    } else if (expr === 'smirk') {
+      by0 = by - baseR * 0.1; bym = by - baseR * 0.55; by1 = by - baseR * 0.15;
+    }
+    ctx.strokeStyle = hairCol;
+    ctx.lineWidth = Math.max(1.0, u * 0.022);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bx0, by0);
+    ctx.quadraticCurveTo(ex, bym, bx1, by1);
+    ctx.stroke();
+
+    // Translucent crystal dive mask glass overlay so eye is visibly BEHIND glass!
+    ctx.globalAlpha = (!visorTint || visorTint.id === 'clear-cyan') ? 0.32 : 0.48;
+    ctx.fillStyle = maskGlassFill;
+    ctx.fillRect(gx, gy, gw, gh);
+    ctx.restore();
+  };
+
   if (headgearId === 'exo-mask') {
-    // Panoramic Full-Face Exo Visor + animated scanning HUD bar + integrated chin comms pod
+    // Panoramic Full-Face Exo Visor + clear live mask face + animated scanning HUD bar + integrated chin comms pod
     ctx.fillStyle = visorTint?.frame || '#083344';
     ctx.beginPath();
     ctx.roundRect(u * 0.48, -u * 0.24, u * 0.30, u * 0.38, u * 0.10);
     ctx.fill();
-    ctx.fillStyle = maskGlassFill;
-    ctx.beginPath();
-    ctx.roundRect(u * 0.51, -u * 0.21, u * 0.24, u * 0.30, u * 0.07);
-    ctx.fill();
+    if (av && av.skin) {
+      drawUnderwaterMaskFace(u * 0.51, -u * 0.21, u * 0.24, u * 0.30, true);
+    } else {
+      ctx.fillStyle = maskGlassFill;
+      ctx.beginPath();
+      ctx.roundRect(u * 0.51, -u * 0.21, u * 0.24, u * 0.30, u * 0.07);
+      ctx.fill();
+    }
     // Live animated interior comms HUD bar
     const hudPulse = 0.55 + 0.45 * Math.sin(timeSec * 4.8);
     ctx.strokeStyle = visorTint?.hudGlow || '#38bdf8';
@@ -1363,17 +1517,21 @@ export function drawStyledDiverRig(ctx, u, scale, isPeer, rollScale, gearOpts = 
     ctx.lineTo(u * 0.76, -u * 0.04);
     ctx.stroke();
   } else {
-    // Frameless Dive Mask with Custom Visor Tint & Curved Specular Glint
+    // Frameless Dive Mask with Crystal-Clear Live Avatar Eyes & Curved Specular Glint (v319)
     ctx.fillStyle = visorTint?.frame || '#083344';
     ctx.beginPath();
     ctx.roundRect(u * 0.50, -u * 0.2, u * 0.25, u * 0.26, u * 0.07);
     ctx.fill();
-    ctx.fillStyle = maskGlassFill;
-    ctx.beginPath();
-    ctx.roundRect(u * 0.53, -u * 0.18, u * 0.20, u * 0.21, u * 0.05);
-    ctx.fill();
+    if (av && av.skin) {
+      drawUnderwaterMaskFace(u * 0.53, -u * 0.18, u * 0.20, u * 0.21, false);
+    } else {
+      ctx.fillStyle = maskGlassFill;
+      ctx.beginPath();
+      ctx.roundRect(u * 0.53, -u * 0.18, u * 0.20, u * 0.21, u * 0.05);
+      ctx.fill();
+    }
     // Diagonal curved lens specular highlight
-    ctx.fillStyle = 'rgba(255,255,255,0.78)';
+    ctx.fillStyle = 'rgba(255,255,255,0.68)';
     ctx.beginPath();
     ctx.moveTo(u * 0.56, -u * 0.155);
     ctx.quadraticCurveTo(u * 0.62, -u * 0.165, u * 0.685, -u * 0.125);

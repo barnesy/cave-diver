@@ -58,7 +58,21 @@ import {
   drawSquadCannonballEvent,
   drawFestiveStringLights,
   drawBeachUmbrella,
+  drawPartyGearProps,
+  drawDockBeachBallVolley,
+  drawSquadHighFiveFx,
 } from '../game/renderers/topsidePeopleRenderer.js';
+import {
+  BOOMBOX_VIBES,
+  getBoomboxVibeId,
+  setBoomboxVibe,
+  isBeachBallVolleyActive,
+  startBeachBallVolley,
+  stopBeachBallVolley,
+  spikeBeachBall,
+  triggerSquadHighFive,
+  getSquadHighFiveState,
+} from '../game/beachPartyDock.js';
 
 export function createAvatarCreatorController({
   setHomeMenuOpen = null,
@@ -68,6 +82,8 @@ export function createAvatarCreatorController({
   onPlayJumpSfx = null,
   onDanceChanged = null,
   onLaunchCannonball = null,
+  onBoomboxVibeChanged = null,
+  onTriggerMaskMood = null,
 } = {}) {
   const modalEl = document.getElementById('avatar-creator-modal');
   const closeBtn = document.getElementById('btn-avatar-creator-close');
@@ -113,6 +129,10 @@ export function createAvatarCreatorController({
   const patternHost = document.getElementById('avatar-pattern-pills');
   const lightingHost = document.getElementById('avatar-lighting-pills');
   const danceHost = document.getElementById('avatar-dance-pills');
+  const boomboxHost = document.getElementById('avatar-boombox-pills');
+  const volleyBtn = document.getElementById('btn-avatar-beach-volley');
+  const highFiveBtn = document.getElementById('btn-avatar-high-five');
+  const signalMoodsHost = document.getElementById('signal-wheel-moods');
   const exportCardBtn = document.getElementById('btn-avatar-export-card');
   const copyCodeBtn = document.getElementById('btn-avatar-copy-code');
   const importInput = document.getElementById('avatar-import-input');
@@ -394,6 +414,19 @@ export function createAvatarCreatorController({
         .map((dm) => `<button type="button" class="av-pill${activeDanceId === dm.id ? ' active' : ''}" data-av-dance="${dm.id}">${dm.label}</button>`)
         .join('');
     }
+
+    // Party Boombox Vibe selector & Beach Volley toggle state (v319)
+    const activeVibeId = getBoomboxVibeId();
+    if (boomboxHost) {
+      boomboxHost.innerHTML = BOOMBOX_VIBES
+        .map((vb) => `<button type="button" class="av-pill${activeVibeId === vb.id ? ' active' : ''}" data-av-vibe="${vb.id}">${vb.icon} ${vb.label} (${vb.bpm})</button>`)
+        .join('');
+    }
+    if (volleyBtn) {
+      const activeVolley = isBeachBallVolleyActive();
+      volleyBtn.textContent = activeVolley ? '🏐 Spike Ball! (Active)' : '🏐 Volley Beach Ball';
+      volleyBtn.classList.toggle('active', activeVolley);
+    }
   }
 
   function renderPreviewFrame(nowMs) {
@@ -560,6 +593,9 @@ export function createAvatarCreatorController({
         const px = Math.round(dockEndX * 0.58);
         const py = dockY - 6;
         const danceMove = getHomeDockAvatarDance();
+        const hfActive = getSquadHighFiveState(t).active;
+        // Live beat-synced Party Boombox sitting right on the left side of the launch dock!
+        drawPartyGearProps(ctx, 28, dockY - 5, 42, t, 'party');
         const spec = buildTopsideSpecFromAvatar(draft, {
           id: 888099,
           role: 'party-dance',
@@ -567,9 +603,14 @@ export function createAvatarCreatorController({
           view: previewView,
           seed: 11,
           facing: 1,
-          hypeEnergy: 0.35,
+          hypeEnergy: hfActive ? 0.92 : 0.35,
+          ...(hfActive ? { expression: 'hyped' } : null),
         });
         drawTopsidePerson(ctx, px, py, Math.round(h * 0.275), t, spec);
+        drawDockBeachBallVolley(ctx, Math.round(w * 0.44), dockY - 6, Math.round(w * 0.46), 78, t);
+        if (hfActive) {
+          drawSquadHighFiveFx(ctx, px, dockY - 6, Math.round(h * 0.275), t);
+        }
       }
     }
     rafId = requestAnimationFrame(renderPreviewFrame);
@@ -1053,6 +1094,63 @@ export function createAvatarCreatorController({
     renderControls();
     showToast?.(`💃 Active Dock Dance: ${picked.label}`, 1.6);
   });
+
+  boomboxHost?.addEventListener('click', (e) => {
+    const b = e.target?.closest?.('[data-av-vibe]');
+    if (!b) return;
+    const vibe = setBoomboxVibe(b.getAttribute('data-av-vibe'));
+    onBoomboxVibeChanged?.(vibe);
+    renderControls();
+    showToast?.(`${vibe.icon} Boombox Vibe: ${vibe.label} (${vibe.bpm} BPM)`, 1.9);
+  });
+
+  volleyBtn?.addEventListener('click', () => {
+    faceZoom = false;
+    previewJumpStartedAt = -99;
+    previewCannonStartedAt = -99;
+    if (isBeachBallVolleyActive()) {
+      const st = spikeBeachBall();
+      showToast?.(`🏐 Beach Ball Volley ×${st.count}! Tap preview to keep spiking!`, 1.8);
+    } else {
+      startBeachBallVolley();
+      showToast?.('🏐 Beach Ball Volley live on the dock! Tap preview to spike!', 2.0);
+    }
+    renderControls();
+  });
+
+  highFiveBtn?.addEventListener('click', () => {
+    faceZoom = false;
+    previewJumpStartedAt = -99;
+    previewCannonStartedAt = -99;
+    triggerSquadHighFive();
+    onPlayJumpSfx?.();
+    renderControls();
+    showToast?.('🙌 Squad High-Five! Crew hyped up on the dock!', 1.9);
+  });
+
+  previewCanvas?.addEventListener('click', (e) => {
+    if (faceZoom || !isBeachBallVolleyActive()) return;
+    const rect = previewCanvas.getBoundingClientRect();
+    const relX = rect.width > 0 ? ((e.clientX - rect.left) / rect.width) - 0.5 : 0;
+    const st = spikeBeachBall(relX >= 0 ? -1 : 1);
+    showToast?.(`🏐 Spike! Volley ×${st.count}`, 1.2);
+    renderControls();
+  });
+
+  // Wire Underwater Signal Wheel 10-Mood Quick Mask Expression Bar (v319)
+  if (signalMoodsHost) {
+    signalMoodsHost.innerHTML = AVATAR_EXPRESSIONS
+      .map((ex) => `<button type="button" class="signal-mood-btn" data-mask-mood="${ex.id}" title="${ex.label} mask expression" aria-label="${ex.label}">${ex.icon}</button>`)
+      .join('');
+    signalMoodsHost.addEventListener('click', (e) => {
+      const btn = e.target?.closest?.('[data-mask-mood]');
+      if (!btn) return;
+      const moodId = btn.getAttribute('data-mask-mood');
+      const exObj = AVATAR_EXPRESSIONS.find((x) => x.id === moodId);
+      onTriggerMaskMood?.(moodId);
+      if (exObj) showToast?.(`🎭 Mask Mood: ${exObj.icon} ${exObj.label}`, 1.8);
+    });
+  }
 
   jumpTestBtn?.addEventListener('click', () => {
     faceZoom = false;

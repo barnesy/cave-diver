@@ -15489,3 +15489,96 @@ test('v318 Avatar Studio 2.0: 10 expressions, eyes/nose/mouth shapes, freckles/t
     assert.ok(html.includes(id), `Missing v318 Avatar Studio control: ${id}`);
   }
 });
+
+test('v319 Live Reactive Clear-Mask Expressions, Signal Wheel Mood Bar & Interactive Beach Party Dock (Boombox Vibes, Volley, High-Five)', async () => {
+  const fs = await import('node:fs');
+  const avMod = await import('../public/js/game/playerAvatar.js');
+  const partyMod = await import('../public/js/game/beachPartyDock.js');
+  const artMod = await import('../public/js/game/artSprites.js');
+  const radioMod = await import('../public/js/game/aquaticRadio.js');
+  const topMod = await import('../public/js/game/renderers/topsidePeopleRenderer.js');
+  const { P2pRoomCoordinator } = await import('../public/js/net/p2pRoomHost.js');
+
+  // 1. Live reactive diver expression resolver across all gameplay states & overrides
+  assert.equal(partyMod.resolveLiveDiverExpression('calm', null), 'calm');
+  assert.equal(partyMod.resolveLiveDiverExpression('smile', { lowGas: true }), 'worried');
+  assert.equal(partyMod.resolveLiveDiverExpression('smile', { lowHealth: true }), 'sad');
+  assert.equal(partyMod.resolveLiveDiverExpression('smile', { activeDrillKind: 'valve-failure' }), 'angry');
+  assert.equal(partyMod.resolveLiveDiverExpression('smile', { activeDrillKind: 'mask-flood' }), 'worried');
+  assert.equal(partyMod.resolveLiveDiverExpression('smile', { signalId: 'shaka', signalExpiresAt: 5000 }, 1000), 'wink');
+  assert.equal(partyMod.resolveLiveDiverExpression('smile', { signalId: 'peace', signalExpiresAt: 5000 }, 1000), 'bliss');
+  assert.equal(partyMod.resolveLiveDiverExpression('smile', { signalId: 'spin', signalExpiresAt: 5000 }, 1000), 'hyped');
+  const tmpDiver = {};
+  partyMod.triggerDiverMoodOverride(tmpDiver, 'surprised', 5.0, 1000);
+  assert.equal(partyMod.resolveLiveDiverExpression('smile', tmpDiver, 2000), 'surprised');
+  assert.equal(partyMod.resolveLiveDiverExpression('smile', tmpDiver, 9000), 'smile');
+
+  // 2. Underwater clear-mask rendering for all 10 moods + Exo-Mask + Freckles
+  let ops = 0;
+  const mockCtx = {
+    canvas: { width: 460, height: 440 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, clip() {}, clearRect() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {},
+    fill() { ops++; }, stroke() { ops++; }, fillRect() { ops++; }, strokeRect() { ops++; }, fillText() { ops++; },
+    measureText() { return { width: 64 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+  const avApp = avMod.getDiverAvatarAppearance(avMod.normalizePlayerAvatar({
+    configured: true, gender: 'female', eyeColor: 'emerald', eyeShape: 'almond', skinDetail: 'freckles', expression: 'bliss',
+  }));
+  assert.equal(avApp.eyeShape, 'almond');
+  assert.equal(avApp.skinDetail, 'freckles');
+  for (const ex of avMod.AVATAR_EXPRESSIONS) {
+    artMod.drawStyledDiverRig(mockCtx, 60, 110, false, 1, { timeSec: 1.0, avatar: avApp, liveExpression: ex.id });
+  }
+  artMod.drawStyledDiverRig(mockCtx, 60, 110, false, 1, {
+    timeSec: 1.0, avatar: avApp, liveExpression: 'sad', liveryPalette: { headgearId: 'exo-mask', suitMid: '#0f172a', trim: '#38bdf8' },
+  });
+
+  // 3. Party Boombox Vibes + AquaticRadio track sync + Beach Ball Volley + Squad High-Five
+  assert.equal(partyMod.BOOMBOX_VIBES.length, 4);
+  const techno = partyMod.setBoomboxVibe('techno');
+  assert.equal(techno.bpm, 128);
+  assert.equal(partyMod.getBoomboxBeat(1.0).bpm, 128);
+  const radio = new radioMod.AquaticRadio(() => null);
+  const tr = radio.playTrackById(techno.radioTrackId);
+  assert.equal(tr?.id, 'reef-techno');
+  assert.equal(tr?.bpm, 128);
+  partyMod.setBoomboxVibe('tropical');
+
+  partyMod.stopBeachBallVolley();
+  assert.equal(partyMod.isBeachBallVolleyActive(), false);
+  partyMod.startBeachBallVolley(10.0);
+  assert.equal(partyMod.isBeachBallVolleyActive(), true);
+  partyMod.stepBeachBallVolley(10.05);
+  const spiked = partyMod.spikeBeachBall(-1, 10.10);
+  assert.ok(spiked.count >= 2);
+  assert.equal(topMod.drawDockBeachBallVolley(mockCtx, 200, 320, 220, 78, 10.15), true);
+  partyMod.stopBeachBallVolley();
+
+  const hfSeq = partyMod.triggerSquadHighFive(20.0);
+  assert.ok(hfSeq >= 1);
+  assert.equal(partyMod.getSquadHighFiveState(20.5).active, true);
+  assert.equal(topMod.drawSquadHighFiveFx(mockCtx, 160, 320, 110, 20.5), true);
+  assert.equal(partyMod.getSquadHighFiveState(24.0).active, false);
+  assert.ok(ops > 200);
+
+  // 4. P2P coordinator relays live underwater mood in peer_state
+  const coord = new P2pRoomCoordinator({ code: 'V319', hostId: 'h1', hostName: 'Chris' });
+  const guestOut = [];
+  coord.handleRemoteJoin({ code: 'V319', name: 'Maya' }, (m) => guestOut.push(m), 'g1');
+  coord.handleMessage('h1', { type: 'player_state', state: { x: 8, y: 6, mood: 'bliss' } });
+  const ps = guestOut.find((m) => m.type === 'peer_state');
+  assert.equal(ps?.state?.mood, 'bliss');
+
+  // 5. Verify HTML controls inside Avatar Studio Stage tab & Signal Wheel Mood Bar
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  for (const id of [
+    'id="signal-wheel-moods"', 'id="avatar-boombox-pills"', 'id="btn-avatar-beach-volley"', 'id="btn-avatar-high-five"',
+  ]) {
+    assert.ok(html.includes(id), `Missing v319 UI element: ${id}`);
+  }
+});

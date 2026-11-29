@@ -27,6 +27,11 @@ import {
   getHomeDockAvatarDance,
   getTopsideLightingProfile,
 } from '../playerAvatar.js';
+import {
+  getBoomboxBeat,
+  stepBeachBallVolley,
+  getSquadHighFiveState,
+} from '../beachPartyDock.js';
 import { resolveDiverLiveryPalette } from '../rigLivery.js';
 
 const SKIN_TONES = Object.freeze([
@@ -3837,14 +3842,14 @@ export function drawFestiveStringLights(ctx, x0, y0, x1, y1, scale, timeSec, sag
   ctx.quadraticCurveTo(midX, midY, x1, y1);
   ctx.stroke();
 
-  const colors = ['#fb7185', '#facc15', '#38bdf8', '#4ade80', '#fb923c', '#e879f9'];
+  const bbBeat = getBoomboxBeat(timeSec);
+  const colors = bbBeat.vibe.bulbPalette;
   const count = Math.max(5, Math.min(11, Math.round(span / Math.max(10, 0.52 * scale))));
   const bulbR = Math.max(1.8, 0.075 * scale);
   const flagH = Math.max(3.2, 0.22 * scale);
   const flagW = Math.max(2.4, 0.14 * scale);
-  const beatPhase = timeSec * (116 / 60) * Math.PI * 2;
-  const beatThump = Math.pow(0.5 + 0.5 * Math.sin(beatPhase), 4);
-  const barBeat = Math.floor(timeSec * (116 / 60));
+  const beatThump = bbBeat.beat;
+  const barBeat = bbBeat.barBeat;
   const glowBoost = getTopsideLightingProfile().bulbGlowBoost || 1.0;
 
   for (let i = 1; i < count; i++) {
@@ -3953,25 +3958,27 @@ export function drawPartyGearProps(ctx, x, groundY, scale, timeSec, mode = 'part
     ctx.ellipse(0.06 * scale, 0.02 * scale, 0.72 * scale, 0.1 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const beat = Math.pow(0.5 + 0.5 * Math.sin(timeSec * (116 / 60) * Math.PI * 2), 4);
+    const bbBeat = getBoomboxBeat(timeSec);
+    const beat = bbBeat.beat;
+    const vibe = bbBeat.vibe;
     if (partyImg) {
       const pw = 1.48 * scale;
       const ph = pw * ((partyImg.naturalHeight || partyImg.height) / Math.max(1, partyImg.naturalWidth || partyImg.width));
       ctx.drawImage(partyImg, -pw * 0.48, -ph + 0.04 * scale, pw, ph);
-      // Subtle beat-synced speaker LED pulse over the boombox woofers (boosted at Sunset & Starlight Night!)
+      // Beat-synced speaker LED pulse colored by active Boombox Vibe (boosted at Sunset & Starlight Night!)
       const ledBoost = getTopsideLightingProfile().bulbGlowBoost || 1.0;
-      if (beat > 0.28 || ledBoost > 1.3) {
-        ctx.fillStyle = `rgba(56, 189, 248, ${Math.min(0.85, (0.24 + beat * 0.42) * Math.min(1.6, ledBoost)).toFixed(3)})`;
+      if (beat > 0.24 || ledBoost > 1.3) {
+        ctx.fillStyle = `rgba(${vibe.ledRgba}, ${Math.min(0.88, (0.28 + beat * 0.46) * Math.min(1.6, ledBoost)).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(pw * 0.16, -ph * 0.42, (0.06 + beat * 0.028) * scale * (ledBoost > 1.3 ? 1.25 : 1), 0, Math.PI * 2);
-        ctx.arc(pw * 0.37, -ph * 0.42, (0.06 + beat * 0.028) * scale * (ledBoost > 1.3 ? 1.25 : 1), 0, Math.PI * 2);
+        ctx.arc(pw * 0.16, -ph * 0.42, (0.065 + beat * 0.032) * scale * (ledBoost > 1.3 ? 1.25 : 1), 0, Math.PI * 2);
+        ctx.arc(pw * 0.37, -ph * 0.42, (0.065 + beat * 0.032) * scale * (ledBoost > 1.3 ? 1.25 : 1), 0, Math.PI * 2);
         ctx.fill();
       }
-      const notePhase = (timeSec * 0.8) % 1;
+      const notePhase = (timeSec * (vibe.bpm / 145)) % 1;
       const ny = -ph - 0.12 * scale - notePhase * 0.98 * scale;
       const nx = pw * 0.24 + Math.sin(timeSec * 3.5) * 0.18 * scale;
       const na = Math.sin(notePhase * Math.PI) * 0.92;
-      drawMusicNote(ctx, nx, ny, Math.max(4.5, 0.26 * scale), '#fde047', na);
+      drawMusicNote(ctx, nx, ny, Math.max(4.5, 0.26 * scale), vibe.noteColor, na);
       ctx.restore();
       return;
     }
@@ -3990,8 +3997,8 @@ export function drawPartyGearProps(ctx, x, groundY, scale, timeSec, mode = 'part
     ctx.strokeStyle = '#94a3b8';
     ctx.lineWidth = Math.max(1.1, 0.045 * scale);
     ctx.strokeRect(bx + bw * 0.18, by - 0.11 * scale, bw * 0.64, 0.11 * scale);
-    const spR = (0.09 + beat * 0.026) * scale;
-    ctx.fillStyle = '#38bdf8';
+    const spR = (0.09 + beat * 0.028) * scale;
+    ctx.fillStyle = vibe.ledColor;
     ctx.beginPath();
     ctx.arc(bx + bw * 0.26, by + bh * 0.55, spR, 0, Math.PI * 2);
     ctx.arc(bx + bw * 0.74, by + bh * 0.55, spR, 0, Math.PI * 2);
@@ -4002,11 +4009,11 @@ export function drawPartyGearProps(ctx, x, groundY, scale, timeSec, mode = 'part
     ctx.arc(bx + bw * 0.74, by + bh * 0.55, spR * 0.45, 0, Math.PI * 2);
     ctx.fill();
 
-    const notePhase = (timeSec * 0.8) % 1;
+    const notePhase = (timeSec * (vibe.bpm / 145)) % 1;
     const ny = by - 0.18 * scale - notePhase * 0.98 * scale;
     const nx = bx + bw * 0.5 + Math.sin(timeSec * 3.5) * 0.18 * scale;
     const na = Math.sin(notePhase * Math.PI) * 0.92;
-    drawMusicNote(ctx, nx, ny, Math.max(4.5, 0.26 * scale), '#fde047', na);
+    drawMusicNote(ctx, nx, ny, Math.max(4.5, 0.26 * scale), vibe.noteColor, na);
   } else {
     const rackImg = getHyperRealSprite('scuba-gear-rack');
     ctx.fillStyle = 'rgba(8, 18, 28, 0.34)';
@@ -4044,6 +4051,154 @@ export function drawPartyGearProps(ctx, x, groundY, scale, timeSec, mode = 'part
     ctx.fill();
   }
   ctx.restore();
+}
+
+/**
+ * Render the interactive spinning Beach Ball Volley arcing across the dock or studio preview (v319)!
+ */
+export function drawDockBeachBallVolley(ctx, centerX, groundY, spanW, scale, timeSec) {
+  const st = stepBeachBallVolley(timeSec);
+  if (!st.active) return false;
+  const bx = centerX + st.x * (spanW * 0.5);
+  const by = groundY - st.y * scale;
+  const r = Math.max(8, 0.22 * scale);
+
+  ctx.save();
+  // Ground contact shadow shrinking smoothly with altitude
+  const shScale = Math.max(0.28, 1 - st.y * 0.26);
+  ctx.fillStyle = 'rgba(8, 18, 28, 0.26)';
+  ctx.beginPath();
+  ctx.ellipse(bx, groundY + 0.02 * scale, r * 1.05 * shScale, r * 0.24 * shScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Bounce impact sparkle ring
+  if (st.sparkAlpha > 0.04) {
+    const sx = centerX + st.sparkX * (spanW * 0.5);
+    const sy = groundY - st.sparkY * scale;
+    const spR = r * (1.2 + (1 - st.sparkAlpha) * 1.4);
+    ctx.strokeStyle = `rgba(254, 240, 138, ${(st.sparkAlpha * 0.85).toFixed(3)})`;
+    ctx.lineWidth = Math.max(1.5, 0.04 * scale);
+    ctx.beginPath();
+    ctx.arc(sx, sy, spR, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Spinning 6-panel beach ball with elastic squash-and-stretch on bounce
+  ctx.translate(bx, by);
+  const sxBall = 1 + st.squash * 0.34;
+  const syBall = 1 - st.squash * 0.26;
+  ctx.scale(sxBall, syBall);
+  ctx.rotate(st.spin);
+
+  const panels = ['#ef4444', '#ffffff', '#facc15', '#ffffff', '#0ea5e9', '#ffffff'];
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = panels[i];
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, r, (i * Math.PI) / 3, ((i + 1) * Math.PI) / 3);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+  ctx.lineWidth = Math.max(1.1, r * 0.11);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.stroke();
+  // Specular sun sheen
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.beginPath();
+  ctx.arc(-r * 0.30, -r * 0.32, r * 0.24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp live volley streak pill above ball when >= 2 bounces
+  if (st.count >= 2 && scale >= 24) {
+    ctx.save();
+    ctx.font = `800 ${Math.max(10, Math.round(0.24 * scale))}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    const lbl = `🏐 ×${st.count}`;
+    const bw = Math.max(38, ctx.measureText(lbl).width + 14);
+    const bh = Math.max(18, Math.round(0.38 * scale));
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(bx - bw * 0.5, by - r - bh - 4, bw, bh, bh * 0.5);
+    else ctx.rect(bx - bw * 0.5, by - r - bh - 4, bw, bh);
+    ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.fillText(lbl, bx, by - r - bh * 0.5 - 3);
+    ctx.restore();
+  }
+  return true;
+}
+
+/**
+ * Render synchronized Squad High-Five golden sunburst, sparkle ring & celebration banner (v319)!
+ */
+export function drawSquadHighFiveFx(ctx, centerX, anchorY, scale, timeSec) {
+  const hf = getSquadHighFiveState(timeSec);
+  if (!hf.active) return false;
+  const p = hf.progress;
+  const fade = p < 0.15 ? p / 0.15 : (p > 0.72 ? (1 - p) / 0.28 : 1);
+  const burstR = (0.32 + p * 0.95) * scale;
+  const cy = anchorY - 2.18 * scale - p * 0.22 * scale;
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+
+  // Golden radial clap sunburst rays
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = Math.max(1.8, 0.048 * scale);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 8; i++) {
+    const ang = (i * Math.PI) / 4 + p * 0.6;
+    const r0 = burstR * 0.42;
+    const r1 = burstR * 0.92;
+    ctx.beginPath();
+    ctx.moveTo(centerX + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+    ctx.lineTo(centerX + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+    ctx.stroke();
+  }
+
+  // Rising celebratory sparkles
+  const sparkCols = ['#facc15', '#38bdf8', '#fb7185', '#4ade80'];
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.05 + timeSec * 2.8;
+    const sx = centerX + Math.cos(a) * burstR * 0.85;
+    const sy = cy + Math.sin(a) * burstR * 0.55 - p * 0.45 * scale;
+    ctx.fillStyle = sparkCols[i % sparkCols.length];
+    ctx.beginPath();
+    ctx.arc(sx, sy, Math.max(2.2, 0.055 * scale), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Floating HIGH-FIVE pill badge (cleanly capped & clamped inside canvas so it never clips!)
+  const lbl = '🙌 SQUAD HIGH-FIVE!';
+  const fontPx = Math.min(16, Math.max(11, Math.round(0.22 * scale)));
+  ctx.font = `800 ${fontPx}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const tw = ctx.measureText(lbl).width;
+  const pw = tw + 18;
+  const ph = Math.min(28, Math.max(20, Math.round(fontPx * 1.65)));
+  const maxW = ctx.canvas?.width || 0;
+  const pillX = maxW > pw + 20 ? Math.max(pw * 0.5 + 10, Math.min(maxW - pw * 0.5 - 10, centerX)) : centerX;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(pillX - pw * 0.5, cy - ph * 0.5, pw, ph, ph * 0.5);
+  else ctx.rect(pillX - pw * 0.5, cy - ph * 0.5, pw, ph);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fef08a';
+  ctx.fillText(lbl, pillX, cy + 0.5);
+  ctx.restore();
+  return true;
 }
 
 /**
@@ -8362,6 +8517,7 @@ export function drawAllSiteTopsidePeople(renderer, ctx, visX0, visX1, toScreenX,
       if (!dockJumpPlayed && !renderer?._isInWaterDive && inVis(waterLeft + 1.65)) {
         const px = toScreenX(waterLeft + 1.65);
         const dockMove = getHomeDockAvatarDance();
+        const hfActive = getSquadHighFiveState(timeSec).active;
         drawTopsidePerson(ctx, px, dockEdgeY, scale * 0.96, timeSec, buildTopsideSpecFromAvatar(null, {
           id: 777003,
           role: 'party-dance',
@@ -8369,7 +8525,8 @@ export function drawAllSiteTopsidePeople(renderer, ctx, visX0, visX1, toScreenX,
           view: 'front',
           seed: 11,
           facing: 1,
-          hypeEnergy,
+          hypeEnergy: hfActive ? Math.max(0.85, hypeEnergy) : hypeEnergy,
+          ...(hfActive ? { expression: 'hyped' } : null),
         }));
         drawAvatarYouBadge(ctx, px, dockEdgeY - scale * 1.92, scale, 'YOU');
         for (let si = 0; si < Math.min(2, dockSquad.length); si++) {
@@ -8383,10 +8540,13 @@ export function drawAllSiteTopsidePeople(renderer, ctx, visX0, visX1, toScreenX,
             view: 'front',
             seed: 14 + si * 3,
             facing: 1,
-            hypeEnergy,
+            hypeEnergy: hfActive ? Math.max(0.85, hypeEnergy) : hypeEnergy,
+            ...(hfActive ? { expression: 'bliss' } : null),
           }));
           if (buddy?.name) drawAvatarYouBadge(ctx, bpx, dockEdgeY - scale * 1.86, scale * 0.92, String(buddy.name).slice(0, 10));
         }
+        drawDockBeachBallVolley(ctx, px - scale * 0.45, dockEdgeY, scale * 1.9, scale, timeSec);
+        if (hfActive) drawSquadHighFiveFx(ctx, px - scale * 0.30, dockEdgeY, scale, timeSec);
       }
       if (!isCompactPerf && dockSquad.length === 0 && inVis(waterLeft + 0.45)) {
         drawTopsidePerson(ctx, toScreenX(waterLeft + 0.45), dockEdgeY, scale * 0.96, timeSec, {
