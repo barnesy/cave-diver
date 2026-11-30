@@ -4270,24 +4270,25 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
   const hairBounce = baseHairBounce + (hairPhys ? clamp(hairPhys.y * 0.62, -0.075 * s, 0.085 * s) : 0);
   const hairSway = hairPhys ? clamp(hairPhys.x * 0.78, -0.095 * s, 0.095 * s) : 0;
 
+  const isUnderwaterDiver = Boolean(faceOpts?.underwaterMask);
   const hasExplicitAcc = typeof explicitAccessory === 'string' && explicitAccessory.length > 0;
   const acc = hasExplicitAcc ? explicitAccessory : null;
-  const wearShades = acc
+  const wearShades = !isUnderwaterDiver && (acc
     ? (acc === 'cat-eye' || acc === 'aviators' || acc === 'sport-wrap')
-    : ((seed % 5) < 3);
+    : ((seed % 5) < 3));
   const shadeKind = acc === 'cat-eye' || acc === 'aviators' || acc === 'sport-wrap'
     ? acc
     : (!isMale ? 'cat-eye' : 'aviators');
-  const wearForeheadMask = isGearZip || isGearTank || acc === 'dive-mask' || acc === 'snorkel';
-  const wearSnorkel = acc === 'snorkel' && !isGearReady;
-  const wearVisorCap = acc === 'visor-cap' && !isGearReady;
+  const wearForeheadMask = !isUnderwaterDiver && (isGearZip || isGearTank || acc === 'dive-mask' || acc === 'snorkel');
+  const wearSnorkel = !isUnderwaterDiver && acc === 'snorkel' && !isGearReady;
+  const wearVisorCap = !isUnderwaterDiver && acc === 'visor-cap' && !isGearReady;
   const hairPool = isMale ? MALE_HAIR_STYLES : FEMALE_HAIR_STYLES;
   const hairStyle = (typeof explicitHairStyle === 'string' && hairPool.includes(explicitHairStyle))
     ? explicitHairStyle
     : hairPool[seed % hairPool.length];
-  const allowSunHat = acc
+  const allowSunHat = !isUnderwaterDiver && (acc
     ? (acc === 'sun-hat' && !isGearReady)
-    : (!explicitHairStyle && !isMale && (seed % 5) === 0 && hairStyle === 'waves' && !isGearZip && !isGearTank);
+    : (!explicitHairStyle && !isMale && (seed % 5) === 0 && hairStyle === 'waves' && !isGearZip && !isGearTank));
   const facialHairStyle = isMale && !isGearReady
     ? (typeof faceOpts?.facialHair === 'string' ? faceOpts.facialHair : ((seed % 3 === 2) ? 'full' : 'none'))
     : 'none';
@@ -4588,7 +4589,7 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       }
     }
     // Back-view accessories: Dive Mask silicone strap, Snorkel tube, Visor Cap, OR Resort Sun Hat!
-    if (wearForeheadMask) {
+    if (wearForeheadMask || isUnderwaterDiver) {
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = Math.max(1.4, 0.036 * s);
       ctx.beginPath();
@@ -4886,11 +4887,17 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
       }
     } else if (s >= 16) {
       drawExpressiveTopsideFace(ctx, hx, headY, hRx, hRy, s, isMale, false, skin, skinShade, hair, eyeCol, lipCol, hasMaleBeard, false, faceOpts);
+      if (isUnderwaterDiver) {
+        drawUnderwaterClearMaskAndReg(ctx, hx, headY, hRx, hRy, s, false, wet);
+      }
       return;
     }
     // Even with shades on, render selectable nose, freckles/blush & expressive mouth (v318)!
     if (s >= 16) {
       drawExpressiveTopsideFace(ctx, hx, headY, hRx, hRy, s, isMale, false, skin, skinShade, hair, eyeCol, lipCol, hasMaleBeard, true, faceOpts);
+    }
+    if (isUnderwaterDiver) {
+      drawUnderwaterClearMaskAndReg(ctx, hx, headY, hRx, hRy, s, false, wet);
     }
     return;
   }
@@ -5098,6 +5105,75 @@ function drawTopsideHead(ctx, hx, headY, shoulderY, s, timeSec, ph, seed, isMale
   } else if (s >= 16) {
     drawExpressiveTopsideFace(ctx, hx, headY, hRx, hRy, s, isMale, true, skin, skinShade, hair, eyeCol, lipCol, hasMaleBeard, false, faceOpts);
   }
+  if (isUnderwaterDiver) {
+    drawUnderwaterClearMaskAndReg(ctx, hx, headY, hRx, hRy, s, true, wet);
+  }
+}
+
+/**
+ * Crystal-clear underwater scuba dive mask & 2nd-stage regulator overlay (v331):
+ * Lets your avatar's real eyes, expression, skin, beard & hairstyle shine right through!
+ */
+function drawUnderwaterClearMaskAndReg(ctx, hx, headY, hRx, hRy, s, isSide, wet) {
+  const trim = wet?.trim || '#38bdf8';
+  ctx.save();
+  // Silicone strap on side view
+  if (isSide) {
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = Math.max(1.3, 0.032 * s);
+    ctx.beginPath();
+    ctx.moveTo(hx - hRx * 0.96, headY - 0.015 * s);
+    ctx.lineTo(hx + hRx * 0.25, headY - 0.018 * s);
+    ctx.stroke();
+  }
+  // Crystal-clear scuba mask lens over eyes (translucent cyan tint so real avatar eyes show clearly!)
+  const mx = isSide ? hx + 0.015 * s : hx - hRx * 0.88;
+  const mw = isSide ? hRx * 0.98 : hRx * 1.76;
+  const my = headY - 0.048 * s;
+  const mh = 0.078 * s;
+  ctx.fillStyle = 'rgba(125, 211, 252, 0.24)';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = Math.max(1.2, 0.026 * s);
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(mx, my, mw, mh, 0.028 * s);
+  else ctx.rect(mx, my, mw, mh);
+  ctx.fill();
+  ctx.stroke();
+  // Thin livery-accent inner bezel & crisp glass glint
+  ctx.strokeStyle = trim;
+  ctx.lineWidth = Math.max(0.8, 0.014 * s);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(224, 242, 254, 0.62)';
+  ctx.lineWidth = Math.max(0.8, 0.012 * s);
+  ctx.beginPath();
+  ctx.moveTo(mx + mw * 0.16, my + mh * 0.24);
+  ctx.lineTo(mx + mw * 0.34, my + mh * 0.72);
+  ctx.stroke();
+  // Compact 2nd-stage scuba regulator mouthpiece + breathing hose curving cleanly to shoulder
+  const rx = isSide ? hx + hRx * 0.82 : hx;
+  const ry = headY + hRy * 0.56;
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = Math.max(1.4, 0.030 * s);
+  ctx.beginPath();
+  ctx.moveTo(rx, ry);
+  if (isSide) {
+    ctx.quadraticCurveTo(hx + hRx * 0.25, headY + hRy * 1.08, hx - hRx * 0.45, headY + hRy * 1.24);
+  } else {
+    ctx.quadraticCurveTo(hx + hRx * 0.72, headY + hRy * 0.96, hx + hRx * 1.05, headY + hRy * 1.18);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#1e293b';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = Math.max(0.9, 0.016 * s);
+  ctx.beginPath();
+  ctx.arc(rx, ry, Math.max(2.0, 0.036 * s), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = trim;
+  ctx.beginPath();
+  ctx.arc(rx, ry, Math.max(1.0, 0.016 * s), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /**
@@ -6349,7 +6425,8 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   const isGearZip = role === 'gear-zip';
   const isGearTank = role === 'gear-tank';
   const isGearReady = role === 'gear-ready';
-  const isGear = isGearZip || isGearTank || isGearReady;
+  const isDiveSuit = isGearReady || Boolean(spec.wearWetsuit);
+  const isGear = isGearZip || isGearTank || isDiveSuit;
 
   const danceMove = isDance
     ? (spec.danceMove || POPULAR_DANCE_MOVES[(seed + Math.floor(timeSec / 6.5)) % POPULAR_DANCE_MOVES.length])
@@ -6784,7 +6861,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   }
 
   // Dive booties / fins for geared divers
-  if (isGearReady) {
+  if (isDiveSuit) {
     ctx.fillStyle = wet.fin;
     ctx.beginPath();
     ctx.ellipse(legLfx + 0.08 * s, lFootY + 0.02 * s, 0.18 * s, 0.055 * s, 0, 0, Math.PI * 2);
@@ -6803,7 +6880,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   }
 
   // Compute 2-pass depth-sorted arm pose BEFORE torso so far/back-layer arms tuck naturally behind torso!
-  const hasSleeves = isGearReady || isGearTank;
+  const hasSleeves = isDiveSuit || isGearTank;
   const hasShortSleeve = isMale && !isGear && (swim.style === 'rashguard' || swim.style === 'resort-shirt');
   const upperArmCol = hasSleeves ? wet.suit : (hasShortSleeve ? swim.primary : skin);
   const foreArmCol = hasSleeves ? wet.suit : skin;
@@ -6835,7 +6912,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
 
   // Scuba cylinder strapped to back for gear-tank & gear-ready (behind torso in front/side views!)
   const tankLift = isGearTank ? Math.sin(timeSec * 2.6 + ph) * 0.055 * s : 0;
-  if ((isGearReady || isGearTank) && !isBackView) {
+  if ((isDiveSuit || isGearTank) && !isBackView) {
     const tankX = isSideView ? chestShiftX - 0.34 * s : chestShiftX - 0.12 * s;
     const tankW = isSideView ? 0.22 * s : 0.24 * s;
     ctx.fillStyle = wet.tank;
@@ -6843,7 +6920,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     ctx.roundRect(tankX, shoulderY + 0.02 * s + tankLift, tankW, 0.62 * s, 0.08 * s);
     ctx.fill();
     ctx.fillStyle = '#334155';
-    ctx.fillRect(tankX + tankW * 0.32, shoulderY - 0.08 * s + tankLift, 0.08 * s, 0.11 * s);
+    ctx.fillRect?.(tankX + tankW * 0.32, shoulderY - 0.08 * s + tankLift, 0.08 * s, 0.11 * s);
   }
 
   // 4b-0. Draw bare neck skin anchored to spine centerline `chestShiftX` -> head `neckX` BEFORE torso & swimwear!
@@ -6853,7 +6930,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   // 4b. Anatomically Accurate Co-Ed Torso & Swimwear/Gear by View ('front' | 'back' | 'side')
   if (isMale) {
     if (isSideView) {
-      if (isGearReady || isGearTank) {
+      if (isDiveSuit || isGearTank) {
         ctx.fillStyle = wet.suit;
         traceSideMaleTorso(ctx, shoulderY, waistY, hipY, prof, s, chestShiftX, hipShiftX, gbx, gby);
         ctx.fill();
@@ -6950,7 +7027,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
         );
       }
     } else if (isBackView) {
-      if (isGearReady || isGearTank) {
+      if (isDiveSuit || isGearTank) {
         ctx.fillStyle = wet.suit;
         traceMaleTorso(ctx, shoulderY, waistY, hipY, prof, s, chestShiftX, hipShiftX, shTilt, gbx, gby);
         ctx.fill();
@@ -7008,7 +7085,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
       }
     } else {
       // MALE FRONT VIEW
-      if (isGearReady || isGearTank) {
+      if (isDiveSuit || isGearTank) {
         ctx.fillStyle = wet.suit;
         traceMaleTorso(ctx, shoulderY, waistY, hipY, prof, s, chestShiftX, hipShiftX, shTilt, gbx, gby);
         ctx.fill();
@@ -7130,7 +7207,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     }
   } else if (isSideView) {
     // FEMALE TRUE SIDE PROFILE (+x front bust, -x smoothly integrated glutes)
-    if (isGearReady || isGearTank) {
+    if (isDiveSuit || isGearTank) {
       ctx.fillStyle = wet.suit;
       traceSideCurvyTorso(ctx, shoulderY, waistY, hipY, prof, s, chestShiftX, hipShiftX, bbx, bby, gbx, gby);
       ctx.fill();
@@ -7194,7 +7271,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     }
   } else if (isBackView) {
     // FEMALE TRUE BACK VIEW
-    if (isGearReady || isGearTank) {
+    if (isDiveSuit || isGearTank) {
       ctx.fillStyle = wet.suit;
       traceCurvyTorso(ctx, shoulderY, waistY, hipY, prof, s, chestShiftX, hipShiftX, 0, 0, gbx, gby, shTilt);
       ctx.fill();
@@ -7277,7 +7354,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
     }
   } else {
     // FEMALE TRUE FRONT VIEW
-    if (isGearReady || isGearTank) {
+    if (isDiveSuit || isGearTank) {
       ctx.fillStyle = wet.suit;
       traceCurvyTorso(ctx, shoulderY, waistY, hipY, prof, s, chestShiftX, hipShiftX, bbx, bby, gbx, gby, shTilt);
       ctx.fill();
@@ -7366,7 +7443,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   }
 
   // 4b-2. Tropical Flower Lei accessory draped around collarbone/shoulders (v312)!
-  if (!isGearReady && spec.accessory === 'flower-lei') {
+  if (!isDiveSuit && spec.accessory === 'flower-lei') {
     drawTopsideFlowerLei(ctx, view, chestShiftX, neckX, shoulderY, shTilt, prof, s, bbx, bby);
   }
 
@@ -7378,13 +7455,13 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   if (!_armPose.backR) {
     drawArmTorsoCastShadow(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, chestShiftX, shoulderY, hipY, prof, s, _armPose.zCamR || 0);
     drawArticulatedArm(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, _armPose.rx2, _armPose.ry2, prof.arm, s, rUpCol, rForeCol, rHandCol, _armPose.handR, wFlexR, 1, _armPose.trailRx, _armPose.trailRy, _armPose.speedR, _armPose.scaleR);
-    if (!isGearReady && upperArmCol === skin && spec.skinDetail) {
+    if (!isDiveSuit && upperArmCol === skin && spec.skinDetail) {
       drawTopsideBodyTattoo(ctx, _armPose.rx0, _armPose.ry0, _armPose.rx1, _armPose.ry1, s, spec.skinDetail);
     }
-  } else if (!_armPose.backL && !isGearReady && upperArmCol === skin && spec.skinDetail) {
+  } else if (!_armPose.backL && !isDiveSuit && upperArmCol === skin && spec.skinDetail) {
     drawTopsideBodyTattoo(ctx, _armPose.lx0, _armPose.ly0, _armPose.lx1, _armPose.ly1, s, spec.skinDetail);
   }
-  if (!isGearReady && role !== 'portrait' && role !== 'cannonball-tuck' && spec.beachProp && spec.beachProp !== 'none') {
+  if (!isDiveSuit && role !== 'portrait' && role !== 'cannonball-tuck' && spec.beachProp && spec.beachProp !== 'none') {
     drawTopsideBeachProp(ctx, view, chestShiftX, s, timeSec, spec.beachProp, _armPose, swim);
   }
 
@@ -7425,6 +7502,7 @@ export function drawTopsidePerson(ctx, x, y, scale, timeSec, spec) {
   _faceOpts25D.eyeColor = spec.eyeColor;
   _faceOpts25D.lipColor = spec.lipColor;
   _faceOpts25D.faceYawSin = (isFrontView && !spec.noFaceParallax) ? _yaw25D.faceYawSin : 0;
+  _faceOpts25D.underwaterMask = Boolean(spec.wearWetsuit);
   drawTopsideHead(
     ctx,
     neckX,

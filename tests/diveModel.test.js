@@ -16035,7 +16035,7 @@ test('v327 Gear-Only Loot, Auto-Regulated Air, Always-On Harpoon, Off-Path Chest
   const mockCtx = {
     save() { ops++; }, restore() { ops++; }, translate() {}, rotate() {}, scale() {},
     beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
-    arc() {}, ellipse() {}, rect() {}, roundRect() {}, fill() { ops++; }, stroke() { ops++; },
+    arc() {}, ellipse() {}, rect() {}, roundRect() {}, fillRect() { ops++; }, fill() { ops++; }, stroke() { ops++; },
     fillText() { ops++; }, strokeText() {}, measureText() { return { width: 64 }; },
     createLinearGradient() { return { addColorStop() {} }; },
     createRadialGradient() { return { addColorStop() {} }; },
@@ -16192,4 +16192,53 @@ test('v330 Strategic Tank Refills: Finite Reservoirs, Partial-Sip Exit Conservat
   const peerSess = createDiveSession(l1, { gearOnlyLoot: true, autoRegulateGas: true });
   applyPeerWreckAction(peerSess, { actionKind: 'stage-draw', targetId: `${deepStage.id}|42`, by: 'Maya' });
   assert.equal(getStageRemainingBar(peerSess, deepStage), 42, 'Co-op remote stage-draw must sync remaining cylinder pressure');
+});
+
+test('v331 Avatar-as-Diver Underwater: Fitted Neoprene Wetsuit Silhouette, Full Avatar Traits & Suited Scuba Water Dances (No Bathing Suit Underwater)', async () => {
+  const fs = await import('node:fs');
+  const { getDiverAvatarAppearance } = await import('../public/js/game/playerAvatar.js');
+  const { drawUnderwaterAvatarJiggleOverlay, drawUnderwaterWaterDance } = await import('../public/js/game/renderers/waterAvatarRenderer.js');
+  const { drawStyledDiverRig } = await import('../public/js/game/artSprites.js');
+
+  // 1. getDiverAvatarAppearance exposes full avatar traits (proportions, skin, hair, beard, expression, rawAvatar)
+  const femApp = getDiverAvatarAppearance({ gender: 'female', bodyType: 'curvy', hairStyle: 'ponytail', skinHex: '#c68642', hairHex: '#7c2d12', expression: 'wink', skinDetail: 'freckles' });
+  assert.equal(femApp.skin, '#c68642');
+  assert.equal(femApp.skinTone, '#c68642');
+  assert.equal(femApp.hair, '#7c2d12');
+  assert.ok(femApp.bustScale > 1.1 && femApp.hipScale > 1.1, 'Curvy body proportions must transfer to diver silhouette');
+  assert.ok(femApp.rawAvatar && femApp.rawAvatar.hairStyle === 'ponytail');
+
+  const maleApp = getDiverAvatarAppearance({ gender: 'male', bodyType: 'muscular', hairStyle: 'pompadour', facialHair: 'full', skinHex: '#8d5524', hairHex: '#1c1917' });
+  assert.equal(maleApp.facialHair, 'full', 'Male facial hair must transfer to underwater diver');
+  assert.ok(maleApp.bustScale >= 1.1, 'Muscular build must transfer to underwater diver');
+
+  // 2. Swimming diver overlay uses fitted wetsuit colors (never beach bikini/swimsuit fill!)
+  const fills = [];
+  const mockCtx = {
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, clip() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, bezierCurveTo() {}, quadraticCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {}, fillRect() {},
+    fill() { fills.push(this.fillStyle); }, stroke() {},
+    measureText() { return { width: 60 }; }, fillText() {}, setLineDash() {},
+    fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', font: '', textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1,
+  };
+  const livery = { suitTop: '#243b53', suitMid: '#152232', suitBot: '#0b1320', trim: '#38bdf8', accent: '#f97316', tankMid: '#cbd5e1', fin: '#38bdf8' };
+  drawUnderwaterAvatarJiggleOverlay(mockCtx, 18, 28, femApp, livery, { bustL: 0.4, bustR: -0.3, gluteL: 0.3, gluteR: -0.2, hairSway: 0.5 }, 1.2);
+  assert.ok(fills.includes('#152232'), 'Swimming diver silhouette must be clad in fitted wetsuit neoprene');
+  assert.equal(fills.includes(femApp.swimsuitColor), false, 'Swimming diver must NOT render beach swimwear fill underwater');
+
+  // 3. Underwater Water Dance passes wearWetsuit: true (no bathing suit underwater!) and renders cleanly for both female & male avatars
+  const waterSrc = fs.readFileSync(new URL('../public/js/game/renderers/waterAvatarRenderer.js', import.meta.url), 'utf8');
+  assert.ok(waterSrc.includes('wearWetsuit: true'), 'Underwater Water Dance must dress the dancing diver in full scuba wetsuit');
+  const danceFills = [];
+  const danceCtx = { ...mockCtx, fill() { danceFills.push(this.fillStyle); } };
+  drawUnderwaterWaterDance(danceCtx, 200, 200, 28, 1.5, { avatar: femApp.rawAvatar }, femApp, livery, { active: true, move: 'aqua-twirl', elapsedSec: 1.2 }, null);
+  assert.ok(danceFills.includes('#152232') && danceFills.includes('#38bdf8'), 'Water Dance must render fitted wetsuit, fins & clear scuba mask');
+  assert.ok(danceFills.includes('rgba(125, 211, 252, 0.24)'), 'Water Dance must render crystal-clear scuba mask over avatar real face');
+
+  // 4. Swimming diver rig renders male facial hair & extended hairstyles cleanly
+  const rigFills = [];
+  const rigCtx = { ...mockCtx, fill() { rigFills.push(this.fillStyle); } };
+  drawStyledDiverRig(rigCtx, 22, 32, false, 1, { liveryPalette: livery, avatar: maleApp, liveExpression: 'smile', timeSec: 1.0, swimSpeed: 1.2 });
+  assert.ok(rigFills.includes('#8d5524') && rigFills.includes('#1c1917'), 'Swimming diver rig must render avatar skin tone, hair & beard');
 });

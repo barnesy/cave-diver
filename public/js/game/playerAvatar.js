@@ -716,27 +716,53 @@ export function buildTopsideSpecFromAvatar(avatar = null, overrides = {}) {
   };
 }
 
+const BODY_PROPORTION_SCALES = Object.freeze({
+  petite: { bust: 0.86, hip: 0.88 },
+  slim: { bust: 0.90, hip: 0.90 },
+  athletic: { bust: 0.96, hip: 0.95 },
+  hourglass: { bust: 1.18, hip: 1.16 },
+  curvy: { bust: 1.24, hip: 1.22 },
+  busty: { bust: 1.34, hip: 1.12 },
+  lean: { bust: 0.84, hip: 0.84 },
+  muscular: { bust: 1.14, hip: 0.92 },
+  broad: { bust: 1.22, hip: 0.98 },
+  dad: { bust: 1.08, hip: 1.02 },
+});
+
 /**
- * Resolve skin tone, hair color, hairstyle & facial features for underwater clear-mask continuity (v308/v319).
+ * Resolve skin tone, hair color, hairstyle, body proportions & facial features
+ * for unified underwater Diver continuity (v308/v319/v331).
  */
 export function getDiverAvatarAppearance(avatar = null) {
   if (!avatar && _cachedDiverAppearance) return _cachedDiverAppearance;
   const av = avatar ? normalizePlayerAvatar(avatar) : getActivePlayerAvatar();
   const skinCols = _resolveSkinFromNorm(av);
-  const eyeObj = AVATAR_EYE_COLORS.find((e) => e.id === av.eyeColor) || AVATAR_EYE_COLORS[0];
+  const hairCol = _resolveHairFromNorm(av);
+  const swimCols = _resolveSwimFromNorm(av);
+  const props = BODY_PROPORTION_SCALES[av.bodyType] || (av.gender === 'male' ? { bust: 0.95, hip: 0.90 } : { bust: 1.0, hip: 1.0 });
   const res = {
     gender: av.gender,
     bodyType: av.bodyType,
+    bustScale: Number.isFinite(av.bustScale) ? av.bustScale : props.bust,
+    hipScale: props.hip,
     skin: skinCols.skin,
+    skinTone: skinCols.skin,
     skinShade: skinCols.shade,
-    hair: _resolveHairFromNorm(av),
+    hair: hairCol,
+    hairColor: hairCol,
     hairStyle: av.hairStyle,
     accessory: av.accessory || 'none',
-    eyeColor: eyeObj.color,
+    facialHair: av.gender === 'male' ? (av.facialHair || 'none') : 'none',
+    eyeColor: _resolveEyeFromNorm(av),
     eyeShape: av.eyeShape || 'round',
     expression: av.expression || 'smile',
     skinDetail: av.skinDetail || 'none',
     noseStyle: av.noseStyle || 'classic',
+    mouthStyle: av.mouthStyle || 'classic',
+    lipColor: _resolveLipFromNorm(av),
+    swimsuitColor: swimCols?.primary || '#0ea5e9',
+    swimsuitAccent: swimCols?.accent || '#38bdf8',
+    rawAvatar: av,
   };
   if (!avatar) _cachedDiverAppearance = res;
   return res;

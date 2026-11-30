@@ -136,116 +136,139 @@ export function attachGearToTopsideSpec(spec, liveryPalette = null) {
 }
 
 /**
- * Draw unified Avatar anatomy, swimwear, buoyant hair & live underwater jiggle physics
- * directly onto the swimming diver body (called in diver-local torso space right over the rig!).
+ * Draw unified Avatar-as-Diver fitted neoprene wetsuit silhouette, personal accent piping,
+ * buoyant hair & live underwater jiggle physics directly onto the swimming diver body
+ * (v331: full fitted scuba wetsuit underwater — zero bare midriff or beach swimwear!).
  */
 export function drawUnderwaterAvatarJiggleOverlay(ctx, u, scale, avatarApp, liveryPalette, jiggle = null, timeSec = 0) {
   if (!ctx || !avatarApp) return;
   const isFemale = avatarApp.gender !== 'male';
-  const skin = avatarApp.skinTone || '#e0a878';
-  const skinShade = avatarApp.skinShade || '#c58859';
-  const swimCol = avatarApp.swimsuitColor || liveryPalette?.trim || '#ec4899';
-  const swimAcc = avatarApp.swimsuitAccent || liveryPalette?.accent || '#38bdf8';
-  const bustScale = Number(avatarApp.bustScale) || (isFemale ? 1.0 : 0.72);
-  const hipScale = Number(avatarApp.hipScale) || (isFemale ? 1.0 : 0.84);
+  const skin = avatarApp.skin || avatarApp.skinTone || '#e0a878';
+  const suitMid = liveryPalette?.suitMid || '#152232';
+  const suitTop = liveryPalette?.suitTop || '#243b53';
+  const suitBot = liveryPalette?.suitBot || '#0b1320';
+  const trimCol = liveryPalette?.trim || avatarApp.swimsuitAccent || '#38bdf8';
+  const accentPipe = liveryPalette?.accent || avatarApp.swimsuitColor || trimCol;
+  const bustScale = Number(avatarApp.bustScale) || (isFemale ? 1.0 : 0.92);
+  const hipScale = Number(avatarApp.hipScale) || (isFemale ? 1.0 : 0.88);
+  const headgearId = liveryPalette?.headgearId || 'zissou-cap';
+  const isEnclosedHelm =
+    headgearId === 'abyss-halo-helm' ||
+    headgearId === 'exo-mask' ||
+    headgearId === 'brass-hardhat' ||
+    headgearId === 'secret-dreadnought-helm';
 
-  const bL = (jiggle?.bustL || 0) * u * 0.14;
-  const bR = (jiggle?.bustR || 0) * u * 0.14;
-  const gL = (jiggle?.gluteL || 0) * u * 0.16;
-  const gR = (jiggle?.gluteR || 0) * u * 0.16;
+  const bL = (jiggle?.bustL || 0) * u * 0.13;
+  const bR = (jiggle?.bustR || 0) * u * 0.13;
+  const gL = (jiggle?.gluteL || 0) * u * 0.15;
+  const gR = (jiggle?.gluteR || 0) * u * 0.15;
   const hairSw = (jiggle?.hairSway || 0) * u * 0.22;
 
   ctx.save();
 
-  // 1. Unified Avatar Midriff & Swimwear Band (merges Avatar swimwear cleanly with dive harness!)
-  // Diver-local space: +X is head/forward, -X is hips/legs, +Y is belly/chest front, -Y is back/tank
-  ctx.fillStyle = skin;
+  // 1. Natural Avatar Neck Collar Skin Peek right behind head (when not wearing an enclosed helmet)
+  if (!isEnclosedHelm) {
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.ellipse(u * 0.24, u * 0.01, u * 0.14, u * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 2. Sculpted Fitted Neoprene Wetsuit Mid-Torso & Hip Contour (matches avatar build & curves!)
+  ctx.fillStyle = suitMid;
   ctx.beginPath();
-  ctx.ellipse(-u * 0.36, u * 0.22 + bL * 0.25, u * 0.42, u * 0.20, 0.05, 0, Math.PI * 2);
+  ctx.ellipse(-u * 0.36, u * 0.18 + bL * 0.2, u * 0.44, u * (isFemale ? 0.19 : 0.22), 0.04, 0, Math.PI * 2);
   ctx.fill();
 
-  // Swimwear / Gear-coordinated torso accents
-  ctx.fillStyle = swimCol;
-  ctx.beginPath();
-  ctx.ellipse(-u * 0.78, u * 0.08 + gL * 0.35, u * 0.36 * hipScale, u * 0.27 * hipScale, -0.06, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 2. Sculpted Underwater Glutes / Hip Curve with Coupled Hydrodynamic Jiggle Physics
+  // Neoprene lower-hip contour + coupled hydrodynamic glute jiggle physics
   const gluteR = u * (isFemale ? 0.25 : 0.19) * hipScale;
-  ctx.fillStyle = swimCol;
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
-  ctx.lineWidth = Math.max(0.8, scale * 0.025);
-  // Far cheek
+  ctx.fillStyle = suitBot;
   ctx.beginPath();
-  ctx.ellipse(-u * 0.96, -u * 0.12 + gR, gluteR * 0.92, gluteR * 0.78, 0.14, 0, Math.PI * 2);
+  ctx.ellipse(-u * 0.96, -u * 0.11 + gR, gluteR * 0.92, gluteR * 0.78, 0.14, 0, Math.PI * 2);
   ctx.fill();
-  // Near cheek with sunlit highlight
+  ctx.fillStyle = suitMid;
+  ctx.strokeStyle = 'rgba(2, 6, 23, 0.55)';
+  ctx.lineWidth = Math.max(0.8, scale * 0.024);
   ctx.beginPath();
-  ctx.ellipse(-u * 0.92, -u * 0.06 + gL, gluteR, gluteR * 0.84, 0.10, 0, Math.PI * 2);
+  ctx.ellipse(-u * 0.91, -u * 0.05 + gL, gluteR, gluteR * 0.84, 0.10, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // 3. Sculpted Underwater Bust / Pecs with Coupled Hydrodynamic Jiggle Physics!
+  // Subtle side-seam wetsuit piping echoing the diver's livery & avatar style
+  ctx.strokeStyle = accentPipe;
+  ctx.lineWidth = Math.max(1.0, scale * 0.028);
+  ctx.beginPath();
+  ctx.moveTo(-u * 0.94, u * 0.06 + gL * 0.4);
+  ctx.quadraticCurveTo(-u * 0.45, u * 0.12, u * 0.14, u * 0.06);
+  ctx.stroke();
+
+  // 3. Sculpted Fitted Neoprene Chest / Bust / Pecs with Coupled Hydrodynamic Jiggle Physics
   if (isFemale) {
-    const cupR = u * 0.24 * Math.max(0.75, Math.min(1.45, bustScale));
-    // Far cup shadow
-    ctx.fillStyle = skinShade;
+    const cupR = u * 0.23 * Math.max(0.76, Math.min(1.42, bustScale));
+    // Far neoprene chest contour
+    ctx.fillStyle = suitBot;
     ctx.beginPath();
-    ctx.ellipse(u * 0.06 + bR * 0.35, u * 0.30 + bR, cupR * 0.88, cupR * 0.74, 0.18, 0, Math.PI * 2);
+    ctx.ellipse(u * 0.06 + bR * 0.32, u * 0.28 + bR, cupR * 0.88, cupR * 0.74, 0.18, 0, Math.PI * 2);
     ctx.fill();
-    // Near cup (swimwear top styled onto avatar chest!)
-    ctx.fillStyle = swimCol;
+    // Near fitted neoprene bust contour with glossy wet-neoprene highlight
+    ctx.fillStyle = suitMid;
     ctx.beginPath();
-    ctx.ellipse(u * 0.02 + bL * 0.4, u * 0.34 + bL, cupR, cupR * 0.82, 0.12, 0, Math.PI * 2);
+    ctx.ellipse(u * 0.02 + bL * 0.38, u * 0.32 + bL, cupR, cupR * 0.80, 0.12, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = swimAcc;
-    ctx.lineWidth = Math.max(0.9, scale * 0.028);
+    ctx.strokeStyle = trimCol;
+    ctx.lineWidth = Math.max(0.9, scale * 0.026);
     ctx.stroke();
-    // Halter / dive harness shoulder strap connecting swimwear to tech rig
-    ctx.strokeStyle = swimAcc;
-    ctx.lineWidth = Math.max(1.0, scale * 0.032);
+    ctx.fillStyle = suitTop;
     ctx.beginPath();
-    ctx.moveTo(u * 0.14 + bL * 0.3, u * 0.34 + bL);
-    ctx.quadraticCurveTo(u * 0.36, u * 0.14, u * 0.34, -u * 0.12);
-    ctx.stroke();
+    ctx.ellipse(u * 0.05 + bL * 0.35, u * 0.27 + bL, cupR * 0.56, cupR * 0.32, 0.12, 0, Math.PI * 2);
+    ctx.fill();
   } else {
-    // Athletic male pec contour with subtle underwater jiggle
-    const pecR = u * 0.18 * Math.max(0.8, Math.min(1.3, bustScale));
-    ctx.fillStyle = skin;
+    // Athletic fitted neoprene chest contour for male avatars
+    const pecR = u * 0.19 * Math.max(0.82, Math.min(1.32, bustScale));
+    ctx.fillStyle = suitTop;
     ctx.beginPath();
-    ctx.ellipse(u * 0.04 + bL * 0.3, u * 0.27 + bL * 0.8, pecR * 1.15, pecR * 0.72, 0.08, 0, Math.PI * 2);
+    ctx.ellipse(u * 0.04 + bL * 0.26, u * 0.25 + bL * 0.72, pecR * 1.18, pecR * 0.74, 0.08, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = skinShade;
+    ctx.strokeStyle = 'rgba(2, 6, 23, 0.42)';
     ctx.lineWidth = Math.max(0.8, scale * 0.022);
     ctx.stroke();
   }
 
-  // 4. Tech Dive Harness Chest Strap tying Gear + Avatar seamlessly together
-  ctx.strokeStyle = liveryPalette?.trim || '#38bdf8';
-  ctx.lineWidth = Math.max(1.2, scale * 0.042);
+  // 4. Tech Dive BCD Harness Chest Strap & Neoprene Collar Seal
+  ctx.strokeStyle = trimCol;
+  ctx.lineWidth = Math.max(1.2, scale * 0.04);
   ctx.beginPath();
   ctx.moveTo(-u * 0.18, -u * 0.34);
   ctx.quadraticCurveTo(-u * 0.22, u * 0.06, -u * 0.20, u * 0.34);
   ctx.stroke();
+  ctx.strokeStyle = suitTop;
+  ctx.lineWidth = Math.max(1.2, scale * 0.036);
+  ctx.beginPath();
+  ctx.moveTo(u * 0.16, -u * 0.22);
+  ctx.quadraticCurveTo(u * 0.24, u * 0.02, u * 0.16, u * 0.24);
+  ctx.stroke();
 
-  // 5. Buoyant Flowing Avatar Hair Ribbon streaming behind head in the water!
-  const hairCol = avatarApp.hairColor || '#1e1b18';
-  const isLongHair = isFemale || ['surfer', 'dreads', 'locs', 'long-wave', 'ponytail', 'braids', 'wavy', 'afro'].includes(avatarApp.hairStyle);
-  if (isLongHair) {
-    const strandLen = u * (isFemale ? 1.15 : 0.72);
-    const wave1 = Math.sin(timeSec * 4.2) * u * 0.14 + hairSw;
-    const wave2 = Math.cos(timeSec * 3.6 + 1.1) * u * 0.18 + hairSw * 1.25;
+  // 5. Buoyant Spring-Swayed Avatar Hair Stream trailing behind head (open-water hairstyles only)
+  const hairCol = avatarApp.hair || avatarApp.hairColor || '#1e1b18';
+  const hs = avatarApp.hairStyle || '';
+  const hasFlowingHair = !isEnclosedHelm && (
+    ['waves', 'ponytail', 'twin-braids', 'bob', 'surfer', 'dreads', 'locs', 'long-wave', 'braids', 'wavy'].includes(hs)
+  );
+  if (hasFlowingHair) {
+    const strandLen = u * (hs === 'bob' || hs === 'surfer' ? 0.68 : 1.05);
+    const wave1 = Math.sin(timeSec * 4.2) * u * 0.13 + hairSw;
+    const wave2 = Math.cos(timeSec * 3.6 + 1.1) * u * 0.16 + hairSw * 1.2;
     ctx.strokeStyle = hairCol;
     ctx.lineCap = 'round';
     for (let s = 0; s < 3; s++) {
-      const offY = (s - 1) * u * 0.09;
-      ctx.lineWidth = Math.max(2.0, (0.14 - s * 0.02) * scale);
+      const offY = (s - 1) * u * 0.085;
+      ctx.lineWidth = Math.max(1.8, (0.12 - s * 0.018) * scale);
       ctx.beginPath();
-      ctx.moveTo(u * 0.74, -u * 0.16 + offY);
+      ctx.moveTo(u * 0.24, -u * 0.12 + offY);
       ctx.bezierCurveTo(
-        u * 0.74 - strandLen * 0.38, -u * 0.32 + offY + wave1,
-        u * 0.74 - strandLen * 0.76, -u * 0.22 + offY + wave2,
-        u * 0.74 - strandLen, -u * 0.28 + offY + wave2 * 1.15
+        u * 0.24 - strandLen * 0.38, -u * 0.26 + offY + wave1,
+        u * 0.24 - strandLen * 0.74, -u * 0.16 + offY + wave2,
+        u * 0.24 - strandLen, -u * 0.22 + offY + wave2 * 1.1
       );
       ctx.stroke();
     }
@@ -307,76 +330,32 @@ export function drawUnderwaterWaterDance(
   }
   ctx.restore();
 
-  // 2. Equipped Scuba Tank aligned cleanly on upper back (between shoulders & waist!)
-  const facingBack = Math.cos(yawRad) < -0.22;
-  const drawDanceTank = () => {
-    const tankW = totalH * 0.105;
-    const tankH = totalH * 0.22;
-    const tankX = centerX - tankW * 0.5 - Math.sin(yawRad) * totalH * 0.03;
-    const tankY = footY - totalH * 0.74;
-    ctx.save();
-    ctx.fillStyle = liveryPalette?.tankMid || '#38bdf8';
-    ctx.strokeStyle = liveryPalette?.tankStroke || '#0f172a';
-    ctx.lineWidth = Math.max(1.2, scale * 0.035);
-    ctx.beginPath();
-    if (typeof ctx.roundRect === 'function') {
-      ctx.roundRect(tankX, tankY, tankW, tankH, tankW * 0.42);
-    } else {
-      ctx.rect(tankX, tankY, tankW, tankH);
-    }
-    ctx.fill();
-    ctx.stroke();
-    // Slung harpoon diagonal across back
-    ctx.strokeStyle = liveryPalette?.harpoonRail || '#fde047';
-    ctx.lineWidth = Math.max(1.5, scale * 0.04);
-    ctx.beginPath();
-    ctx.moveTo(tankX - tankW * 0.65, tankY + tankH * 0.92);
-    ctx.lineTo(tankX + tankW * 1.45, tankY - tankH * 0.16);
-    ctx.stroke();
-    ctx.restore();
+  // 2. Full 2.5D Yaw Suited-Up Scuba Diver Performing the Water Dance (v331: fitted neoprene wetsuit,
+  // scuba tank, dive fins, crystal-clear mask & regulator over your avatar's real face/hair/build!)
+  const rawAvatar = diver?.avatar || avatarApp?.rawAvatar || null;
+  const customWet = {
+    suit: liveryPalette?.suitMid || '#152232',
+    trim: liveryPalette?.trim || avatarApp?.swimsuitAccent || '#38bdf8',
+    tank: liveryPalette?.tankFinish?.mid || liveryPalette?.tankMid || '#cbd5e1',
+    fin: liveryPalette?.fin || liveryPalette?.trim || '#38bdf8',
   };
-
-  if (!facingBack) drawDanceTank();
-
-  // 3. Full 2.5D Yaw Unified Avatar Performing the Water Dance (with live jiggle & custom swimwear/hair/face!)
-  const rawAvatar = diver?.avatar || avatarApp || null;
   const danceSpec = attachGearToTopsideSpec(
     buildTopsideSpecFromAvatar(rawAvatar, {
       id: 7700 + (diver?._squadIdx || 0),
       role: 'party-dance',
       danceMove: meta.topsideMove,
+      wearWetsuit: true,
+      noMusicNote: true,
+      customWet,
       yawRad,
       seed: 3,
-      expression: 'laugh',
+      expression: 'hyped',
     }),
     liveryPalette
   );
   drawTopsidePerson(ctx, centerX, footY, personS, timeSec * 0.88, danceSpec);
 
-  if (facingBack) drawDanceTank();
-
-  // 4. Underwater Scuba Mask Overlay aligned directly on eyes (when facing front/side)
-  if (!facingBack) {
-    const faceX = centerX + Math.sin(yawRad) * totalH * 0.035;
-    const faceY = headY;
-    const mw = totalH * 0.095;
-    const mh = totalH * 0.042;
-    ctx.save();
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
-    ctx.strokeStyle = liveryPalette?.trim || '#38bdf8';
-    ctx.lineWidth = Math.max(1.2, scale * 0.032);
-    ctx.beginPath();
-    if (typeof ctx.roundRect === 'function') {
-      ctx.roundRect(faceX - mw * 0.5, faceY - mh * 0.5, mw, mh, mh * 0.42);
-    } else {
-      ctx.rect(faceX - mw * 0.5, faceY - mh * 0.5, mw, mh);
-    }
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // 5. Crisp floating Water Dance badge cleanly ABOVE the avatar's head
+  // 3. Crisp floating Water Dance badge cleanly ABOVE the diver's head
   const tagTxt = `${meta.icon} ${meta.label.toUpperCase()}`;
   const fontPx = Math.max(10, Math.round(scale * 0.30));
   ctx.font = `800 ${fontPx}px "Plus Jakarta Sans", system-ui, sans-serif`;

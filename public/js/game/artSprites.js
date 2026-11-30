@@ -1255,11 +1255,39 @@ export function drawStyledDiverRig(ctx, u, scale, isPeer, rollScale, gearOpts = 
     ctx.arc(u * 0.42, headY - u * 0.04, u * 0.315, Math.PI * 0.78, Math.PI * 2.02);
     ctx.closePath();
     ctx.fill();
-    if (av.hairStyle === 'curls') {
+    if (av.hairStyle === 'curls' || av.hairStyle === 'afro') {
       ctx.beginPath();
-      ctx.arc(u * 0.32, headY - u * 0.28, u * 0.11, 0, Math.PI * 2);
-      ctx.arc(u * 0.46, headY - u * 0.30, u * 0.12, 0, Math.PI * 2);
+      ctx.arc(u * 0.30, headY - u * 0.28, u * (av.hairStyle === 'afro' ? 0.15 : 0.11), 0, Math.PI * 2);
+      ctx.arc(u * 0.46, headY - u * 0.31, u * (av.hairStyle === 'afro' ? 0.16 : 0.12), 0, Math.PI * 2);
+      if (av.hairStyle === 'afro') {
+        ctx.arc(u * 0.18, headY - u * 0.16, u * 0.14, 0, Math.PI * 2);
+      }
       ctx.fill();
+    } else if (av.hairStyle === 'pompadour') {
+      ctx.beginPath();
+      ctx.ellipse(u * 0.52, headY - u * 0.27, u * 0.18, u * 0.09, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Avatar Facial Hair / Beard carried cleanly onto the swimming diver's jaw/chin (v331)!
+    if (av.facialHair && av.facialHair !== 'none') {
+      ctx.save();
+      ctx.fillStyle = av.hair || '#3b2414';
+      if (av.facialHair === 'stubble') ctx.globalAlpha = 0.32;
+      if (av.facialHair === 'full' || av.facialHair === 'stubble') {
+        ctx.beginPath();
+        ctx.arc(u * 0.48, headY + u * 0.06, u * 0.24, 0.08, Math.PI * 0.72);
+        ctx.closePath();
+        ctx.fill();
+      } else if (av.facialHair === 'goatee') {
+        ctx.beginPath();
+        ctx.ellipse(u * 0.60, headY + u * 0.20, u * 0.11, u * 0.09, 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (av.facialHair === 'mustache') {
+        ctx.beginPath();
+        ctx.ellipse(u * 0.65, headY + u * 0.08, u * 0.09, u * 0.04, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
     // Silicone dive mask strap wrapping neatly behind the head
     ctx.strokeStyle = '#0f172a';
