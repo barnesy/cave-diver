@@ -592,7 +592,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=325',
+  mapRasterUrl: './assets/map-expedition.jpg?v=326',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -1175,7 +1175,7 @@ function syncSonarOverlayUi() {
     sonarViewEl.hidden = Boolean(!sonarAllowed || !minimapVisible);
   }
   if (hudSonarPingBarEl) {
-    hudSonarPingBarEl.hidden = Boolean(!sonarAllowed || !minimapVisible);
+    hudSonarPingBarEl.hidden = Boolean(!sonarAllowed || !minimapVisible || (!isMultiplayer && !(session?.peers?.length > 0)));
   }
   if (hudMinimapWrapEl) {
     hudMinimapWrapEl.hidden = Boolean(!sonarAllowed || !minimapVisible);
@@ -1204,15 +1204,15 @@ const wreckActionDetailEl = document.getElementById('wreck-action-detail');
 const wreckActionProgressEl = document.getElementById('wreck-action-progress');
 let lastWreckActionKey = '';
 
-// Live Sonar Cave & Wreck Cartography Overlay state & controls
-const MINIMAP_PREF_KEY = 'caveDiverMinimap_v1';
+// Live Sonar Cave & Wreck Cartography Overlay state & controls (v326: collapsed by default for clean diving)
+const MINIMAP_PREF_KEY = 'caveDiverMinimap_v2';
 const btnMinimap = document.getElementById('btn-minimap');
 const hudMinimapWrapEl = document.getElementById('hud-minimap-wrap');
-let minimapVisible = true;
+let minimapVisible = false;
 let minimapZoomMode = 'follow'; // 'follow' | 'full'
 const _minimapPlayerLines = [];
 try {
-  if (localStorage.getItem(MINIMAP_PREF_KEY) === '0') minimapVisible = false;
+  if (localStorage.getItem(MINIMAP_PREF_KEY) === '1') minimapVisible = true;
 } catch {}
 
 function syncMinimapButtonUi() {
@@ -1355,7 +1355,7 @@ function renderCurrentFrameForPhoto(photoMode) {
     difficulty: session.difficulty || activeDifficulty,
     mutatorId: session.mutatorId || '',
     expeditionModifiers: session.modifiers || null,
-    compactHud: Boolean(compactHudEnabled),
+    compactHud: false,
     spaceClearanceM: session.spaceClearanceM ?? 4.0,
     breathState: session.breath?.state || 'hold',
     squeezeDust: session.squeezeDust || null,
@@ -1961,7 +1961,7 @@ function syncTechGearHud(sess) {
 
 // Difficulty Realism Mode (Guided / Standard Tech / Hardcore), PB Ghost Replay & First-Dive Guide
 const DIFFICULTY_PREF_KEY = 'caveDiverDifficulty_v1';
-const GHOST_PREF_KEY = 'caveDiverGhostEnabled_v1';
+const GHOST_PREF_KEY = 'caveDiverGhostEnabled_v2';
 const TORCH_STICK_PREF_KEY = 'caveDiverTorchStick_v1';
 const DRILLS_PREF_KEY = 'caveDiverDrills_v1';
 const AI_BUDDY_PREF_KEY = 'caveDiverAiBuddy_v1';
@@ -1983,7 +1983,7 @@ function renderModeBadgeHtml(diff, { compact = true } = {}) {
   return `<span class="mode-badge mode-${m.id}${compact ? ' compact' : ''}" title="${escapeHtml(m.label)} Mode">${txt}</span>`;
 }
 let activeDifficulty = 'standard';
-let ghostEnabled = true;
+let ghostEnabled = false;
 let torchStickEnabled = true;
 let drillsEnabled = false;
 try {
@@ -2152,7 +2152,7 @@ try {
     activeDifficulty = savedDiff;
   }
   const savedGhost = localStorage.getItem(GHOST_PREF_KEY);
-  if (savedGhost === '0') ghostEnabled = false;
+  if (savedGhost === '1') ghostEnabled = true;
   const savedTorchStick = localStorage.getItem(TORCH_STICK_PREF_KEY);
   if (savedTorchStick === '0') torchStickEnabled = false;
 } catch {}
@@ -4427,11 +4427,11 @@ btnCoopDockToggle?.addEventListener('click', () => {
   }
 });
 
-// Compact / Immersion HUD Mode Toggle & Mobile Secondary Tools Drawer (v143)
-const COMPACT_HUD_KEY = 'caveDiverCompactHud_v1';
-let compactHudEnabled = false;
+// Clean Focus HUD vs Full Technical Telemetry Toggle (v326: Clean HUD on by default)
+const COMPACT_HUD_KEY = 'caveDiverCleanHud_v1';
+let compactHudEnabled = true;
 try {
-  compactHudEnabled = localStorage.getItem(COMPACT_HUD_KEY) === '1';
+  if (localStorage.getItem(COMPACT_HUD_KEY) === '0') compactHudEnabled = false;
 } catch {}
 const btnHudCompactEl = document.getElementById('btn-hud-compact');
 const hudGasCalloutEl = document.getElementById('hud-gas-callout');
@@ -4443,9 +4443,9 @@ screenHud?.addEventListener('pointerdown', () => {
   screenHud.classList.remove('hud-calm-cruise');
 }, { passive: true });
 function syncCompactHudUi() {
-  screenHud?.classList.toggle('hud-compact', compactHudEnabled);
+  screenHud?.classList.toggle('hud-clean', compactHudEnabled);
   if (btnHudCompactEl) {
-    btnHudCompactEl.textContent = compactHudEnabled ? '👁️ HUD: Compact' : '👁️ HUD: Full';
+    btnHudCompactEl.textContent = compactHudEnabled ? '👁️ HUD: Clean' : '👁️ HUD: Full Telemetry';
     btnHudCompactEl.classList.toggle('active', compactHudEnabled);
   }
 }
@@ -4455,7 +4455,7 @@ btnHudCompactEl?.addEventListener('click', () => {
   try { localStorage.setItem(COMPACT_HUD_KEY, compactHudEnabled ? '1' : '0'); } catch {}
   syncCompactHudUi();
   setHudMenuOpen(false);
-  showToast(compactHudEnabled ? '👁️ Compact Immersion HUD enabled' : '👁️ Full Technical HUD restored', 1.8);
+  showToast(compactHudEnabled ? '👁️ Clean Focus HUD enabled' : '👁️ Full Technical Telemetry restored', 1.8);
 });
 const btnHudPhotoStudioEl = document.getElementById('btn-hud-photo-studio');
 btnHudPhotoStudioEl?.addEventListener('click', () => {
@@ -6882,7 +6882,6 @@ function stepSimulation(dt) {
 
   // v325 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
   const isCalmNominalCruise =
-    !compactHudEnabled &&
     !session.endedState &&
     !session.secretLair?.combatMode &&
     diveState.alive !== false &&
@@ -7234,7 +7233,7 @@ function frame(nowMs) {
       difficulty: session.difficulty || activeDifficulty,
       mutatorId: session.mutatorId || '',
       expeditionModifiers: session.modifiers || null,
-      compactHud: Boolean(compactHudEnabled),
+      compactHud: false,
       spaceClearanceM: session.spaceClearanceM ?? 4.0,
       breathState: session.breath?.state || 'hold',
       squeezeDust: session.squeezeDust || null,

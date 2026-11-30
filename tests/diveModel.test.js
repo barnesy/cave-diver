@@ -15936,3 +15936,34 @@ test('v325 Taller Hero Victory Dance Floor (720x410), Slim 2-Button Sticky Foote
   assert.equal(stickyBlock.includes('id="btn-debrief-share-card"'), false, 'Share Card must not bloat sticky action bar');
   assert.equal(stickyBlock.includes('id="btn-debrief-challenge"'), false, 'Challenge must not bloat sticky action bar');
 });
+
+test('v326 Clean Focus In-Dive Simplification: calm defaults, progressive disclosure & quieter alarms', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/css/style.css', import.meta.url), 'utf8');
+  const mainSrc = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
+  const hudSrc = fs.readFileSync(new URL('../public/js/game/hud.js', import.meta.url), 'utf8');
+  const audioSrc = fs.readFileSync(new URL('../public/js/game/audio.js', import.meta.url), 'utf8');
+
+  // 1. Clean Focus HUD ON by default; Sonar Minimap & PB Ghost OFF by default
+  assert.ok(html.includes('id="screen-hud" class="hud-layer hud-clean"'), 'HUD must launch in Clean Focus mode by default');
+  assert.ok(html.includes('id="hud-minimap-wrap" class="hud-minimap-wrap sonar-overlay" hidden'), 'Sonar overlay must start collapsed');
+  assert.ok(html.includes('id="hud-sonar-ping-bar" class="hud-sonar-ping-bar" hidden'), 'Co-op sonar ping bar must start hidden in solo');
+  assert.ok(mainSrc.includes('let minimapVisible = false;'), 'minimapVisible must default to false');
+  assert.ok(mainSrc.includes('let ghostEnabled = false;'), 'ghostEnabled must default to false');
+  assert.ok(mainSrc.includes("const COMPACT_HUD_KEY = 'caveDiverCleanHud_v1';") && mainSrc.includes('let compactHudEnabled = true;'), 'Clean Focus HUD must default to true and remain toggleable');
+
+  // 2. Progressive disclosure classes in hud.js + CSS (hide nominal clutter, surface warnings/stress/ascent immediately)
+  assert.ok(hudSrc.includes("'dc-alerts ok nominal'"), 'Nominal alerts must get .nominal class so Clean HUD hides them');
+  assert.ok(hudSrc.includes("'self-health-card calm-nominal'"), 'Calm EKG card must get .calm-nominal class when HR & vitals are calm');
+  assert.ok(hudSrc.includes("'dc-ascent-col ascending'"), 'Ascent pace column must get .ascending class only when ascending/deco');
+  assert.ok(hudSrc.includes('setHidden(this.elSonarPingBar, !showSonar || teamList.length === 0)'), 'Co-op sonar ping bar must stay hidden in solo dives');
+  assert.ok(css.includes('.hud-layer.hud-clean #dc-alerts.nominal') && css.includes('.hud-layer.hud-clean #hud-self-health.calm-nominal'));
+  assert.ok(css.includes('#screen-hud.hud-clean:not(.combat-mode) .dive-telemetry .dc-primary-grid'));
+
+  // 3. Calmer underwater non-critical alarm cooldown & fin-kick cadence
+  assert.ok(audioSrc.includes("const interval = level === 'critical' ? 1100 : 4200;"), 'Non-critical alarm spacing must stay calm (4.2s)');
+
+  // 4. Maintain strict file line-count guardrails
+  assert.ok(mainSrc.split('\n').length < 7500, 'main.js must remain under 7,500 lines');
+});

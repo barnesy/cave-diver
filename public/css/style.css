@@ -17217,3 +17217,120 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+
+/* ============================================================================
+   v326 Clean Focus In-Dive HUD (Default: serene, spacious, challenge-forward)
+   Restorable anytime via ☰ -> "👁️ HUD: Clean" / "👁️ HUD: Full Telemetry"
+   ============================================================================ */
+.hud-layer.hud-clean .obj-hint,
+.hud-layer.hud-clean .obj-explore,
+.hud-layer.hud-clean .obj-gas.ok,
+.hud-layer.hud-clean #btn-camera,
+.hud-layer.hud-clean #btn-torch,
+.hud-layer.hud-clean #dc-self-name,
+.hud-layer.hud-clean #dc-mode-badge.mode-standard,
+.hud-layer.hud-clean #dc-alerts.nominal,
+.hud-layer.hud-clean #hud-self-health.calm-nominal,
+.hud-layer.hud-clean #dc-max-depth,
+.hud-layer.hud-clean #dc-time,
+.hud-layer.hud-clean #dc-temp:not(.cold),
+.hud-layer.hud-clean #dc-cns:not(.warn):not(.danger),
+.hud-layer.hud-clean #dc-end:not(.warn),
+.hud-layer.hud-clean .dc-ascent-col:not(.ascending),
+.hud-layer.hud-clean .zone-micro-hdr,
+.hud-layer.hud-clean .zone-micro-tag,
+.hud-layer.hud-clean #btn-hud-sonar {
+  display: none !important;
+}
+
+.hud-layer.hud-clean .hud-top-bar {
+  padding: 5px 10px;
+  background: rgba(4, 12, 24, 0.56);
+  border-color: rgba(125, 211, 252, 0.18);
+  backdrop-filter: blur(8px);
+}
+.hud-layer.hud-clean .dc-objective {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.hud-layer.hud-clean .dc-objective .obj-top-row {
+  gap: 6px;
+}
+.hud-layer.hud-clean .dc-objective .obj-name {
+  font-size: 0.86rem;
+}
+.hud-layer.hud-clean .hud-util-btns {
+  gap: 6px;
+}
+.hud-layer.hud-clean .hud-subtop-left {
+  gap: 4px;
+}
+.hud-layer.hud-clean .hud-self-row:empty {
+  display: none;
+}
+
+#screen-hud.hud-clean:not(.combat-mode) .dive-telemetry {
+  padding: 6px 9px;
+  background: rgba(4, 12, 24, 0.62);
+  border-color: rgba(125, 211, 252, 0.2);
+  backdrop-filter: blur(8px);
+  min-width: 0;
+}
+#screen-hud.hud-clean:not(.combat-mode) .dive-telemetry .dc-primary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 6px;
+}
+#screen-hud.hud-clean:not(.combat-mode) .dive-telemetry .dc-primary-grid:has(.dc-ascent-col.ascending) {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1fr) 28px;
+}
+#screen-hud.hud-clean:not(.combat-mode) .dive-telemetry .dc-cell {
+  min-width: 0;
+  gap: 1px;
+  text-align: center;
+  align-items: center;
+}
+#screen-hud.hud-clean:not(.combat-mode) .dive-telemetry .dc-cell .dc-sub-pair:empty {
+  display: none;
+}
+#screen-hud.hud-clean:not(.combat-mode) .hud-gas-zone {
+  padding: 6px 8px;
+  background: rgba(4, 12, 24, 0.62);
+  border-color: rgba(125, 211, 252, 0.2);
+  backdrop-filter: blur(8px);
+}
+#screen-hud.hud-clean:not(.combat-mode) .gear-bar-row {
+  background: transparent;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+}
+#screen-hud.hud-clean:not(.combat-mode) .kit-toggle-btn {
+  background: rgba(4, 12, 24, 0.62);
+  border-color: rgba(125, 211, 252, 0.22);
+}
+
+@media (max-width: 680px) {
+  .hud-layer.hud-clean .hud-top-bar {
+    padding: 4px 8px;
+  }
+  .hud-layer.hud-clean .dc-objective {
+    gap: 3px 7px;
+  }
+  .hud-layer.hud-clean .dc-objective .obj-name {
+    font-size: 0.78rem;
+  }
+  #screen-hud.hud-clean:not(.combat-mode) .dive-telemetry {
+    padding: 4px 6px;
+  }
+  #screen-hud.hud-clean:not(.combat-mode) .dive-telemetry .dc-primary-grid {
+    gap: 4px;
+  }
+  #screen-hud.hud-clean:not(.combat-mode) .hud-gas-zone {
+    padding: 4px 6px;
+  }
+}

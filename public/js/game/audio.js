@@ -745,18 +745,19 @@ export class DiveAudio {
 
   playAlarm(level) {
     const now = performance.now();
-    const interval = level === 'critical' ? 850 : 2200;
+    // v326: Calm non-critical caution spacing (4.2s) so soft warnings inform without nagging; critical alarms stay urgent
+    const interval = level === 'critical' ? 1100 : 4200;
     if (now - this.lastAlarmAt < interval) return;
     this.lastAlarmAt = now;
 
     if (level === 'critical') {
-      this.playTone(1760, 0.11, 'square', 0.06, 0);
-      this.playTone(1320, 0.11, 'square', 0.06, 0.14);
-      this.playTone(1760, 0.11, 'square', 0.06, 0.28);
+      this.playTone(1760, 0.11, 'square', 0.055, 0);
+      this.playTone(1320, 0.11, 'square', 0.055, 0.14);
+      this.playTone(1760, 0.11, 'square', 0.055, 0.28);
       this.vibrate([55, 40, 55]);
     } else {
-      this.playTone(1180, 0.1, 'triangle', 0.05, 0);
-      this.vibrate(25);
+      this.playTone(1046, 0.09, 'triangle', 0.036, 0);
+      this.vibrate(20);
     }
   }
 
@@ -1480,14 +1481,14 @@ export class DiveAudio {
       lid.includes('dans-cave');
     const hasVents = Array.isArray(level.geothermalVents) && level.geothermalVents.length > 0;
 
-    // Gentle fin-kick water displacement whoosh when swimming briskly without DPV (v194)
+    // Gentle fin-kick water displacement whoosh when swimming briskly without DPV (v326: calmer meditative cadence)
     if (diver && !tensionState?.dpvActive && depthM > 1.2) {
       const spd = Math.hypot(diver.vx || 0, diver.vy || 0);
-      if (spd > 1.45) {
-        this._finKickTimer = (this._finKickTimer ?? 0.35) - dt;
+      if (spd > 1.85) {
+        this._finKickTimer = (this._finKickTimer ?? 0.55) - dt;
         if (this._finKickTimer <= 0) {
-          this._finKickTimer = Math.max(0.58, 0.92 - Math.min(0.32, spd * 0.08));
-          this.playFinKickWhoosh(Math.min(1, spd / 4.2));
+          this._finKickTimer = Math.max(0.88, 1.25 - Math.min(0.32, spd * 0.08));
+          this.playFinKickWhoosh(Math.min(0.85, spd / 4.6));
         }
       }
     }

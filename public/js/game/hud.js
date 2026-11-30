@@ -1221,10 +1221,12 @@ export class DiveComputerHUD {
     this.elEND = document.getElementById('dc-end');
     this.elAscentFill = document.getElementById('dc-ascent-fill');
     this.elAscentVal = document.getElementById('dc-ascent-val');
+    this.elAscentCol = this.elAscentVal?.closest?.('.dc-ascent-col') || null;
     this.elAlerts = document.getElementById('dc-alerts');
     this.elObjective = document.getElementById('dc-objective');
     this._objCountEl = null;
     this._objExtraEl = null;
+    this._objExploreEl = null;
     this._objGasEl = null;
     this._objMainEl = null;
     this._objHintEl = null;
@@ -1235,10 +1237,13 @@ export class DiveComputerHUD {
       countEl.className = 'obj-count';
       const extraEl = document.createElement('span');
       extraEl.className = 'obj-extra';
+      const exploreEl = document.createElement('span');
+      exploreEl.className = 'obj-explore';
       const gasEl = document.createElement('span');
       gasEl.className = 'obj-gas ok';
       topRow.appendChild(countEl);
       topRow.appendChild(extraEl);
+      topRow.appendChild(exploreEl);
       topRow.appendChild(gasEl);
       const mainEl = document.createElement('div');
       mainEl.className = 'obj-name';
@@ -1250,6 +1255,7 @@ export class DiveComputerHUD {
       this.elObjective.appendChild(hintEl);
       this._objCountEl = countEl;
       this._objExtraEl = extraEl;
+      this._objExploreEl = exploreEl;
       this._objGasEl = gasEl;
       this._objMainEl = mainEl;
       this._objHintEl = hintEl;
@@ -1266,6 +1272,7 @@ export class DiveComputerHUD {
     this.elMinimapWrap = document.getElementById('hud-minimap-wrap');
     this.elMinimapSonarView = document.getElementById('hud-minimap-sonar-view');
     this.elMinimapCanvas = document.getElementById('hud-minimap-canvas');
+    this.elSonarPingBar = document.getElementById('hud-sonar-ping-bar');
     this.elMinimapPct = document.getElementById('hud-minimap-pct');
     this.elMinimapZoom = document.getElementById('hud-minimap-zoom');
     this._minimapCtx = null;
@@ -1600,15 +1607,15 @@ export class DiveComputerHUD {
     this._updateVitalBar(this.vitalEls.dcs, diveState.dcsStress, 22, 65);
     this._updateVitalBar(this.vitalEls.narc, (diveState.narcosisLevel || 0) * 100, 28, 68);
     this._updateVitalBar(this.vitalEls.hyp, diveState.hypoxiaStress, 22, 65);
+    const allVitalsNominal =
+      (diveState.cnsPercent || 0) < 5 &&
+      (diveState.dcsStress || 0) < 5 &&
+      ((diveState.narcosisLevel || 0) * 100) < 5 &&
+      (diveState.hypoxiaStress || 0) < 5;
     if (this.elVitalsRow) {
-      const allNominal =
-        (diveState.cnsPercent || 0) < 5 &&
-        (diveState.dcsStress || 0) < 5 &&
-        ((diveState.narcosisLevel || 0) * 100) < 5 &&
-        (diveState.hypoxiaStress || 0) < 5;
-      if (this._lastVitalsNominal !== allNominal) {
-        this._lastVitalsNominal = allNominal;
-        this.elVitalsRow.classList.toggle('all-nominal', allNominal);
+      if (this._lastVitalsNominal !== allVitalsNominal) {
+        this._lastVitalsNominal = allVitalsNominal;
+        this.elVitalsRow.classList.toggle('all-nominal', allVitalsNominal);
       }
     }
 
@@ -1636,7 +1643,11 @@ export class DiveComputerHUD {
             ((diveState.narcosisLevel || 0) * 100) >= 28
           ? 'warn'
           : '';
-    setClass(this.elSelfHealth, selfSev ? `self-health-card ${selfSev}` : 'self-health-card');
+    const selfCalmNominal = !selfSev && allVitalsNominal && myBpm < 115 && diveState.alive !== false;
+    setClass(
+      this.elSelfHealth,
+      selfSev ? `self-health-card ${selfSev}` : selfCalmNominal ? 'self-health-card calm-nominal' : 'self-health-card'
+    );
     if (this.elEkgRow) {
       const hrCls = diveState.alive === false || myBpm >= 145 ? 'danger' : myBpm >= 115 ? 'warn' : '';
       setClass(this.elEkgRow, hrCls ? `dc-ekg-row ${hrCls}` : 'dc-ekg-row');
@@ -1692,6 +1703,10 @@ export class DiveComputerHUD {
     setStyleProp(this.elAscentFill, 'height', `${pct}%`);
     setClass(this.elAscentFill, `dc-ascent-fill ${upRate > 12 ? 'danger' : upRate > 9 ? 'warn' : 'ok'}`);
     setText(this.elAscentVal, `${Math.round(upRate)}`);
+    if (this.elAscentCol) {
+      const showPace = upRate > 1.5 || diveState.stopDepthM > 0;
+      setClass(this.elAscentCol, showPace ? 'dc-ascent-col ascending' : 'dc-ascent-col');
+    }
 
     // Gas Tank Selectors & Optimal Depth Recommendation
     const resolvedAscent = ascentConfig || getAscentConfig(level);
@@ -1803,7 +1818,7 @@ export class DiveComputerHUD {
       setClass(this.elAlerts, 'dc-alerts warn');
     } else {
       setText(this.elAlerts, `✓ ${(mixMap[diveState.activeGasId] || GAS_MIXES[diveState.activeGasId]).name} · NOMINAL`);
-      setClass(this.elAlerts, 'dc-alerts ok');
+      setClass(this.elAlerts, 'dc-alerts ok nominal');
     }
 
     // Concise Objective Tracker
@@ -1811,8 +1826,8 @@ export class DiveComputerHUD {
     const gasBadgeCls = recGasId === diveState.activeGasId ? 'obj-gas ok' : 'obj-gas switch';
     const gasBadgeTxt = recGasId === diveState.activeGasId ? `✓ ${recName}` : `→ ${recName}`;
 
-    const extraStatTxt =
-      collectiblesTotal > 0 ? `💎${collectedCount}/${collectiblesTotal} · 🧭${exploredPct}%` : '';
+    const relicStatTxt = collectiblesTotal > 0 ? `💎 ${collectedCount}/${collectiblesTotal}` : '';
+    const exploreStatTxt = collectiblesTotal > 0 ? `🧭 ${exploredPct}%` : '';
 
     const isProbe = level?.recoveryTarget?.kind === 'probe';
     const recoveryTag = level?.recoveryTarget
@@ -1919,15 +1934,20 @@ export class DiveComputerHUD {
     }
     if (this._objCountEl) {
       setText(this._objCountEl, objCountTxt);
-      setHidden(this._objExtraEl, !extraStatTxt);
-      if (extraStatTxt) setText(this._objExtraEl, extraStatTxt);
+      setHidden(this._objExtraEl, !relicStatTxt);
+      if (relicStatTxt) setText(this._objExtraEl, relicStatTxt);
+      if (this._objExploreEl) {
+        setHidden(this._objExploreEl, !exploreStatTxt);
+        if (exploreStatTxt) setText(this._objExploreEl, exploreStatTxt);
+      }
       setClass(this._objGasEl, objGasCls);
       setText(this._objGasEl, objGasTxt);
       setClass(this._objMainEl, objMainCls);
       setText(this._objMainEl, objMainTxt);
       setText(this._objHintEl, objHintTxt);
     } else if (this.elObjective) {
-      const fallbackHtml = `<div class="obj-top-row"><span class="obj-count">${objCountTxt}</span>${extraStatTxt ? `<span class="obj-extra">${extraStatTxt}</span>` : ''}<span class="${objGasCls}">${objGasTxt}</span></div><div class="${objMainCls}">${objMainTxt}</div><span class="obj-hint">${objHintTxt}</span>`;
+      const extraCombined = relicStatTxt ? `${relicStatTxt}${exploreStatTxt ? ` · ${exploreStatTxt}` : ''}` : '';
+      const fallbackHtml = `<div class="obj-top-row"><span class="obj-count">${objCountTxt}</span>${extraCombined ? `<span class="obj-extra">${extraCombined}</span>` : ''}<span class="${objGasCls}">${objGasTxt}</span></div><div class="${objMainCls}">${objMainTxt}</div><span class="obj-hint">${objHintTxt}</span>`;
       if (fallbackHtml !== this._lastObjectiveHtml) {
         this._lastObjectiveHtml = fallbackHtml;
         this.elObjective.innerHTML = fallbackHtml;
@@ -2074,6 +2094,7 @@ export class DiveComputerHUD {
       const showSonar = Boolean(allowed && minimapVisible && level);
       setHidden(this.elMinimapWrap, !showSonar);
       if (this.elMinimapSonarView) setHidden(this.elMinimapSonarView, !showSonar);
+      if (this.elSonarPingBar) setHidden(this.elSonarPingBar, !showSonar || teamList.length === 0);
       if (showSonar) {
         setText(this.elMinimapPct, `${Math.round(exploredPct || 0)}%`);
         setText(this.elMinimapZoom, minimapZoomMode === 'full' ? 'FULL' : 'ZOOM');
