@@ -16503,3 +16503,10 @@ test('v334 Stealth 2.0 (? -> ! Awareness & Shadow Glide), Unified-Air Polish, Mo
   const mainLines = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8').split('\n').length;
   assert.ok(mainLines < 7450, `Extracting syncTechGearHudView must keep main.js well below 7,450 lines (got ${mainLines})`);
 });
+
+test('v335 Diver Ambient Backscatter Lighting Behind Flashlight (Local & Co-op Buddies)', async () => {
+  const fs = await import('node:fs');
+  const lightSrc = fs.readFileSync(new URL('../public/js/game/renderers/lightingAndFxRenderer.js', import.meta.url), 'utf8');
+  assert.ok(lightSrc.includes('drawDiverTorchBackscatter'), 'Lighting renderer must cast soft ambient flashlight backscatter onto diver');
+  assert.ok(lightSrc.includes('bodyBackX') && lightSrc.includes('spillCutoutStamp'), 'Diver body cutout must span torso/pelvis behind the flashlight using wide spillCutoutStamp');
+});

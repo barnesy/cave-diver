@@ -463,21 +463,34 @@ export const lightingAndFxMethods = {
     const carveDiverLight = (d, torchData, rangeM) => {
       const sx = toScreenX(d.x) * rx;
       const sy = toScreenY(d.y) * ry;
+      const hasTorch = Boolean(torchData);
+      const bodyBackX = d.body?.pelvis?.x ?? (d.x - Math.cos(d.angle || 0) * 0.75);
+      const bodyBackY = d.body?.pelvis?.y ?? (d.y - Math.sin(d.angle || 0) * 0.75);
+      const bx = toScreenX((d.x + bodyBackX) * 0.5) * rx;
+      const by = toScreenY((d.y + bodyBackY) * 0.5) * ry;
 
-      // Soft personal dive-computer / gauge ambient halo via pre-baked radial cutout
-      const haloR = 3.4 * scale * rx;
-      if (cutoutStamp) {
-        lctx.globalAlpha = 0.9;
-        lctx.drawImage(cutoutStamp, sx - haloR, sy - haloR, haloR * 2, haloR * 2);
+      // Flashlight ambient backscatter & personal gauge halo:
+      // When torch is ON, water scatters soft ambient light back over the diver's mask, wetsuit, tanks & fins
+      // so the diver reads clearly behind the beam instead of vanishing into cave darkness!
+      const haloR = (hasTorch ? 4.4 : 2.9) * scale * rx;
+      const bodyStamp = hasTorch && spillCutoutStamp ? spillCutoutStamp : cutoutStamp;
+      if (bodyStamp) {
+        lctx.globalAlpha = hasTorch ? 1.0 : 0.82;
+        lctx.drawImage(bodyStamp, bx - haloR, by - haloR, haloR * 2, haloR * 2);
+        if (hasTorch) {
+          // Crisp close-range body illumination right over head, shoulders & torso behind the flashlight
+          const coreR = 2.35 * scale * rx;
+          lctx.drawImage(bodyStamp, sx - coreR, sy - coreR, coreR * 2, coreR * 2);
+        }
         lctx.globalAlpha = 1;
       } else {
-        const halo = lctx.createRadialGradient(sx, sy, 0.25 * scale * rx, sx, sy, haloR);
-        halo.addColorStop(0, 'rgba(0,0,0,0.9)');
-        halo.addColorStop(0.5, 'rgba(0,0,0,0.45)');
+        const halo = lctx.createRadialGradient(bx, by, 0.25 * scale * rx, bx, by, haloR);
+        halo.addColorStop(0, hasTorch ? 'rgba(0,0,0,1)' : 'rgba(0,0,0,0.82)');
+        halo.addColorStop(0.55, hasTorch ? 'rgba(0,0,0,0.78)' : 'rgba(0,0,0,0.42)');
         halo.addColorStop(1, 'rgba(0,0,0,0)');
         lctx.fillStyle = halo;
         lctx.beginPath();
-        lctx.arc(sx, sy, haloR, 0, Math.PI * 2);
+        lctx.arc(bx, by, haloR, 0, Math.PI * 2);
         lctx.fill();
       }
 
@@ -772,13 +785,43 @@ export const lightingAndFxMethods = {
     const frameTorches = this._frameActiveTorches || (this._frameActiveTorches = []);
     frameTorches.length = 0;
 
+    // Subtle additive ambient flashlight backscatter over diver's mask, wetsuit & fins so divers pop behind their beams (v335)
+    const drawDiverTorchBackscatter = (d, intensity = 1.0, isPeer = false) => {
+      const warmStamp = this.glowStamps?.warm;
+      const cyanStamp = this.glowStamps?.cyan;
+      if (!warmStamp && !cyanStamp) return;
+      const optic = getTorchOptic(d?.livery?.torchId);
+      const isWarm = Boolean(optic?.id === 'warm-halogen' || optic?.id === 'amber-silt' || optic?.id === 'solar-gold');
+      const bodyBackX = d.body?.pelvis?.x ?? (d.x - Math.cos(d.angle || 0) * 0.65);
+      const bodyBackY = d.body?.pelvis?.y ?? (d.y - Math.sin(d.angle || 0) * 0.65);
+      const cx = toScreenX((d.x + bodyBackX) * 0.5);
+      const cy = toScreenY((d.y + bodyBackY) * 0.5);
+      const rGlow = (isPeer ? 2.15 : 2.45) * scale;
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = Math.min(0.32, (isPeer ? 0.17 : 0.22) * intensity);
+      const primaryStamp = (isWarm ? warmStamp : cyanStamp) || warmStamp || cyanStamp;
+      ctx.drawImage(primaryStamp, cx - rGlow, cy - rGlow, rGlow * 2, rGlow * 2);
+      // Soft warm rim glint right on the diver's face/shoulders nearest the torch head
+      if (warmStamp) {
+        const sx = toScreenX(d.x);
+        const sy = toScreenY(d.y);
+        const rRim = (isPeer ? 1.15 : 1.35) * scale;
+        ctx.globalAlpha = Math.min(0.24, (isPeer ? 0.12 : 0.16) * intensity);
+        ctx.drawImage(warmStamp, sx - rRim, sy - rRim, rRim * 2, rRim * 2);
+      }
+      ctx.restore();
+    };
+
     // Volumetric scattering cone + limestone wall bounce highlights for local diver & peer buddies
     if (localTorch) {
       if (localTorch.rays?.length >= 2) frameTorches.push(localTorch);
+      const beamInt = 0.22 + 0.78 * localStrobe;
+      drawDiverTorchBackscatter(diver, beamInt, false);
       this._drawVolumetricTorchBeam(ctx, diver, localTorch, effLocalRange * 0.94 * (0.3 + 0.7 * localStrobe), {
         siltHaze: localSiltDensity * (1 - localSiltPierce * 0.75),
         isPeer: false,
-        intensityMult: 0.22 + 0.78 * localStrobe,
+        intensityMult: beamInt,
         toScreenX,
         toScreenY,
         scale,
@@ -788,6 +831,7 @@ export const lightingAndFxMethods = {
     for (let i = 0; i < peerTorches.length; i++) {
       const pt = peerTorches[i];
       if (pt.torch?.rays?.length >= 2) frameTorches.push(pt.torch);
+      drawDiverTorchBackscatter(pt.peer, 1.0, true);
       this._drawVolumetricTorchBeam(ctx, pt.peer, pt.torch, 13.0, {
         siltHaze: sampleSiltDensity(pt.torch.ox, pt.torch.oy, siltClouds),
         isPeer: true,
