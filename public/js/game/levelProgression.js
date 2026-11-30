@@ -54,27 +54,40 @@ export function computeUnlockedLevelIds(logbook = null, levels = []) {
 
   // Site 1 is always unlocked!
   unlockedIds.add(list[0].id);
-  let highestUnlockedIdx = 0;
+  let frontierIdx = 0;
 
+  // Walk contiguous campaign frontier: clearing site i unlocks site i + 1
   for (let i = 0; i < list.length; i++) {
     const lvl = list[i];
     if (!lvl?.id) continue;
-    if (completedIds.has(lvl.id)) {
+    if (completedIds.has(lvl.id) && i <= frontierIdx) {
       unlockedIds.add(lvl.id);
-      if (i > highestUnlockedIdx) highestUnlockedIdx = i;
-      // Clearing site i unlocks site i + 1
       if (i + 1 < list.length && list[i + 1]?.id) {
         unlockedIds.add(list[i + 1].id);
-        if (i + 1 > highestUnlockedIdx) highestUnlockedIdx = i + 1;
+        frontierIdx = Math.max(frontierIdx, i + 1);
       }
     }
   }
 
-  // Ensure continuous unlock chain up to highestUnlockedIdx for seamless returning-player migration
-  for (let i = 0; i <= highestUnlockedIdx && i < list.length; i++) {
-    if (list[i]?.id) unlockedIds.add(list[i].id);
+  // Co-op Wingman Credit (v332): clearing a higher-tier site with a friend keeps that site
+  // unlocked & marked complete AND advances your personal frontier by +1 (without skipping 10 unplayed sites!)
+  let coopAheadClears = 0;
+  for (let i = 0; i < list.length; i++) {
+    const lvl = list[i];
+    if (!lvl?.id || !completedIds.has(lvl.id)) continue;
+    unlockedIds.add(lvl.id);
+    if (i > frontierIdx) coopAheadClears++;
+  }
+  if (coopAheadClears > 0) {
+    const bonusSteps = Math.min(coopAheadClears, list.length - 1 - frontierIdx);
+    for (let s = 1; s <= bonusSteps; s++) {
+      const idx = frontierIdx + s;
+      if (list[idx]?.id) unlockedIds.add(list[idx].id);
+    }
+    frontierIdx = Math.min(list.length - 1, frontierIdx + bonusSteps);
   }
 
+  const highestUnlockedIdx = frontierIdx;
   const nextUnlockIdx = Math.min(list.length - 1, highestUnlockedIdx + 1);
   const nextUnlockLevel = highestUnlockedIdx + 1 < list.length ? list[nextUnlockIdx] : null;
   const progressPct = Math.round((completedIds.size / Math.max(1, list.length)) * 100);
@@ -85,6 +98,7 @@ export function computeUnlockedLevelIds(logbook = null, levels = []) {
     highestUnlockedIdx,
     nextUnlockLevel,
     progressPct,
+    coopAheadClears,
   };
 }
 
@@ -106,17 +120,37 @@ export function getUnlockRequirementForLevel(levelId, levels = []) {
 }
 
 /**
+ * Derive true maximum dive depth (meters) from explicit metadata or cave segments (v332 fix).
+ */
+export function resolveLevelMaxDepthM(level) {
+  if (!level) return 28;
+  const explicit = Number(level.maxDepthM ?? level.maxDepth ?? level.targetDepthM);
+  if (Number.isFinite(explicit) && explicit > 5) return Math.round(explicit);
+  if (Array.isArray(level.segments) && level.segments.length > 0) {
+    let maxY = 18;
+    for (let i = 0; i < level.segments.length; i++) {
+      const s = level.segments[i];
+      if (!s) continue;
+      if (s.ay > maxY) maxY = s.ay;
+      if (s.by > maxY) maxY = s.by;
+    }
+    return Math.round(maxY);
+  }
+  return 28;
+}
+
+/**
  * Compute recommended Gear Power & Tier for a dive site + its boss encounter.
  */
 export function computeSiteGearPowerRecommendation(level, levelIndex = 0) {
   const idx = Math.max(0, Number(levelIndex) || 0);
-  const depthM = Math.max(10, Number(level?.maxDepthM) || 28);
+  const depthM = Math.max(10, resolveLevelMaxDepthM(level));
   const isWreck = Boolean(level?.isWreck);
   const hasBoss = Boolean(level?.hasSecretLair || level?.bossId || idx >= 0);
 
-  // Smooth progressive power curve across all 37 campaign sites (0 -> 115)
-  const idxPower = idx * 2.85;
-  const depthPower = Math.max(0, (depthM - 25) * 0.22);
+  // Smooth progressive power curve across all 37 campaign sites (0 -> 130) using true max depth!
+  const idxPower = idx * 2.45;
+  const depthPower = Math.max(0, (depthM - 25) * 0.24);
   const wreckBonus = isWreck ? 6 : 0;
   const recommendedPower = Math.max(0, Math.round(idxPower + depthPower + wreckBonus));
 
@@ -128,11 +162,12 @@ export function computeSiteGearPowerRecommendation(level, levelIndex = 0) {
     }
   }
 
-  // Boss HP & aggression multiplier scaled cleanly to site progression
-  const bossScale = Math.round((0.82 + idx * 0.042 + (depthM >= 90 ? 0.15 : 0)) * 100) / 100;
+  // Boss HP & aggression multiplier scaled cleanly to site progression (0.82x on Site 1 -> ~1.7x late game)
+  const bossScale = Math.round((0.82 + idx * 0.028 + Math.max(0, (depthM - 45) * 0.0022)) * 100) / 100;
 
   return {
     recommendedPower,
+    maxDepthM: depthM,
     tier: tierMeta.tier,
     tierLabel: tierMeta.label,
     tierColor: tierMeta.color,

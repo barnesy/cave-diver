@@ -1603,14 +1603,14 @@ export function createWorldGearCachesForLevel(level, foundGearMap = null) {
  * so Treasure Maps unambiguously guide players to the exact skill upgrade they're hunting!
  */
 export const CHEST_GEAR_DROPS = Object.freeze([
-  // v327 Progressive Harpoon & Air-Tank Chest Drops
-  Object.freeze({ slot: 'harpoon', itemId: 'cenote-coral-lance', tier: 'rare', skillId: 'combat', rarityLabel: 'TIER II HARPOON', baseChance: 0.14, icon: '🪸' }),
-  Object.freeze({ slot: 'tank', itemId: 'cenote-twin-alloy', tier: 'rare', skillId: 'endurance', rarityLabel: 'TIER II AIR RIG', baseChance: 0.14, icon: '🫧' }),
-  Object.freeze({ slot: 'harpoon', itemId: 'vaucluse-surge-rail', tier: 'rare', skillId: 'combat', rarityLabel: 'TIER III HARPOON', baseChance: 0.12, icon: '🌊' }),
-  Object.freeze({ slot: 'tank', itemId: 'abyssal-carbon-cyl', tier: 'rare', skillId: 'endurance', rarityLabel: 'TIER III AIR RIG', baseChance: 0.12, icon: '💨' }),
-  Object.freeze({ slot: 'harpoon', itemId: 'katla-thermo-spear', tier: 'rare', skillId: 'combat', rarityLabel: 'TIER IV HARPOON', baseChance: 0.08, icon: '🌋' }),
-  Object.freeze({ slot: 'tank', itemId: 'hadal-hyper-lung', tier: 'rare', skillId: 'endurance', rarityLabel: 'TIER IV AIR RIG', baseChance: 0.08, icon: '⚡' }),
-  Object.freeze({ slot: 'harpoon', itemId: 'hadal-void-trident', tier: 'rare', skillId: 'combat', rarityLabel: 'TIER V APEX HARPOON', baseChance: 0.05, icon: '⚡' }),
+  // v327/v332 Progressive Harpoon & Air-Tank Chest Drops (minSiteIndex enforces true campaign progression!)
+  Object.freeze({ slot: 'harpoon', itemId: 'cenote-coral-lance', tier: 'rare', minSiteIndex: 0, skillId: 'combat', rarityLabel: 'TIER II HARPOON', baseChance: 0.14, icon: '🪸' }),
+  Object.freeze({ slot: 'tank', itemId: 'cenote-twin-alloy', tier: 'rare', minSiteIndex: 0, skillId: 'endurance', rarityLabel: 'TIER II AIR RIG', baseChance: 0.14, icon: '🫧' }),
+  Object.freeze({ slot: 'harpoon', itemId: 'vaucluse-surge-rail', tier: 'rare', minSiteIndex: 6, skillId: 'combat', rarityLabel: 'TIER III HARPOON', baseChance: 0.12, icon: '🌊' }),
+  Object.freeze({ slot: 'tank', itemId: 'abyssal-carbon-cyl', tier: 'rare', minSiteIndex: 6, skillId: 'endurance', rarityLabel: 'TIER III AIR RIG', baseChance: 0.12, icon: '💨' }),
+  Object.freeze({ slot: 'harpoon', itemId: 'katla-thermo-spear', tier: 'rare', minSiteIndex: 15, skillId: 'combat', rarityLabel: 'TIER IV HARPOON', baseChance: 0.08, icon: '🌋' }),
+  Object.freeze({ slot: 'tank', itemId: 'hadal-hyper-lung', tier: 'rare', minSiteIndex: 15, skillId: 'endurance', rarityLabel: 'TIER IV AIR RIG', baseChance: 0.08, icon: '⚡' }),
+  Object.freeze({ slot: 'harpoon', itemId: 'hadal-void-trident', tier: 'rare', minSiteIndex: 27, skillId: 'combat', rarityLabel: 'TIER V APEX HARPOON', baseChance: 0.05, icon: '⚡' }),
   // Ultra-Rare Legendary Crown Jewels (~0.8% base; up to ~5.5% in Map Vaults / High Luck)
   Object.freeze({ slot: 'suit', itemId: 'legendary-aegis-exosuit', tier: 'legendary', skillId: 'armor', rarityLabel: 'ULTRA-RARE LEGENDARY', baseChance: 0.008, icon: '🛡️' }),
   Object.freeze({ slot: 'torch', itemId: 'legendary-photon-lance', tier: 'legendary', skillId: 'visibility', rarityLabel: 'ULTRA-RARE LEGENDARY', baseChance: 0.008, icon: '🔦' }),
@@ -1681,11 +1681,13 @@ export function rollTreasureChestLoot({
   skillFocus = null,
   chestTier = 'brass',
   isMapVault = false,
+  siteIndex = null,
   rng = Math.random,
 } = {}) {
   const found = foundGearMap && typeof foundGearMap === 'object' ? foundGearMap : {};
+  const diff = tuningCtx?.difficulty || 'standard';
   const luck = computeChestDropLuck({
-    difficulty: tuningCtx?.difficulty || 'standard',
+    difficulty: diff,
     modifiers: tuningCtx?.modifiers || [],
     trenchChamber: tuningCtx?.trenchChamber || 0,
     rigPerf,
@@ -1694,15 +1696,36 @@ export function rollTreasureChestLoot({
     isMapVault,
   });
 
+  // v332 Site-Tier Loot Gate: prevent early sites from dropping endgame Tier V Apex gear while keeping
+  // uncapped legacy behavior whenever siteIndex is omitted.
+  const TIER_ORDER = { rare: 1, epic: 2, mythic: 3, legendary: 4 };
+  let maxTierRank = 4;
+  if (siteIndex !== null && siteIndex !== undefined && Number.isFinite(Number(siteIndex))) {
+    const idx = Math.max(0, Number(siteIndex));
+    if (diff === 'hardcore') {
+      maxTierRank = idx <= 3 ? 2 : idx <= 11 ? 3 : 4;
+    } else {
+      maxTierRank = idx <= 5 ? 1 : idx <= 14 ? 2 : idx <= 26 ? 3 : 4;
+    }
+  }
+  const tierAllowed = (tier) => (TIER_ORDER[tier] || 1) <= maxTierRank;
+
   const roll = Math.max(0, Math.min(0.999999, Number(rng()) || 0));
-  const legendaryP = Math.min(isMapVault ? 0.055 : 0.032, (isMapVault ? 0.018 : 0.008) * luck);
-  const mythicP = Math.min(0.15, (isMapVault ? 0.055 : 0.035) * luck);
-  const epicP = Math.min(0.24, (isMapVault ? 0.12 : 0.075) * luck);
+  const legendaryP = tierAllowed('legendary') ? Math.min(isMapVault ? 0.055 : 0.032, (isMapVault ? 0.018 : 0.008) * luck) : 0;
+  const mythicP = tierAllowed('mythic') ? Math.min(0.15, (isMapVault ? 0.055 : 0.035) * luck) : 0;
+  const epicP = tierAllowed('epic') ? Math.min(0.24, (isMapVault ? 0.12 : 0.075) * luck) : 0;
   const rareP = Math.min(0.32, 0.13 * luck);
 
+  const hasSiteGate = siteIndex !== null && siteIndex !== undefined && Number.isFinite(Number(siteIndex));
+  const cleanSiteIdx = hasSiteGate ? Math.max(0, Number(siteIndex)) : null;
   const pickUnowned = (tier, skillOnly = null) => {
+    if (!tierAllowed(tier)) return null;
     const pool = CHEST_GEAR_DROPS.filter(
-      (d) => d.tier === tier && !found[`${d.slot}:${d.itemId}`] && (!skillOnly || d.skillId === skillOnly)
+      (d) =>
+        d.tier === tier &&
+        !found[`${d.slot}:${d.itemId}`] &&
+        (!skillOnly || d.skillId === skillOnly) &&
+        (!hasSiteGate || !Number.isFinite(d.minSiteIndex) || cleanSiteIdx >= d.minSiteIndex)
     );
     if (pool.length === 0) return null;
     return pool[Math.floor((Number(rng()) || 0) * pool.length) % pool.length];
@@ -1720,13 +1743,15 @@ export function rollTreasureChestLoot({
     } else {
       chosenGear = pickUnowned('rare', skillFocus) || pickUnowned('epic', skillFocus) || pickUnowned('mythic', skillFocus) || pickUnowned('legendary', skillFocus);
     }
-    // If every piece in that skill is already owned, still give a fair roll on any unowned chest piece
     if (!chosenGear && roll < 0.45) {
       chosenGear = pickUnowned('epic') || pickUnowned('rare') || pickUnowned('mythic');
     }
   } else if (isFirstChestEver && !CHEST_GEAR_DROPS.some((d) => Boolean(found[`${d.slot}:${d.itemId}`]))) {
-    // Make a new player's very first Sunken Treasure Chest unforgettable with a guaranteed Rare chest relic!
+    // Make a new player's very first Sunken Treasure Chest unforgettable with a guaranteed Tier II Rare relic!
     chosenGear = pickUnowned('rare');
+  } else if (siteIndex !== null && siteIndex !== undefined && dryStreak >= 1) {
+    // v332 Off-Path Expedition Guarantee: after 1 non-gear hidden chest, guarantee a tier-appropriate gear drop!
+    chosenGear = pickUnowned('epic') || pickUnowned('rare') || pickUnowned('mythic') || pickUnowned('legendary');
   } else if (roll < legendaryP) {
     chosenGear = pickUnowned('legendary') || pickUnowned('mythic') || pickUnowned('epic') || pickUnowned('rare');
   } else if (roll < legendaryP + mythicP) {

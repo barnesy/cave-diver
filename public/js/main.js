@@ -161,6 +161,7 @@ import {
   toggleHarpoonMode,
 } from './game/diveSession.js';
 import { isLevelUnlocked, getUnlockRequirementForLevel } from './game/levelProgression.js';
+import { computeDiverRankProfile, getNextDocksideBossRumor } from './game/progressionSkills.js';
 import {
   computeDiverScoreSummary,
   computeTeamScoreSummary,
@@ -595,7 +596,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=331',
+  mapRasterUrl: './assets/map-expedition.jpg?v=332',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -2871,7 +2872,7 @@ function startDiveRun(multiplayer = false, restoredState = null) {
     isRescueDrill: isDrillLaunch,
     gearOnlyLoot: true,
     autoRegulateGas: true,
-    alwaysHarpoon: true,
+    alwaysHarpoon: true, careerLogbook: loadCareerLogbook(), siteIndex: LEVELS.findIndex((l) => l.id === activeLevel.id),
   });
   const runMutMeta = session.mutatorId ? getDailyMutatorById(session.mutatorId) : null;
   session._dailyBadgeLabel = runMutMeta
@@ -3518,6 +3519,7 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
     });
   }
   saveCareerLogbook(updatedLogbook);
+  if (success) { const prevR = session.rankProfile?.rank || 1; const nextR = computeDiverRankProfile(updatedLogbook); const rumor = getNextDocksideBossRumor(updatedLogbook, LEVELS); if (nextR.rank > prevR) showToast(`${nextR.icon} RANK UP: ${nextR.title} · Unlocked ${nextR.skillName}!`, 4.2, { critical: true }); else if (rumor && !claimedBoss) showToast(rumor.hint, 5.2); }
   renderTechGearDock();
   renderDailyChallengeCard();
   renderCareerSummary();
@@ -4630,7 +4632,7 @@ btnPlaySolo.addEventListener('click', () => {
     const book = loadCareerLogbook();
     briefed = Boolean(localStorage.getItem(BRIEFED_PREF_KEY)) || (book.totalDives || 0) > 0;
   } catch {}
-  if (!briefed && modalDiveGuide) {
+  if (!briefed && modalDiveGuide && !INITIAL_ROOM_CODE && !joiningRoomCode && !lan.room) {
     openDiveGuideModal(true);
     return;
   }

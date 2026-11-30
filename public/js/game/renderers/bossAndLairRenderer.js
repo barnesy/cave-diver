@@ -1803,25 +1803,44 @@ export const bossAndLairMethods = {
     }
     const { spec, boss } = lair;
 
-    // 1. Subtle Sonar-Revealed Tight-Squeeze Hairline Fissure (ZERO text callout!)
-    if (lair.veilRevealed && !lair.veilBreached) {
+    // 1. Diegetic Boss Veil Discovery Breadcrumb (v332: faint violet seam shimmer within 16m before sonar; bright fissure once revealed!)
+    if (!lair.veilBreached) {
       const v = spec.veil;
       const sx = toScreenX(v.x);
       const sy = toScreenY(v.y);
       const sr = v.radius * scale;
-      const fade = Math.min(1, (lair.veilRevealPulse || 0) / 1.5 + 0.42);
-      const pulse = 0.5 + 0.5 * Math.sin(timeSec * 3.8);
-      ctx.save();
-      ctx.strokeStyle = `rgba(103, 232, 249, ${(fade * (0.36 + pulse * 0.4)).toFixed(2)})`;
-      ctx.lineWidth = Math.max(1.6, 0.07 * scale);
-      ctx.beginPath();
-      ctx.moveTo(sx - sr * 0.38, sy - sr * 0.45);
-      ctx.lineTo(sx - sr * 0.04, sy - sr * 0.05);
-      ctx.lineTo(sx + sr * 0.34, sy + sr * 0.38);
-      ctx.moveTo(sx - sr * 0.04, sy - sr * 0.05);
-      ctx.lineTo(sx + sr * 0.35, sy - sr * 0.25);
-      ctx.stroke();
-      ctx.restore();
+      if (lair.veilRevealed) {
+        const fade = Math.min(1, (lair.veilRevealPulse || 0) / 1.5 + 0.48);
+        const pulse = 0.5 + 0.5 * Math.sin(timeSec * 3.8);
+        ctx.save();
+        ctx.strokeStyle = `rgba(103, 232, 249, ${(fade * (0.42 + pulse * 0.42)).toFixed(2)})`;
+        ctx.lineWidth = Math.max(1.8, 0.075 * scale);
+        ctx.beginPath();
+        ctx.moveTo(sx - sr * 0.38, sy - sr * 0.45);
+        ctx.lineTo(sx - sr * 0.04, sy - sr * 0.05);
+        ctx.lineTo(sx + sr * 0.34, sy + sr * 0.38);
+        ctx.moveTo(sx - sr * 0.04, sy - sr * 0.05);
+        ctx.lineTo(sx + sr * 0.35, sy - sr * 0.25);
+        ctx.stroke();
+        ctx.restore();
+      } else if (diver && Math.hypot(diver.x - v.x, diver.y - v.y) <= 16.5) {
+        const prox = Math.max(0, Math.min(1, 1 - Math.hypot(diver.x - v.x, diver.y - v.y) / 16.5));
+        const breathe = 0.45 + 0.55 * Math.sin(timeSec * 2.2);
+        const alpha = prox * (0.16 + breathe * 0.24);
+        ctx.save();
+        ctx.fillStyle = `rgba(168, 85, 247, ${(alpha * 0.55).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr * (0.55 + breathe * 0.14), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(192, 132, 252, ${alpha.toFixed(2)})`;
+        ctx.lineWidth = Math.max(1.2, 0.05 * scale);
+        ctx.beginPath();
+        ctx.moveTo(sx - sr * 0.28, sy - sr * 0.36);
+        ctx.lineTo(sx - sr * 0.04, sy - sr * 0.04);
+        ctx.lineTo(sx + sr * 0.26, sy + sr * 0.28);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     if (!lair.veilBreached) {

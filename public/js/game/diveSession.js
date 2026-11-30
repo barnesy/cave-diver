@@ -75,6 +75,14 @@ import {
   mirrorUnifiedAirTanks,
   STAGE_STEADY_LUNGS_BURN_MULT,
 } from './stageStrategy.js';
+import {
+  computeDiverRankProfile,
+  computeWingmanDraftBonus,
+  computeBossVeilBreadcrumb,
+  getCoopBossMusterPrompt,
+  executeCoopBossMuster,
+} from './progressionSkills.js';
+import { computeSiteGearPowerRecommendation } from './levelProgression.js';
 
 export { WATER_DANCE_CATALOG };
 
@@ -553,6 +561,8 @@ export function createDiveSession(
     gearOnlyLoot = false,
     autoRegulateGas = false,
     alwaysHarpoon = false,
+    careerLogbook = null,
+    siteIndex = null,
   } = {}
 ) {
   const cleanModifiers = sanitizeExpeditionModifiers(modifiers);
@@ -865,6 +875,12 @@ export function createDiveSession(
     stories: createSubmergedStories(level),
     secretLair: (() => {
       const lair = createSecretLairState(level);
+      if (lair?.boss && siteIndex !== null && siteIndex !== undefined && Number.isFinite(Number(siteIndex))) {
+        const siteRec = computeSiteGearPowerRecommendation(level, Number(siteIndex));
+        lair.siteBossScale = siteRec.bossScale;
+        lair.boss.maxHp = Math.max(200, Math.round(lair.boss.maxHp * siteRec.bossScale));
+        lair.boss.hp = lair.boss.maxHp;
+      }
       if (alwaysHarpoon) {
         if (lair) {
           lair.harpoonAlwaysReady = true;
@@ -876,6 +892,10 @@ export function createDiveSession(
       }
       return lair;
     })(),
+    rankProfile: computeDiverRankProfile(careerLogbook),
+    siteIndex: siteIndex !== null && siteIndex !== undefined && Number.isFinite(Number(siteIndex)) ? Number(siteIndex) : null,
+    bossVeilBreadcrumb: { active: false, intensity: 0, distM: Infinity, x: 0, y: 0 },
+    wingmanDraftActive: false,
     hardcoreEnemies: spawnHardcoreCaveEnemies(level, { difficulty: cleanDiff }),
     hardcoreKills: 0,
     hardcoreKillScore: 0,
@@ -996,7 +1016,11 @@ export function triggerSonarPing(session, callbacks = {}, { passive = false } = 
   const hasPassiveVisor = Boolean(session.rigPerf?.passiveSonar);
   const isUpgradedSonar = Boolean(session.sonar.equipped || hasPassiveVisor);
   const baseRadiusM = isUpgradedSonar ? 28.0 : 16.0;
-  const maxRadiusM = baseRadiusM * (session.crewRole?.sonarRangeMult || 1.0) * (session.rigPerf?.sonarRangeMult || 1.0);
+  const maxRadiusM =
+    baseRadiusM *
+    (session.crewRole?.sonarRangeMult || 1.0) *
+    (session.rigPerf?.sonarRangeMult || 1.0) *
+    (session.rankProfile?.perks?.sonarRangeMult || 1.0);
   const rayCount = passive ? 36 : (isUpgradedSonar ? 48 : 32);
   const wallHits = [];
   for (let i = 0; i < rayCount; i++) {
@@ -2471,6 +2495,7 @@ export function openTreasureChest(session, chest, callbacks = {}, { rng = Math.r
     skillFocus: chest.skillFocus || null,
     chestTier: chest.chestTier || 'brass',
     isMapVault: Boolean(chest.isMapVault),
+    siteIndex: session.siteIndex,
     rng,
   });
   if (isFirstChestEver) session._firstChestAwarded = true;
@@ -2612,8 +2637,11 @@ export function triggerWreckAction(session, callbacks = {}) {
     }
   }
 
-  // 1a. Priority 1a: Hidden Sonar Secret Lair interactions (Tentacle Grab Slash, Veil Breach, Speargun Pickup, Stage Refill, Escape Updraft)
+  // 1a. Priority 1a: Hidden Sonar Secret Lair interactions & Co-op Armory Muster (v332)
   if (session.secretLair) {
+    if (getCoopBossMusterPrompt(session, callbacks?.peers)) {
+      return executeCoopBossMuster(session, callbacks);
+    }
     const lairAct = handleSecretLairInteract(session, callbacks);
     if (lairAct.handled) return { ...lairAct, ok: true };
   }
@@ -3940,6 +3968,30 @@ function stepWreckAndCaveInteractives(session, dt, callbacks, ctx) {
     }
   }
 
+  // v332 Diegetic Boss Veil Breadcrumbs + Co-op Armory Muster + Wingman Draft
+  session.bossVeilBreadcrumb = computeBossVeilBreadcrumb(session);
+  if (session.bossVeilBreadcrumb.active && session.bossVeilBreadcrumb.distM <= 14.5 && Array.isArray(session.bubbles)) {
+    session._veilBubbleAccum = (session._veilBubbleAccum || 0) + dt;
+    if (session._veilBubbleAccum >= 0.48) {
+      session._veilBubbleAccum = 0;
+      spawnExhaustBubble(
+        session.bubbles,
+        session.bossVeilBreadcrumb.x + (Math.random() - 0.5) * 0.45,
+        session.bossVeilBreadcrumb.y + (Math.random() - 0.5) * 0.45,
+        (Math.random() - 0.5) * 0.25,
+        -0.55 - Math.random() * 0.35,
+        { primary: false, intensity: 0.45, depthM: session.bossVeilBreadcrumb.y }
+      );
+    }
+  }
+  const wingmanMult = computeWingmanDraftBonus(diver, callbacks?.peers || [], session.siteIndex ?? 0);
+  session.wingmanDraftActive = wingmanMult > 1.01;
+  if (session.wingmanDraftActive) {
+    diver.vx *= 1 + (wingmanMult - 1) * Math.min(1, dt * 4);
+    diver.vy *= 1 + (wingmanMult - 1) * Math.min(1, dt * 4);
+  }
+  const coopMusterPrompt = getCoopBossMusterPrompt(session, callbacks?.peers || []);
+
   // Step active cave stage pressure equalization (v330: live pressurized hose transfer + Steady Lungs)
   const stageHelpers = [
     ...(Array.isArray(session.aiSquad) ? session.aiSquad : []),
@@ -4076,6 +4128,8 @@ function stepWreckAndCaveInteractives(session, dt, callbacks, ctx) {
         progress: 0,
       };
     }
+  } else if (coopMusterPrompt) {
+    session.wreckActionPrompt = coopMusterPrompt;
   } else if (aiHelpPrompt) {
     session.wreckActionPrompt = aiHelpPrompt;
   } else if (lairPrompt) {
@@ -4626,7 +4680,8 @@ function stepPhysiologyAndObjectives(session, dt, callbacks, ctx) {
         (role?.gasBurnMult || 1.0) *
         (session.rigPerf?.gasBurnMult || 1.0) *
         ((session.steadyLungsTimer || 0) > 0 ? STAGE_STEADY_LUNGS_BURN_MULT : 1.0) *
-        (session.spareStageDropped ? 0.9 : 1.0),
+        (session.spareStageDropped ? 0.9 : 1.0) *
+        (session.rankProfile?.perks?.gasBurnMult || 1.0),
       decoOffgasMult:
         (role?.decoClearMult || 1.0) *
         (session.rigPerf?.decoOffgasMult || 1.0) *

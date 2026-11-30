@@ -16242,3 +16242,80 @@ test('v331 Avatar-as-Diver Underwater: Fitted Neoprene Wetsuit Silhouette, Full 
   drawStyledDiverRig(rigCtx, 22, 32, false, 1, { liveryPalette: livery, avatar: maleApp, liveExpression: 'smile', timeSec: 1.0, swimSpeed: 1.2 });
   assert.ok(rigFills.includes('#8d5524') && rigFills.includes('#1c1917'), 'Swimming diver rig must render avatar skin tone, hair & beard');
 });
+
+test('v332 Full Player Journey & Progression Tuning: Co-op Wingman Parity, True Depth Curve, Tier-Gated Loot, 6-Rank Skills & Boss Breadcrumbs/Muster', async () => {
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { computeUnlockedLevelIds, resolveLevelMaxDepthM, computeSiteGearPowerRecommendation } = await import('../public/js/game/levelProgression.js');
+  const { rollTreasureChestLoot } = await import('../public/js/game/gearStats.js');
+  const {
+    computeDiverRankProfile,
+    computeWingmanDraftBonus,
+    computeBossVeilBreadcrumb,
+    getCoopBossMusterPrompt,
+    executeCoopBossMuster,
+    getNextDocksideBossRumor,
+  } = await import('../public/js/game/progressionSkills.js');
+  const { createDiveSession, triggerSonarPing } = await import('../public/js/game/diveSession.js');
+  const { getRigTargetMaxBar } = await import('../public/js/game/stageStrategy.js');
+
+  // 1. Phase 1: Co-op Wingman Unlock Parity (clearing Site 8 as guest unlocks Site 2 frontier + keeps Site 8 complete, without skipping Sites 3-7!)
+  const guestBook = { cleared: { [LEVELS[7].id]: { score: 2100, grade: 'A' } } };
+  const guestUnlocks = computeUnlockedLevelIds(guestBook, LEVELS);
+  assert.equal(guestUnlocks.unlockedIds.has(LEVELS[0].id), true);
+  assert.equal(guestUnlocks.unlockedIds.has(LEVELS[1].id), true, 'Wingman Credit advances frontier by +1');
+  assert.equal(guestUnlocks.unlockedIds.has(LEVELS[7].id), true, 'Cleared co-op site remains unlocked');
+  assert.equal(guestUnlocks.unlockedIds.has(LEVELS[4].id), false, 'Must not auto-skip unplayed intermediate sites');
+  assert.ok(computeWingmanDraftBonus({ x: 10, y: 12 }, [{ x: 14, y: 12, alive: true }], 0) > 1.05, 'Wingman Draft boosts newcomer near buddy on early sites');
+
+  // 2. Phase 2: True Depth Curve + Site-Tier Loot Gate + Off-Path Pity Guarantee
+  const krubera = LEVELS.find((l) => l.id === 'krubera-voronya-sump');
+  assert.ok(resolveLevelMaxDepthM(krubera) >= 180, `Expected Krubera true max depth >= 180m, got ${resolveLevelMaxDepthM(krubera)}`);
+  const kruberaRec = computeSiteGearPowerRecommendation(krubera, 32);
+  const cenoteRec = computeSiteGearPowerRecommendation(LEVELS[0], 0);
+  assert.ok(kruberaRec.recommendedPower > cenoteRec.recommendedPower + 80, 'True depth must properly scale endgame gear power');
+  // Site 1 chest MUST cap at Rare & never drop Tier III/IV/V minSiteIndex gear!
+  const s1Drop = rollTreasureChestLoot({ foundGearMap: {}, siteIndex: 0, rng: () => 0.0005 });
+  assert.equal(s1Drop.kind, 'gear');
+  assert.equal(s1Drop.tier, 'rare', 'Site 1 chest must cap at Tier II Rare, never endgame Legendary');
+  assert.notEqual(s1Drop.itemId, 'hadal-void-trident', 'Site 1 must never drop Tier V Apex Harpoon');
+  // Off-path pity guarantee: after 1 dry chest on a campaign site, next chest guarantees gear!
+  const pityDrop = rollTreasureChestLoot({ foundGearMap: {}, siteIndex: 0, dryStreak: 1, rng: () => 0.98 });
+  assert.equal(pityDrop.kind, 'gear', 'Off-path pity guarantee must prevent consecutive empty chests');
+
+  // 3. Phase 3: 6-Rank Progressive Diver Skill Ladder
+  const r1 = computeDiverRankProfile({});
+  const r2 = computeDiverRankProfile({ cleared: { [LEVELS[0].id]: { score: 1500 } } });
+  const r5 = computeDiverRankProfile({ cleared: Object.fromEntries(LEVELS.slice(0, 12).map((l) => [l.id, { score: 1500 }])) });
+  assert.equal(r1.rank, 1);
+  assert.equal(r2.rank, 2);
+  assert.ok(r2.perks.sonarRangeMult > r1.perks.sonarRangeMult, 'Rank 2 unlocks Active Sonar Echo boost');
+  assert.equal(r5.rank, 5);
+  assert.ok(r5.perks.overpressureBonusBar >= 25, 'Rank 5 unlocks Deep O2 Purge +25b Overpressure');
+
+  // 4. Phase 4: Site-Scaled Boss HP, Diegetic Veil Breadcrumbs, Post-Site-2 Rumor & Co-op Armory Muster
+  const sess1 = createDiveSession(LEVELS[0], { siteIndex: 0, careerLogbook: { cleared: Object.fromEntries(LEVELS.slice(0, 12).map((l) => [l.id, { score: 1500 }])) } });
+  assert.ok(sess1.secretLair.siteBossScale < 0.9, 'Site 1 boss should start forgivingly scaled (~0.82x)');
+  assert.ok(getRigTargetMaxBar(sess1, { stationType: 'deep-manifold' }, 'EAN32') >= 225, 'Rank 5 Deep O2 Purge lifts overpressure cap');
+  const veil = sess1.secretLair.spec.veil;
+  sess1.diver.x = veil.x - 8;
+  sess1.diver.y = veil.y;
+  const crumb = computeBossVeilBreadcrumb(sess1);
+  assert.equal(crumb.active, true);
+  assert.ok(crumb.intensity > 0.4, 'Nearby sealed boss veil emits diegetic breadcrumb intensity');
+  triggerSonarPing(sess1);
+  assert.equal(sess1.secretLair.veilRevealed, true, 'Sonar ping near sealed veil reveals fissure diegetically');
+  assert.ok(sess1.sonar.activePulse.contacts.some((c) => c.kind === 'secret-veil'), 'Sonar ping returns secret-veil acoustic contact');
+
+  // Post-Site-2 Dockside Boss Rumor calls player back to Cenote El Abismo
+  assert.equal(getNextDocksideBossRumor({ cleared: { [LEVELS[0].id]: { score: 1000 } } }, LEVELS), null);
+  const rumor = getNextDocksideBossRumor({ cleared: { [LEVELS[0].id]: { score: 1000 }, [LEVELS[1].id]: { score: 1200 } } }, LEVELS);
+  assert.ok(rumor && rumor.levelId === 'cenote-el-abismo', 'After 2 clears, dockside rumor guides player toward Cenote Maw');
+
+  // Co-op Armory Muster warps lagging buddy into breached Secret Lair Armory
+  sess1.secretLair.veilBreached = true;
+  sess1.diver.x = veil.sealWallX - 25;
+  const musterPrompt = getCoopBossMusterPrompt(sess1, [{ x: sess1.secretLair.spec.armory.x, y: sess1.secretLair.spec.armory.y, alive: true }]);
+  assert.equal(musterPrompt?.kind, 'boss-muster');
+  executeCoopBossMuster(sess1);
+  assert.ok(Math.hypot(sess1.diver.x - sess1.secretLair.spec.armory.x, sess1.diver.y - sess1.secretLair.spec.armory.y) <= 3.0);
+});

@@ -100,7 +100,8 @@ export function resolveStageTargetGasId(session, cache) {
 export function getRigTargetMaxBar(session, cache, gasId) {
   const mix = session?.diveState?.mixes?.[gasId];
   const baseMax = mix?.startBar || 200;
-  return cache?.stationType === 'deep-manifold' ? baseMax + STAGE_OVERPRESSURE_BONUS_BAR : baseMax;
+  const overBonus = session?.rankProfile?.perks?.overpressureBonusBar || STAGE_OVERPRESSURE_BONUS_BAR;
+  return cache?.stationType === 'deep-manifold' ? baseMax + overBonus : baseMax;
 }
 
 /**
@@ -391,7 +392,8 @@ export function stepStageEqualize(session, dt, callbacks = {}, { headBumpImpulse
   const calmMult = speedMps < 0.75 ? 1.15 : 0.92;
   const coopMult = hasNearbyPeer ? STAGE_COOP_EQUALIZE_MULT : 1.0;
   const rigMult = session.rigPerf?.hatchCrankMult ? Math.min(1.3, 0.85 + session.rigPerf.hatchCrankMult * 0.15) : 1.0;
-  const rate = STAGE_BASE_EQUALIZE_BAR_PER_SEC * calmMult * coopMult * rigMult;
+  const rankEqMult = session.rankProfile?.perks?.equalizeSpeedMult || 1.0;
+  const rate = STAGE_BASE_EQUALIZE_BAR_PER_SEC * calmMult * coopMult * rigMult * rankEqMult;
   const stepWanted = Math.min(rate * dt, headroom, rem);
 
   const added = receiveGasIntoState(diveState, gasId, stepWanted, eq.maxBar);
