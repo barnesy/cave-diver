@@ -2,6 +2,7 @@ import { evaluateCaveSDF } from './collision.js';
 import { getAvatarDiveLaunchState } from './playerAvatar.js';
 import { drawSubmergedStories } from './renderers/submergedStoriesRenderer.js';
 import { drawHardcoreCaveEnemies } from './hardcoreEnemies.js';
+import { drawDuoSynergyOverlay } from './duoSynergy.js';
 import { drawTopsideAtmosphereExtras, drawMenuBackdropDiorama, preloadDefaultMenuBackdrop } from './renderers/topsideAtmosphereRenderer.js';
 import { syncTopsideHypeFromDive } from './renderers/topsidePropsRenderer.js';
 import { preloadHyperRealSprites } from './hyperRealSprites.js';
@@ -798,6 +799,7 @@ export class CaveRenderer {
     stories = null,
     secretLair = null,
     hardcoreEnemies = null,
+    duoSynergy = null,
     reelingActive = false,
     bioWake = null,
     surfaceRipples = null,
@@ -813,6 +815,7 @@ export class CaveRenderer {
     expeditionModifiers = null,
     compactHud = false,
     gearOnlyLoot = false,
+    autoRegulateGas = null,
     spaceClearanceM = 4.0,
     breathState = 'hold',
     squeezeDust = null,
@@ -1120,6 +1123,9 @@ export class CaveRenderer {
     if (hardcoreEnemies && hardcoreEnemies.length > 0) {
       drawHardcoreCaveEnemies(ctx, hardcoreEnemies, viewWorldLeft, viewWorldRight, viewWorldTop, viewWorldBottom, toScreenX, toScreenY, scale, timeSec);
     }
+    if (duoSynergy) {
+      drawDuoSynergyOverlay(ctx, duoSynergy, diver, toScreenX, toScreenY, scale, timeSec);
+    }
 
     // 7. Bubbles
     this._drawBubbles(ctx, cw, ch, toScreenX, toScreenY, scale, bubbles);
@@ -1417,7 +1423,8 @@ export class CaveRenderer {
     const inCombatMode = Boolean(secretLair?.combatMode);
     if (!isPhotoMode) {
       if (!inCombatMode) {
-        this._drawZonesAndMarkers(ctx, cw, ch, diver, diveState, checkpointsHit, toScreenX, toScreenY, scale, timeSec);
+        const unifiedAir = autoRegulateGas !== null ? Boolean(autoRegulateGas) : Boolean(gearOnlyLoot);
+        this._drawZonesAndMarkers(ctx, cw, ch, diver, diveState, checkpointsHit, toScreenX, toScreenY, scale, timeSec, unifiedAir);
         const showCompass =
           mutatorId === 'purist'
             ? false
@@ -2454,8 +2461,8 @@ export class CaveRenderer {
     ctx.restore();
   }
 
-  _drawZonesAndMarkers(ctx, cw, ch, diver, diveState, checkpointsHit, toScreenX, toScreenY, scale, timeSec) {
-    // 1. Subtle horizontal depth boundary lines (e.g., 33.7m EAN32 MOD)
+  _drawZonesAndMarkers(ctx, cw, ch, diver, diveState, checkpointsHit, toScreenX, toScreenY, scale, timeSec, unifiedAir = false) {
+    // 1. Subtle horizontal depth boundary lines (clean depth-zone markers under v327/v333 unified Air!)
     if (this.level.depthMarkers) {
       ctx.save();
       ctx.font = `700 ${Math.max(9, Math.round(0.32 * scale))}px ui-monospace, monospace`;
@@ -2464,7 +2471,10 @@ export class CaveRenderer {
         if (!Number.isFinite(dm?.y)) continue;
         const sy = toScreenY(dm.y);
         if (sy < 0 || sy > ch) continue;
-        const col = dm.color || 'rgba(148, 163, 184, 0.55)';
+        const rawLbl = String(dm.label || '');
+        const isGasLabel = /EAN32|TMX|O2 TOX|MOD|SWITCH/i.test(rawLbl);
+        const label = unifiedAir && isGasLabel ? `${Math.round(dm.y)}m · DEEP CAVERN ZONE` : rawLbl;
+        const col = unifiedAir && isGasLabel ? 'rgba(125, 211, 252, 0.42)' : (dm.color || 'rgba(148, 163, 184, 0.55)');
         ctx.strokeStyle = col;
         ctx.lineWidth = 1.25;
         ctx.setLineDash([7, 7]);
@@ -2475,17 +2485,17 @@ export class CaveRenderer {
         ctx.setLineDash([]);
         ctx.lineWidth = 3;
         ctx.strokeStyle = 'rgba(2, 6, 23, 0.72)';
-        ctx.strokeText(dm.label, 12, sy - 5);
+        ctx.strokeText(label, 12, sy - 5);
         ctx.fillStyle = col;
-        ctx.fillText(dm.label, 12, sy - 5);
+        ctx.fillText(label, 12, sy - 5);
       }
       ctx.restore();
     }
 
-    // 1b. Subtle, Refined 22m Trimix Gas-Switch Depth Line (quiet frosted-glass micro-tag, v193)
+    // 1b. Legacy 22m Trimix Gas-Switch Depth Line (hidden under v327/v333 auto-regulated unified Air!)
     const ascentCfg = getAscentConfig(this.level);
     const ascending = Boolean(checkpointsHit && checkpointsHit.has(ascentCfg.turnaroundId));
-    if (!ascending && diveState && (this.level.bounds?.yMax || 0) > 28 && diver.y > 11 && diver.y < 35) {
+    if (!unifiedAir && !ascending && diveState && (this.level.bounds?.yMax || 0) > 28 && diver.y > 11 && diver.y < 35) {
       const switchY = toScreenY(22.0);
       if (switchY > -36 && switchY < ch + 36) {
         const needsTmx = diveState.activeGasId === 'EAN32' && diveState.tanks?.TMX1455?.bar > 1;
@@ -2587,14 +2597,19 @@ export class CaveRenderer {
       ctx.font = `700 ${Math.max(9.5, Math.round(0.27 * scale))}px ui-monospace, monospace`;
 
       let label = z.title;
+      if (unifiedAir && /SWITCH|TMX|EAN32/i.test(String(label || ''))) {
+        label = `${Math.round(z.y)}m · CAVERN ZONE`;
+      }
       if (z.id === 'zone-deco' && diveState) {
         if (diveState.stopDepthM > 0) {
           const s = Math.max(0, Math.ceil(diveState.stopRemainingSec));
-          label = diveState.activeGasId === 'O2'
-            ? `6m Deco · O2 0:${String(s).padStart(2, '0')}`
-            : `6m Deco · Switch O2 [3] (0:${String(s).padStart(2, '0')})`;
+          label = unifiedAir
+            ? `6m SAFETY STOP · 0:${String(s).padStart(2, '0')}`
+            : diveState.activeGasId === 'O2'
+              ? `6m Deco · O2 0:${String(s).padStart(2, '0')}`
+              : `6m Deco · Switch O2 [3] (0:${String(s).padStart(2, '0')})`;
         } else if (diveState.maxDepthM > 20) {
-          label = '6m Deco · Clear ✓';
+          label = unifiedAir ? '6m Safety Stop · Clear ✓' : '6m Deco · Clear ✓';
         }
       }
       ctx.lineWidth = 2.6;

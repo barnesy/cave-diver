@@ -16073,10 +16073,11 @@ test('v329 Toggleable Harpoon Mode (Enemy-Only) & Hardcore Mode Lesser Cave Enem
   const { fireSpeargun } = await import('../public/js/game/secretLairs.js');
   const { spawnHardcoreCaveEnemies, stepHardcoreCaveEnemies, drawHardcoreCaveEnemies } = await import('../public/js/game/hardcoreEnemies.js');
 
-  // 1. Standard/Guided modes stay serene (0 lesser enemies); Hardcore spawns 3+ patrolling cave enemies away from spawn
-  assert.equal(spawnHardcoreCaveEnemies(LEVELS[0], { difficulty: 'standard' }).length, 0);
-  assert.equal(spawnHardcoreCaveEnemies(LEVELS[0], { difficulty: 'guided' }).length, 0);
-  const hcList = spawnHardcoreCaveEnemies(LEVELS[0], { difficulty: 'hardcore', seed: 99 });
+  // 1. Lesser cave enemies scale across Guided -> Standard -> Hardcore, always away from spawn
+  const guidedList = spawnHardcoreCaveEnemies(LEVELS[0], { difficulty: 'guided', siteIndex: 0, seed: 99 });
+  const stdList = spawnHardcoreCaveEnemies(LEVELS[0], { difficulty: 'standard', siteIndex: 0, seed: 99 });
+  const hcList = spawnHardcoreCaveEnemies(LEVELS[0], { difficulty: 'hardcore', siteIndex: 0, seed: 99 });
+  assert.ok(hcList.length >= stdList.length && stdList.length >= guidedList.length && guidedList.length >= 1, 'Enemy counts must scale Guided <= Standard <= Hardcore');
   assert.ok(hcList.length >= 3, 'Hardcore mode must spawn patrolling lesser cave enemies');
   for (const en of hcList) {
     assert.ok(Math.hypot(en.x - LEVELS[0].spawn.x, en.y - LEVELS[0].spawn.y) >= 13, 'Hardcore enemies must never spawn right on top of diver');
@@ -16318,4 +16319,112 @@ test('v332 Full Player Journey & Progression Tuning: Co-op Wingman Parity, True 
   assert.equal(musterPrompt?.kind, 'boss-muster');
   executeCoopBossMuster(sess1);
   assert.ok(Math.hypot(sess1.diver.x - sess1.secretLair.spec.armory.x, sess1.diver.y - sess1.secretLair.spec.armory.y) <= 3.0);
+});
+
+test('v333 All-Level Stealth Enemies, Clean Air Depth Zones, Duo Synergy & Rank Readiness UI', async () => {
+  const fs = await import('node:fs');
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { createDiveSession, triggerWaterDance } = await import('../public/js/game/diveSession.js');
+  const {
+    spawnHardcoreCaveEnemies,
+    computeEnemyDetectionRadius,
+    stepHardcoreCaveEnemies,
+  } = await import('../public/js/game/hardcoreEnemies.js');
+  const { stepDuoSynergy, drawDuoSynergyOverlay } = await import('../public/js/game/duoSynergy.js');
+  const { computeProgressionSnapshot } = await import('../public/js/ui/progressionPanel.js');
+
+  // 1. All-level enemy distribution scales in count, HP, damage & archetype tier with Loot Progression (Tier I -> V)
+  const s1Enemies = spawnHardcoreCaveEnemies(LEVELS[0], { difficulty: 'standard', siteIndex: 0, seed: 42 });
+  const s20Enemies = spawnHardcoreCaveEnemies(LEVELS[19], { difficulty: 'standard', siteIndex: 19, seed: 42 });
+  const s33Hardcore = spawnHardcoreCaveEnemies(LEVELS[32], { difficulty: 'hardcore', siteIndex: 32, seed: 42 });
+  assert.ok(s1Enemies.length >= 2, 'Site 1 Standard must feature introductory patrolling fauna');
+  assert.ok(s33Hardcore.length > s1Enemies.length, 'Endgame Hardcore must have denser enemy patrols');
+  const avgHp = (arr) => arr.reduce((sum, e) => sum + e.maxHp, 0) / Math.max(1, arr.length);
+  assert.ok(avgHp(s20Enemies) > avgHp(s1Enemies), 'Mid-game enemies must scale HP up with loot progression');
+  assert.ok(avgHp(s33Hardcore) > avgHp(s20Enemies), 'Endgame Tier IV-V enemies must scale HP further');
+  assert.ok(
+    s33Hardcore.some((e) => e.kind === 'abyssal-barracuda' || e.kind === 'hadal-angler'),
+    'Late-game tiers must introduce advanced predator archetypes'
+  );
+
+  // 2. Stealth avoidance: cutting torch [L] + calm trim shrinks detection radius dramatically & awards STEALTH EVADE
+  const enemy = { ...s1Enemies[0], detectRange: 10.0, stealthable: true };
+  const rLoud = computeEnemyDetectionRadius(enemy, { torchOn: true, vx: 3.2, vy: 0 }, { stealth: 0 }, 'standard');
+  const rDarkCalm = computeEnemyDetectionRadius(enemy, { torchOn: false, vx: 0.4, vy: 0 }, { stealth: 0.3 }, 'standard');
+  assert.ok(rDarkCalm < rLoud * 0.55, `Expected torch-off calm stealth (${rDarkCalm.toFixed(2)}) < 55% of loud (${rLoud.toFixed(2)})`);
+
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, gearOnlyLoot: true, autoRegulateGas: true });
+  const patrol = sess.hardcoreEnemies[0];
+  patrol.stealthable = true;
+  patrol.state = 'patrol';
+  patrol.x = 25;
+  patrol.y = 14;
+  sess.diver.torchOn = false;
+  sess.diver.vx = 0.3;
+  sess.diver.vy = 0;
+  // Pass near outside dark detection radius (~4.6m) then move past to earn +75 STEALTH EVADE
+  sess.diver.x = patrol.x + 6.5;
+  sess.diver.y = patrol.y;
+  stepHardcoreCaveEnemies(sess, 0.1);
+  assert.equal(patrol.state, 'patrol', 'Dark calm diver outside shrunk radius must remain undetected');
+  sess.diver.x = patrol.x + 12.5;
+  stepHardcoreCaveEnemies(sess, 0.1);
+  assert.equal(patrol.stealthEvaded, true, 'Slipping cleanly past an enemy must award Stealth Evade');
+  assert.ok(sess.stealthEvades >= 1 && sess.hardcoreKillScore >= 75);
+
+  // 3. Clean unified-Air depth zones replace legacy TMX 14/55 / EAN32 MOD markers in renderer.js
+  const rendererSrc = fs.readFileSync(new URL('../public/js/game/renderer.js', import.meta.url), 'utf8');
+  assert.ok(rendererSrc.includes('DEEP CAVERN ZONE') && rendererSrc.includes('6m SAFETY STOP'), 'Unified Air must render clean depth-zone labels');
+  assert.ok(rendererSrc.includes('autoRegulateGas') && rendererSrc.includes('drawDuoSynergyOverlay'), 'renderer.js must wire unified Air depth zones and Duo Synergy');
+
+  // 4. Co-op Duo Synergy: Synced Underwater Water Dance (+150) & Cross-Beam Focus (+20% dmg + instant chest reveal)
+  const peer = {
+    id: 'buddy-1',
+    name: 'Maya',
+    x: sess.diver.x + 4,
+    y: sess.diver.y,
+    alive: true,
+    torchOn: true,
+    torchAngle: 0,
+    waterDanceActive: true,
+    waterDanceMove: 'mermaid-wave',
+  };
+  stepDuoSynergy(sess, 0.05, [peer]);
+  assert.equal(sess.duoSynergy.nearbyDancingPeer?.move, 'mermaid-wave');
+  triggerWaterDance(sess); // Auto-syncs to buddy's dance move!
+  assert.equal(sess.waterDance.move, 'mermaid-wave');
+  stepDuoSynergy(sess, 0.05, [peer]);
+  assert.equal(sess.duoSynergy.syncActive, true, 'Dancing near a dancing friend must trigger DUO SYNC');
+  assert.ok(sess.duoSynergy.duoBonusScore >= 150, 'DUO SYNC must award +150 bonus pts');
+
+  // Cross-Beam Focus on patrolling enemy + hidden off-path chest
+  sess.diver.torchOn = true;
+  sess.diver.torchAngle = 0;
+  peer.x = sess.diver.x;
+  peer.y = sess.diver.y + 3;
+  const focusEnemy = sess.hardcoreEnemies.find((e) => e.alive);
+  focusEnemy.x = sess.diver.x + 8;
+  focusEnemy.y = sess.diver.y;
+  peer.torchAngle = Math.atan2(focusEnemy.y - peer.y, focusEnemy.x - peer.x);
+  stepDuoSynergy(sess, 0.05, [peer]);
+  assert.equal(sess.duoSynergy.focusActive, true);
+  assert.equal(sess.duoSynergy.focusKind, 'enemy');
+  // Smoke-test Duo Synergy canvas overlay
+  const mockCtx = { save() {}, restore() {}, beginPath() {}, moveTo() {}, quadraticCurveTo() {}, stroke() {}, arc() {}, fillText() {} };
+  drawDuoSynergyOverlay(mockCtx, sess.duoSynergy, sess.diver, (x) => x, (y) => y, 20, 1.0);
+
+  // 5. Visible Diver Rank & Site Gear-Power Readiness Snapshot + strict main.js line guardrail
+  const snapEarly = computeProgressionSnapshot({ logbook: {}, level: LEVELS[0], levels: LEVELS });
+  assert.equal(snapEarly.rank.rank, 1);
+  assert.equal(snapEarly.readinessTone, 'ready', 'Fresh diver should be READY for Site 1');
+  const snapLate = computeProgressionSnapshot({
+    logbook: { cleared: { [LEVELS[0].id]: { score: 1500 }, [LEVELS[1].id]: { score: 1600 } } },
+    level: LEVELS[32],
+    levels: LEVELS,
+  });
+  assert.equal(snapLate.readinessTone, 'danger', 'Starter rig on Krubera (Site 33) must warn GEAR UP');
+  assert.ok(snapLate.bossRumor?.levelId === 'cenote-el-abismo', 'Post-Site-2 snapshot must include Dockside Boss Rumor');
+
+  const mainSrc = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
+  assert.ok(mainSrc.split('\n').length < 7500, `main.js must stay < 7,500 lines (got ${mainSrc.split('\n').length})`);
 });

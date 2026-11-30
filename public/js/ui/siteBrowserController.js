@@ -13,6 +13,7 @@ import {
   getUnlockRequirementForLevel,
   computeSiteGearPowerRecommendation,
 } from '../game/levelProgression.js';
+import { renderProgressionReadinessStrip } from './progressionPanel.js';
 
 export const SITE_COORDS_BY_ID = new Map(CAMPAIGN_PLAN.map((s) => [s.id, s]));
 
@@ -453,6 +454,10 @@ export function createSiteBrowserController({
     const activeBtn = levelCardsEl.querySelector('.level-card-btn.active');
     activeBtn?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     renderSiteWorldMap({ book });
+    const rankStripEl = typeof document !== 'undefined' ? document.getElementById('menu-rank-strip') : null;
+    if (rankStripEl) {
+      renderProgressionReadinessStrip({ logbook: book, level: activeLevel, levels: LEVELS, hostEl: rankStripEl });
+    }
   }
 
   function syncMenuDescToggle() {

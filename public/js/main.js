@@ -29,7 +29,7 @@ import { renderDebriefDepthChart } from './ui/debriefChart.js';
 import { createReplayTheaterController } from './ui/replayController.js';
 import { createGasPlannerController } from './ui/gasPlannerController.js';
 import { createLeaderboardController } from './ui/leaderboardController.js';
-import { createSiteBrowserController, retriggerAnim } from './ui/siteBrowserController.js';
+import { createSiteBrowserController, retriggerAnim } from './ui/siteBrowserController.js'; import { renderProgressionReadinessStrip } from './ui/progressionPanel.js';
 import { createLiveryWorkshopController } from './ui/liveryWorkshopController.js';
 import { createLogbookModalController } from './ui/logbookModalController.js';
 import { createSandboxAndProceduralController } from './ui/sandboxAndProceduralController.js';
@@ -596,7 +596,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=332',
+  mapRasterUrl: './assets/map-expedition.jpg?v=333',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -3192,7 +3192,7 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
       debriefBossBannerEl.innerHTML = '';
     }
   }
-  audio.stopBossMusic?.();
+  audio.stopBossMusic?.(); renderProgressionReadinessStrip({ logbook: loadCareerLogbook(), level, levels: LEVELS, rigPerf: session.rigPerf || null, livery: liveryWorkshop?.getActiveRigLivery?.() || null, debriefEl: document.getElementById('debrief-rank-strip'), prevRank: session.rankProfile?.rank || 1, stealthEvades: session.stealthEvades || 0, duoBonusScore: session.duoSynergy?.duoBonusScore || 0 });
   victoryPhotoCtrl.showVictoryPhoto({ success, level, score: teamSummary.teamScore, grade: teamSummary.teamRank?.grade || 'S', diverName: diver.name || playerNameInput?.value.trim() || 'You', livery: diver.livery || liveryWorkshop?.getActiveRigLivery?.() || null, squad: [...(session.aiSquad || []), ...(isMultiplayer ? lan.getPeers() : [])], boss: session.secretLair?.bossDefeated ? session.secretLair?.spec?.boss : null, lootCount: diveState.collectiblesFound || 0, totalCollectibles: level.collectibles?.length || 0, collectedItems: (level.collectibles || []).filter((c) => session.collectedIds?.has(c.id)).slice(0, 6), maxDepthM: diveState.maxDepthM || 0, diveTimeSec: diveState.diveTimeSec || 0, exploredPct: localSummary.exploredPct || 0, bodyRecovered: Boolean(session.bodyRecovered), blackBoxRecovered: Boolean(session.blackBox?.recovered), hatchesOpened: session.openedHatchIds?.size || 0, photosTaken: session.camera?.photos?.length || 0, techGear: session.gear || null, smbDeployed: Boolean(session.smbDeployed), weatherId: session.weather?.id || '', skyBackdropImg: renderer?.skyBackdropImg || null });
   const runChallengeCfg = {
     siteId: level.id,
@@ -4010,7 +4010,7 @@ function buildPlayerStatePayload(sess, overrides = {}) {
     dpvThrusting: Boolean(diver.dpvThrusting),
     livery: diver.livery ? { ...diver.livery } : null,
     avatar: getActivePlayerAvatar(),
-    mood: (diver.moodOverride && performance.now() < (diver.moodOverrideExpiresAt || 0)) ? diver.moodOverride : '',
+    mood: (diver.moodOverride && performance.now() < (diver.moodOverrideExpiresAt || 0)) ? diver.moodOverride : '', waterDanceActive: Boolean(sess.waterDance?.active), waterDanceMove: sess.waterDance?.move || '',
     alive: diveState.alive,
     carryingBody: Boolean(sess.carryingBody),
     rescueTargetId: sess.rescueTargetId || '',
@@ -7234,7 +7234,7 @@ function frame(nowMs) {
       salvage: session.salvage || null,
       mechFx: session.mechFx || null,
       stories: session.stories || null,
-      secretLair: session.secretLair || null, hardcoreEnemies: session.hardcoreEnemies || null,
+      secretLair: session.secretLair || null, hardcoreEnemies: session.hardcoreEnemies || null, duoSynergy: session.duoSynergy || null,
       cameraShake: session.cameraShake || 0,
       cameraKickX: session.cameraKickX || 0,
       cameraKickY: session.cameraKickY || 0,

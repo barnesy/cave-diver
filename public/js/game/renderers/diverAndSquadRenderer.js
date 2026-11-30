@@ -792,12 +792,15 @@ export const diverAndSquadRendererMethods = {
     const liveryPalette = diver.livery ? resolveDiverLiveryPalette(diver.livery) : null;
     if (liveryPalette?.wakeProfile?.active) this._drawDiverGearAura?.(ctx, sx, sy, scale, timeSec, liveryPalette);
 
-    // v327 Full 2.5D Yaw + Gear-Compatible Underwater Water Dance!
-    if (diver.waterDance?.active) {
+    // v327 Full 2.5D Yaw + Gear-Compatible Underwater Water Dance! (v333: also renders remote co-op peers dancing)
+    const wdObj = diver.waterDance?.active
+      ? diver.waterDance
+      : (diver.waterDanceActive ? { active: true, move: diver.waterDanceMove || 'aqua-twirl', elapsedSec: timeSec } : null);
+    if (wdObj) {
       const danceAvatar = isPeer
         ? getDiverAvatarAppearance(buildSquadMemberAvatar(diver, diver._squadIdx || 0))
         : getDiverAvatarAppearance(diver.avatar || null);
-      drawUnderwaterWaterDance(ctx, sx, sy, scale, timeSec, diver, danceAvatar, liveryPalette, diver.waterDance, diver.waterJiggle || null);
+      drawUnderwaterWaterDance(ctx, sx, sy, scale, timeSec, diver, danceAvatar, liveryPalette, wdObj, diver.waterJiggle || null);
       ctx.restore();
       return;
     }

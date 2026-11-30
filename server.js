@@ -336,6 +336,8 @@ function sanitizePlayerState(raw) {
     avatar: sanitizeAvatar(raw.avatar),
     mood: typeof raw.mood === 'string' ? raw.mood.replace(/[^a-z0-9-]/gi, '').slice(0, 16) : '',
     dockDance: typeof raw.dockDance === 'string' ? raw.dockDance.replace(/[^a-z0-9-]/gi, '').slice(0, 24) : '',
+    waterDanceActive: Boolean(raw.waterDanceActive),
+    waterDanceMove: typeof raw.waterDanceMove === 'string' ? raw.waterDanceMove.replace(/[^a-z0-9-]/gi, '').slice(0, 24) : '',
     alive: raw.alive !== false,
     carryingBody: Boolean(raw.carryingBody),
     rescueTargetId: typeof raw.rescueTargetId === 'string' ? raw.rescueTargetId.slice(0, 48) : '',

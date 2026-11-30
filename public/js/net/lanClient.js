@@ -41,7 +41,7 @@ const nowMs = () => (typeof performance !== 'undefined' && performance.now ? per
 let trysteroModulePromise = null;
 function loadTrystero() {
   if (!trysteroModulePromise) {
-    trysteroModulePromise = import('../vendor/trystero-nostr.min.js?v=332');
+    trysteroModulePromise = import('../vendor/trystero-nostr.min.js?v=333');
   }
   return trysteroModulePromise;
 }
@@ -1503,6 +1503,8 @@ export class LanClient {
               hasDpv: Boolean(msg.state.hasDpv),
               dpvActive: Boolean(msg.state.dpvActive),
               dpvThrusting: Boolean(msg.state.dpvThrusting),
+              waterDanceActive: Boolean(msg.state.waterDanceActive),
+              waterDanceMove: msg.state.waterDanceMove || '',
               livery: msg.state.livery || null,
               avatar: msg.state.avatar || this.room?.players?.find?.((rp) => rp.id === pid)?.avatar || null,
               targetX: msg.state.x,
@@ -1538,6 +1540,8 @@ export class LanClient {
             p.hasDpv = Boolean(msg.state.hasDpv);
             p.dpvActive = Boolean(msg.state.dpvActive);
             p.dpvThrusting = Boolean(msg.state.dpvThrusting);
+            p.waterDanceActive = Boolean(msg.state.waterDanceActive);
+            p.waterDanceMove = msg.state.waterDanceMove || '';
             if (msg.state.livery !== undefined) p.livery = msg.state.livery || null;
             if (msg.state.avatar !== undefined) p.avatar = msg.state.avatar || null;
             p.vx = msg.state.vx;

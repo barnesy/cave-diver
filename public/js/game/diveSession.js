@@ -65,6 +65,7 @@ import {
   stepWaterJigglePhysics,
 } from './renderers/waterAvatarRenderer.js';
 import { spawnHardcoreCaveEnemies, stepHardcoreCaveEnemies } from './hardcoreEnemies.js';
+import { createDuoSynergyState, stepDuoSynergy } from './duoSynergy.js';
 import {
   initStageReserves,
   startOrToggleStageEqualize,
@@ -112,6 +113,9 @@ export function triggerWaterDance(session, moveId = null) {
     wd.active = true;
     wd.elapsedSec = 0;
   } else if (!wd.active) {
+    if (session.duoSynergy?.nearbyDancingPeer?.move) {
+      wd.move = getWaterDanceMeta(session.duoSynergy.nearbyDancingPeer.move).id;
+    }
     wd.active = true;
     wd.elapsedSec = 0;
   } else {
@@ -896,9 +900,11 @@ export function createDiveSession(
     siteIndex: siteIndex !== null && siteIndex !== undefined && Number.isFinite(Number(siteIndex)) ? Number(siteIndex) : null,
     bossVeilBreadcrumb: { active: false, intensity: 0, distM: Infinity, x: 0, y: 0 },
     wingmanDraftActive: false,
-    hardcoreEnemies: spawnHardcoreCaveEnemies(level, { difficulty: cleanDiff }),
+    hardcoreEnemies: spawnHardcoreCaveEnemies(level, { difficulty: cleanDiff, siteIndex: siteIndex ?? 0 }),
     hardcoreKills: 0,
     hardcoreKillScore: 0,
+    stealthEvades: 0,
+    duoSynergy: createDuoSynergyState(),
     nearbyHostile: false,
     _hcHitIframesSec: 0,
     gearOnlyLoot: Boolean(gearOnlyLoot),
@@ -5203,6 +5209,8 @@ function stepTelemetryAndExitOutcome(session, dt, callbacks) {
         (session.gearCacheBonusScore || 0) +
         (session.chestBonusScore || 0) +
         (session.gasStrategyBonusScore || 0) +
+        (session.hardcoreKillScore || 0) +
+        (session.duoSynergy?.duoBonusScore || 0) +
         Math.round(Math.max(0, (session.rigPerf?.scoreBonusMult || 1) - 1) * 1200),
       photoBonusScore: session.camera?.photoBonusScore || 0,
       encounterBonusScore: session.encounters?.encounterBonusScore || 0,
@@ -5363,16 +5371,29 @@ export function stepDiveSession(session, thrust, dt, callbacks = {}) {
   stepWreckAndCaveInteractives(session, simDt, callbacks, ctx);
   stepHydrodynamicsAndSilt(session, thrust, simDt, callbacks, ctx);
   stepUnderwaterJuice(session, simDt);
+  const activePeers = callbacks.getPeers ? callbacks.getPeers() : [];
+  stepDuoSynergy(session, simDt, activePeers, callbacks);
   if (session.secretLair) {
+    const bossBefore = session.secretLair.boss && !session.secretLair.boss.defeated ? session.secretLair.boss.hp : null;
     stepSecretLairEncounter(
       session,
       simDt,
       {
-        peers: callbacks.getPeers ? callbacks.getPeers() : [],
+        peers: activePeers,
         isAuthority: callbacks.isBossAuthority !== undefined ? callbacks.isBossAuthority : true,
       },
       callbacks
     );
+    if (
+      bossBefore !== null &&
+      session.duoSynergy?.focusActive &&
+      session.duoSynergy.focusKind === 'boss' &&
+      session.secretLair.boss &&
+      session.secretLair.boss.hp < bossBefore
+    ) {
+      const bonusDmg = Math.round((bossBefore - session.secretLair.boss.hp) * 0.2);
+      if (bonusDmg > 0) session.secretLair.boss.hp = Math.max(1, session.secretLair.boss.hp - bonusDmg);
+    }
   }
   const hcRes = stepHardcoreCaveEnemies(session, simDt, callbacks);
   session.nearbyHostile = Boolean(hcRes.nearbyHostile || (session.secretLair?.combatMode && !session.secretLair?.bossDefeated));
