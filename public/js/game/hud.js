@@ -3,6 +3,7 @@ import { getAscentConfig } from '../levels/index.js';
 import { EXPLORE_GRID_CELL_M } from './scoring.js';
 import { formatClock } from '../util/common.js';
 import { computeDrillPaceStatus } from './rescueDrills.js';
+import { formatUnifiedAlertLabel, formatBuddyGasReadout } from '../ui/hudUnifiedAir.js';
 
 const GAS_HOTKEY_LABELS = { EAN32: '1', TMX1455: '2', O2: '3' };
 
@@ -1511,6 +1512,7 @@ export class DiveComputerHUD {
     gearOnlyLoot = false,
     autoRegulateGas = false,
     steadyLungsTimer = 0,
+    stealthStatus = null,
     chestFoundCount = 0,
     chestTotalCount = 0,
     timeSec = 0,
@@ -1832,12 +1834,17 @@ export class DiveComputerHUD {
       setText(this.elAlerts, `⚠ SWITCH → ${(mixMap[recGasId] || GAS_MIXES[recGasId]).name}`);
       setClass(this.elAlerts, 'dc-alerts warn');
     } else {
-      setText(this.elAlerts, `✓ ${(mixMap[diveState.activeGasId] || GAS_MIXES[diveState.activeGasId]).name} · NOMINAL`);
-      setClass(this.elAlerts, 'dc-alerts ok nominal');
+      const alertInfo = formatUnifiedAlertLabel({
+        autoRegulateGas,
+        stealthStatus,
+        mixName: (mixMap[diveState.activeGasId] || GAS_MIXES[diveState.activeGasId]).name,
+      });
+      setText(this.elAlerts, alertInfo.text);
+      setClass(this.elAlerts, alertInfo.cls === 'dc-alerts ok nominal' ? 'dc-alerts ok nominal' : alertInfo.cls);
     }
 
     // Concise Objective Tracker
-    const recName = (mixMap[recGasId] || GAS_MIXES[recGasId]).name;
+    const recName = autoRegulateGas ? 'AIR' : (mixMap[recGasId] || GAS_MIXES[recGasId]).name;
     const gasBadgeCls = recGasId === diveState.activeGasId ? 'obj-gas ok' : 'obj-gas switch';
     const gasBadgeTxt = recGasId === diveState.activeGasId ? `✓ ${recName}` : `→ ${recName}`;
 
@@ -2067,7 +2074,7 @@ export class DiveComputerHUD {
         setClass(ui.condEl, sevCls ? `mate-cond ${sevCls}` : 'mate-cond');
         setText(ui.condEl, cond);
         setText(ui.posEl, `${(p.depthM ?? 0).toFixed(1)}m · ${Math.round(dist)}m away`);
-        setText(ui.gasEl, `${mateMix?.name || p.gasId || 'EAN32'} ${bar}b`);
+        setText(ui.gasEl, formatBuddyGasReadout(bar, mateMix?.name || p.gasId || 'EAN32', autoRegulateGas));
         setStyleProp(ui.gasFill, 'width', `${gasPct}%`);
         setStyleProp(ui.gasFill, 'background', gasColor);
         setStyleProp(ui.stressFill, 'width', `${stress}%`);

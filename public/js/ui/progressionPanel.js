@@ -68,6 +68,23 @@ export function computeProgressionSnapshot({
   }
 
   const bossRumor = getNextDocksideBossRumor(logbook, levels);
+  let nextSite = null;
+  if (Array.isArray(levels) && level?.id && idx >= 0 && idx + 1 < levels.length) {
+    const nextLvl = levels[idx + 1];
+    if (nextLvl?.id) {
+      const nextRec = computeSiteGearPowerRecommendation(nextLvl, idx + 1);
+      nextSite = {
+        index: idx + 1,
+        levelNum: idx + 2,
+        id: nextLvl.id,
+        name: nextLvl.name || `Level ${idx + 2}`,
+        maxDepthM: nextRec.maxDepthM,
+        tierLabel: nextRec.tierLabel,
+        tierIcon: nextRec.tierIcon,
+        recommendedPower: nextRec.recommendedPower,
+      };
+    }
+  }
 
   return {
     rank,
@@ -79,6 +96,7 @@ export function computeProgressionSnapshot({
     readinessLabel,
     readinessTone,
     bossRumor,
+    nextSite,
   };
 }
 
@@ -93,9 +111,11 @@ export function renderProgressionReadinessStrip({
   prevRank = null,
   stealthEvades = 0,
   duoBonusScore = 0,
+  success = false,
+  onDiveNextSite = null,
 } = {}) {
   const snap = computeProgressionSnapshot({ logbook, level, levels, rigPerf, livery });
-  const { rank, siteRec, rigPower, readinessLabel, readinessTone, bossRumor } = snap;
+  const { rank, siteRec, rigPower, readinessLabel, readinessTone, bossRumor, nextSite } = snap;
 
   if (hostEl) {
     const nextText = rank.nextRank
@@ -133,6 +153,16 @@ export function renderProgressionReadinessStrip({
     const rumorHtml = bossRumor
       ? `<div class="rrs-rumor">${escapeHtml(bossRumor.hint)}</div>`
       : '';
+    const nextSiteHtml =
+      success && nextSite
+        ? `<div class="rrs-next-site-card">` +
+            `<div class="rrs-next-site-info">` +
+              `<strong>🔓 Next Expedition Ready · L${nextSite.levelNum}: ${escapeHtml(nextSite.name)}</strong>` +
+              `<small>${nextSite.tierIcon} ${escapeHtml(nextSite.tierLabel)} · ${nextSite.maxDepthM}m · Rec PWR ${nextSite.recommendedPower}</small>` +
+            `</div>` +
+            `<button type="button" id="btn-rrs-next-site" class="rrs-next-site-btn">🤿 Dive L${nextSite.levelNum} →</button>` +
+          `</div>`
+        : '';
     debriefEl.innerHTML =
       `<div class="rrs-debrief-head ${rankedUp ? 'ranked-up' : ''}">` +
         `<span class="rrs-rank-badge">${rank.icon} ${rankedUp ? 'RANK UP! ' : ''}Rank ${rank.rank} · ${escapeHtml(rank.title)}</span>` +
@@ -143,7 +173,11 @@ export function renderProgressionReadinessStrip({
         `<div class="rrs-bar-track"><div class="rrs-bar-fill" style="width:${rank.progressPct}%"></div></div>` +
         `<span class="rrs-next-label">${nextText}</span>` +
       `</div>` +
+      nextSiteHtml +
       rumorHtml;
+    if (success && nextSite && typeof onDiveNextSite === 'function') {
+      debriefEl.querySelector('#btn-rrs-next-site')?.addEventListener('click', () => onDiveNextSite(nextSite));
+    }
     debriefEl.hidden = false;
   }
 

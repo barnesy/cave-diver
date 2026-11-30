@@ -220,6 +220,7 @@ export function spawnHardcoreCaveEnemies(level, { difficulty = 'standard', siteI
     if (Math.hypot(mx - exitX, my - exitY) < 12.0) continue;
     if (veilPt && Math.hypot(mx - veilPt.x, my - veilPt.y) < 14.5) continue;
     if (Array.isArray(level.caveCurrents) && level.caveCurrents.some((c) => Math.hypot(mx - c.x, my - c.y) < (c.radius || 5) + 4.5)) continue;
+    if (Array.isArray(level.snagZones) && level.snagZones.some((z) => Math.hypot(mx - z.x, my - z.y) < (z.radius || 4) + 5.0)) continue;
     if (evaluateCaveSDF(level, mx, my) < -0.95) {
       candidates.push({ x: mx, y: my, segIdx: i, sort: rng() });
     }
@@ -266,6 +267,7 @@ export function spawnHardcoreCaveEnemies(level, { difficulty = 'standard', siteI
       hitFlashSec: 0,
       phase: rng() * Math.PI * 2,
       lastDetectR: spec.detectRange,
+      suspicion: 0,
       stealthPassedClose: false,
       stealthEvaded: false,
       stealthHinted: false,
@@ -293,8 +295,14 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
   let aliveCount = 0;
   let defeatedDelta = 0;
   let stealthEvadedDelta = 0;
+  let highestSuspicion = 0;
+  let anyAlerted = false;
+  let nearbyThreat = false;
   const threatSenseR = session.rankProfile?.perks?.threatSenseRangeM || 12;
   const rankSpearMult = session.rankProfile?.perks?.spearDamageMult || 1.0;
+  const diverTorchOff = diver?.torchOn === false;
+  const diverSpeed = Math.hypot(diver?.vx || 0, diver?.vy || 0);
+  const diverCalmTrim = diverSpeed < 1.35 && !diver?.dpvThrusting;
 
   for (let i = 0; i < list.length; i++) {
     const en = list[i];
@@ -364,24 +372,44 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
     }
     if (!en.alive) continue;
 
-    // 2. Stealth-aware Detection & Patrol / Telegraph / Lunge AI
+    // 2. Stealth 2.0: 2-Stage Awareness (? Suspicious -> ! Alerted) & Patrol / Telegraph / Lunge AI
     const dx = diver.x - en.x;
     const dy = diver.y - en.y;
     const distToDiver = Math.hypot(dx, dy);
     const aggroR = computeEnemyDetectionRadius(en, diver, session.rigPerf, session.difficulty || 'standard');
     en.lastDetectR = aggroR;
+    if (!Number.isFinite(en.suspicion)) en.suspicion = en.alerted ? 1 : 0;
 
-    if (distToDiver <= threatSenseR && diver.y > 1.8 && diveState?.alive !== false) {
+    const submergedAlive = diver.y > 1.8 && diveState?.alive !== false;
+    if (submergedAlive && distToDiver <= Math.max(threatSenseR, aggroR + 4.5)) {
+      nearbyThreat = true;
       if (en.alerted || distToDiver <= aggroR + 2.2) nearbyHostile = true;
     }
 
-    if (distToDiver <= aggroR && diver.y > 1.8 && diveState?.alive !== false) {
+    if (submergedAlive && distToDiver <= Math.max(2.6, en.radius + 1.55)) {
+      en.suspicion = 1;
       en.alerted = true;
       nearbyHostile = true;
-    } else if (distToDiver > aggroR * 1.45) {
-      en.alerted = false;
-      en.state = 'patrol';
+    } else if (submergedAlive && distToDiver <= aggroR) {
+      const fillRate = diverTorchOff && diverCalmTrim ? 0.65 : 1.55;
+      en.suspicion = Math.min(1, en.suspicion + dt * fillRate);
+      if (en.suspicion >= 1) {
+        en.alerted = true;
+      }
+      nearbyHostile = true;
+    } else if (submergedAlive && !diverTorchOff && distToDiver <= aggroR * 1.28) {
+      // Outer torch-beam curiosity envelope: builds ? suspicion gently up to 0.78 as a clear warning!
+      en.suspicion = Math.min(0.78, en.suspicion + dt * 0.48);
+    } else {
+      const coolRate = diverTorchOff && diverCalmTrim ? 0.85 : 0.48;
+      en.suspicion = Math.max(0, en.suspicion - dt * coolRate);
+      if (distToDiver > aggroR * 1.45 && en.suspicion <= 0.15) {
+        en.alerted = false;
+        en.state = 'patrol';
+      }
     }
+    if (en.alerted) anyAlerted = true;
+    if (en.suspicion > highestSuspicion) highestSuspicion = en.suspicion;
 
     // Stealth Evade tracking: pass calmly near a stealth-avoidable enemy without alerting it -> +75 pts!
     if (!en.alerted && !en.stealthEvaded && diver.y > 2.0 && diveState?.alive !== false) {
@@ -496,7 +524,13 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
     }
   }
 
-  return { nearbyHostile, aliveCount, defeatedDelta, stealthEvadedDelta };
+  session.stealthStatus = {
+    shadowGlide: Boolean(diverTorchOff && diverCalmTrim && nearbyThreat && !anyAlerted && (diver?.y || 0) > 2.0),
+    highestSuspicion: Math.round(highestSuspicion * 100) / 100,
+    anyAlerted,
+    nearbyThreat,
+  };
+  return { nearbyHostile, aliveCount, defeatedDelta, stealthEvadedDelta, stealthStatus: session.stealthStatus };
 }
 
 /**
@@ -642,6 +676,29 @@ export function drawHardcoreCaveEnemies(ctx, enemies, visX0, visX1, visY0, visY1
       ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
       ctx.fillStyle = '#fb7185';
       ctx.fillRect(bx, by, bw * Math.max(0, en.hp / Math.max(1, en.maxHp)), bh);
+    }
+
+    // Stealth 2.0: 2-stage floating awareness badge (? suspicious fill -> ! alerted)
+    const susp = Number(en.suspicion) || 0;
+    if (en.alerted || susp > 0.12) {
+      const badgeY = sy - r * 1.35 - (en.hp < en.maxHp ? 18 : 10);
+      const br = Math.max(9, Math.min(13, scale * 0.34));
+      ctx.save();
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+      ctx.beginPath();
+      ctx.arc(sx, badgeY, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = en.alerted ? '#fb7185' : '#fbbf24';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(sx, badgeY, br, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * (en.alerted ? 1 : Math.min(1, susp)));
+      ctx.stroke();
+      ctx.fillStyle = en.alerted ? '#fecdd3' : '#fde68a';
+      ctx.font = `900 ${Math.round(br * 1.25)}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(en.alerted ? '!' : '?', sx, badgeY + 0.5);
+      ctx.restore();
     }
   }
   ctx.restore();

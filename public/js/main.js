@@ -29,7 +29,9 @@ import { renderDebriefDepthChart } from './ui/debriefChart.js';
 import { createReplayTheaterController } from './ui/replayController.js';
 import { createGasPlannerController } from './ui/gasPlannerController.js';
 import { createLeaderboardController } from './ui/leaderboardController.js';
-import { createSiteBrowserController, retriggerAnim } from './ui/siteBrowserController.js'; import { renderProgressionReadinessStrip } from './ui/progressionPanel.js';
+import { createSiteBrowserController, retriggerAnim } from './ui/siteBrowserController.js';
+import { renderProgressionReadinessStrip } from './ui/progressionPanel.js';
+import { syncTechGearHudView } from './ui/hudUnifiedAir.js';
 import { createLiveryWorkshopController } from './ui/liveryWorkshopController.js';
 import { createLogbookModalController } from './ui/logbookModalController.js';
 import { createSandboxAndProceduralController } from './ui/sandboxAndProceduralController.js';
@@ -596,7 +598,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=333',
+  mapRasterUrl: './assets/map-expedition.jpg?v=334',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -1746,6 +1748,7 @@ const btnKitSonar = document.getElementById('btn-kit-sonar');
 const btnKitDpv = document.getElementById('btn-kit-dpv');
 const btnKitCamera = document.getElementById('btn-kit-camera');
 const btnKitTorch = document.getElementById('btn-kit-torch');
+const btnHudTorch = document.getElementById('btn-hud-torch');
 
 btnHudSonar?.addEventListener('click', (e) => {
   e.stopPropagation();
@@ -1770,9 +1773,8 @@ btnKitCamera?.addEventListener('click', (e) => {
   if (typeof setKitPopoverOpen === 'function') setKitPopoverOpen(false);
   handleCameraSnap();
 });
-btnKitTorch?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (typeof setKitPopoverOpen === 'function') setKitPopoverOpen(false);
+function togglePrimaryTorchAction(closeKit = false) {
+  if (closeKit && typeof setKitPopoverOpen === 'function') setKitPopoverOpen(false);
   if (!session?.diver) return;
   if (session.drills?.active?.kind === 'torch-fail') {
     resolveEmergencyDrill(session, 'torch-fail', sessionStepCallbacks);
@@ -1781,6 +1783,14 @@ btnKitTorch?.addEventListener('click', (e) => {
   session.diver.torchOn = !session.diver.torchOn;
   lastGearHudKey = '';
   syncTechGearHud(session);
+}
+btnKitTorch?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  togglePrimaryTorchAction(true);
+});
+btnHudTorch?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  togglePrimaryTorchAction(false);
 });
 
 function handleDeploySmb() {
@@ -1836,137 +1846,27 @@ function handleStageDrop() {
 }
 
 function syncTechGearHud(sess) {
-  if (!hudGearDockEl) return;
-  if (!sess) {
-    if (lastGearHudKey !== 'none') {
-      lastGearHudKey = 'none';
-      hudGearDockEl.hidden = true;
-    }
-    return;
-  }
-  const hasSonar = Boolean(sess.sonar?.equipped);
-  const hasDpv = Boolean(sess.dpv?.equipped);
-  const hasCcr = Boolean(sess.gear?.ccr);
-  const drillsOn = Boolean(sess.drills?.enabled || sess.drills?.active);
-  const activeDrillKind = sess.drills?.active?.kind || '';
-  const drillsDone = sess.drills?.completedCount || 0;
-  const staged = Boolean(sess.spareStageDropped);
-  const activeGasBar = Math.round(sess.diveState?.tanks?.[sess.diveState?.activeGasId]?.bar ?? 0);
-  const canStage = !staged && activeGasBar >= 75 && (sess.diver?.y || 0) >= 1.2;
-  const cdSec = Math.ceil(sess.sonar?.cooldownSec || 0);
-  const dpvPct = Math.round(sess.dpv?.batteryPct ?? 100);
-  const dpvOn = Boolean(sess.dpv?.active);
-  const ccrPct = Math.round(sess.diveState?.ccrScrubberPct ?? 100);
-  const lbActive = Boolean(sess.salvage?.liftBagActive);
-  const trimStatus = sess.salvage?.status || 'neutral';
-  const trimLabel = sess.salvage?.label || '';
-  const payloadKg = Math.round(sess.salvage?.payloadKg || 0);
-  const torchOn = sess.diver?.torchOn !== false;
-  const nearSiltyFloor = Boolean(sess.diver?.nearSiltyFloor);
-  const kickStyle = sess.diver?.kickStyle || 'glide';
-  const hasSpear = Boolean(sess.alwaysHarpoon || (sess.secretLair?.combatMode && sess.secretLair?.weaponEquipped && !sess.secretLair?.bossDefeated));
-  const spearArmed = Boolean(sess.secretLair?.weaponEquipped && (sess.secretLair?.harpoonArmed || (sess.secretLair?.combatMode && !sess.secretLair?.bossDefeated)));
-  const hostileNear = Boolean(sess.nearbyHostile && !spearArmed);
-  const spearCharging = Boolean(sess.secretLair?.charging);
-  const spearCool = (sess.secretLair?.reloadSec || 0) > 0.05;
-  const key = `drl:${drillsOn}:${activeDrillKind}:${drillsDone}|stg:${staged}:${canStage}|lb:${lbActive}:${trimStatus}:${payloadKg}|${hasSonar}:${cdSec}|${hasDpv}:${dpvOn}:${dpvPct}|${hasCcr}:${ccrPct}|t:${torchOn}|fk:${nearSiltyFloor ? kickStyle : ''}|sp:${hasSpear}:${spearArmed}:${hostileNear}:${spearCharging}:${spearCool}`;
-  if (key === lastGearHudKey) return;
-  lastGearHudKey = key;
-  hudGearDockEl.hidden = false;
-
-  if (hudDrillPill) {
-    hudDrillPill.hidden = !drillsOn;
-    if (drillsOn) {
-      if (activeDrillKind === 'mask-flood') {
-        hudDrillPill.textContent = '🫧 MASK FLOOD [E]';
-        hudDrillPill.className = 'gear-hud-pill drill status-strip-pill alert';
-      } else if (activeDrillKind === 'torch-fail') {
-        hudDrillPill.textContent = '🔦 LIGHT FAIL [L]';
-        hudDrillPill.className = 'gear-hud-pill drill status-strip-pill alert';
-      } else if (activeDrillKind === 'free-flow') {
-        hudDrillPill.textContent = '🔧 FREE-FLOW [E]';
-        hudDrillPill.className = 'gear-hud-pill drill status-strip-pill alert';
-      } else {
-        hudDrillPill.textContent = drillsDone > 0 ? `⚡ DRILLS · ${drillsDone}✓` : '⚡ DRILLS';
-        hudDrillPill.className = 'gear-hud-pill drill status-strip-pill';
-      }
-    }
-  }
-  if (hudTrimPill) {
-    if (trimLabel) {
-      hudTrimPill.hidden = false;
-      hudTrimPill.textContent = trimLabel;
-      const trimCls = lbActive && trimStatus === 'neutral' ? 'liftbag-ok' : trimStatus;
-      hudTrimPill.className = `gear-hud-pill trim status-strip-pill ${trimCls}`;
-    } else if (nearSiltyFloor && kickStyle === 'flutter') {
-      hudTrimPill.hidden = false;
-      hudTrimPill.textContent = '⚠️ FLOOR WASH · HOLD SHIFT (FROG-KICK)';
-      hudTrimPill.className = 'gear-hud-pill trim status-strip-pill heavy';
-    } else if (nearSiltyFloor && kickStyle === 'frog') {
-      hudTrimPill.hidden = false;
-      hudTrimPill.textContent = '🐸 FROG-KICK TRIM · CLEAN';
-      hudTrimPill.className = 'gear-hud-pill trim status-strip-pill liftbag-ok';
-    } else {
-      hudTrimPill.hidden = true;
-    }
-  }
-  if (btnHudSpear) {
-    btnHudSpear.hidden = !hasSpear;
-    screenHud?.classList.toggle('harpoon-armed', spearArmed);
-    if (hasSpear) {
-      btnHudSpear.innerHTML = spearCharging ? '🔱 CHARGING...' : spearArmed ? '🔱 ARMED <span class="kbd-hint">[F]</span>' : '🔱 HARPOON <span class="kbd-hint">[F]</span>';
-      btnHudSpear.className = `gear-hud-btn spear${spearArmed ? ' armed' : ''}${hostileNear ? ' enemy-alert' : ''}${spearCharging ? ' charging' : spearCool ? ' cooling' : ''}`;
-    }
-  }
-  if (btnHudSonar) {
-    btnHudSonar.hidden = false;
-    btnHudSonar.innerHTML = cdSec > 0
-      ? `📡 ${cdSec}s`
-      : '📡 SONAR <span class="kbd-hint">[Q]</span>';
-    btnHudSonar.className = `gear-hud-btn sonar ${cdSec > 0 ? 'cooling' : 'ready'}`;
-  }
-  if (hudSonarRangeEl) {
-    const baseR = hasSonar || session?.rigPerf?.passiveSonar ? 28 : 16;
-    const effR = Math.round(baseR * (session?.crewRole?.sonarRangeMult || 1) * (session?.rigPerf?.sonarRangeMult || 1));
-    hudSonarRangeEl.textContent = session?.rigPerf?.passiveSonar ? `AUTO ${effR}M` : `${effR}M`;
-  }
-  if (btnSonarOverlayPingEl) {
-    btnSonarOverlayPingEl.textContent = cdSec > 0 ? `${cdSec}s` : 'PING';
-    btnSonarOverlayPingEl.classList.toggle('cooling', cdSec > 0);
-  }
-  if (btnKitSonar) {
-    btnKitSonar.hidden = false;
-    btnKitSonar.innerHTML = `<span class="kit-item-label">${cdSec > 0 ? `📡 Sonar (${cdSec}s)` : '📡 Sonar'}</span><span class="kbd-hint kit-kbd">Q</span>`;
-    btnKitSonar.className = `kit-item sonar${cdSec > 0 ? ' low' : ''}`;
-  }
-  if (btnHudDpv) {
-    btnHudDpv.hidden = !hasDpv;
-    if (hasDpv) {
-      btnHudDpv.textContent = dpvPct <= 0 ? '🔋 SCOOTER 0%' : dpvOn ? `🛴 SCOOTER ON · ${dpvPct}%` : `🛴 SCOOTER ${dpvPct}%`;
-      btnHudDpv.className = `gear-hud-btn dpv ${dpvPct <= 0 ? 'empty' : dpvOn ? 'active' : ''}`;
-    }
-  }
-  if (btnKitDpv) {
-    btnKitDpv.hidden = !hasDpv;
-    if (hasDpv) {
-      btnKitDpv.innerHTML = `<span class="kit-item-label">${dpvPct <= 0 ? '🔋 Scooter 0%' : dpvOn ? `🛴 Scooter ON · ${dpvPct}%` : `🛴 Scooter ${dpvPct}%`}</span><span class="kbd-hint kit-kbd">V</span>`;
-      btnKitDpv.className = `kit-item dpv${dpvPct <= 0 ? ' low' : dpvOn ? ' active' : ''}`;
-    }
-  }
-  if (btnKitTorch) {
-    btnKitTorch.innerHTML = `<span class="kit-item-label">${torchOn ? '🔦 Torch: On' : '🔦 Torch: Off'}</span><span class="kbd-hint kit-kbd">L</span>`;
-    btnKitTorch.className = `kit-item torch${torchOn ? ' active' : ''}`;
-  }
-  if (hudCcrPill) {
-    hudCcrPill.hidden = !hasCcr;
-    if (hasCcr) {
-      hudCcrPill.textContent = ccrPct <= 0 ? '🫁 CCR BAILOUT' : `🫁 CCR ${ccrPct}%`;
-      hudCcrPill.className = `gear-hud-pill ccr status-strip-pill ${ccrPct < 20 ? 'low' : ''}`;
-    }
-  }
-  if (typeof btnHudGearMoreEl !== 'undefined' && btnHudGearMoreEl) {
-    btnHudGearMoreEl.classList.toggle('has-active', Boolean(staged || lbActive || dpvOn || shearwaterOpen || signalWheelOpen));
-  }
+  lastGearHudKey = syncTechGearHudView(
+    sess,
+    {
+      hudGearDockEl,
+      hudDrillPill,
+      hudTrimPill,
+      btnHudSpear,
+      btnHudTorch,
+      btnHudSonar,
+      hudSonarRangeEl,
+      btnSonarOverlayPingEl,
+      btnKitSonar,
+      btnHudDpv,
+      btnKitDpv,
+      btnKitTorch,
+      hudCcrPill,
+      btnHudGearMoreEl: typeof btnHudGearMoreEl !== 'undefined' ? btnHudGearMoreEl : null,
+      screenHud,
+    },
+    { lastGearHudKey, shearwaterOpen, signalWheelOpen }
+  );
 }
 
 // Difficulty Realism Mode (Guided / Standard Tech / Hardcore), PB Ghost Replay & First-Dive Guide
@@ -3192,7 +3092,20 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
       debriefBossBannerEl.innerHTML = '';
     }
   }
-  audio.stopBossMusic?.(); renderProgressionReadinessStrip({ logbook: loadCareerLogbook(), level, levels: LEVELS, rigPerf: session.rigPerf || null, livery: liveryWorkshop?.getActiveRigLivery?.() || null, debriefEl: document.getElementById('debrief-rank-strip'), prevRank: session.rankProfile?.rank || 1, stealthEvades: session.stealthEvades || 0, duoBonusScore: session.duoSynergy?.duoBonusScore || 0 });
+  audio.stopBossMusic?.();
+  renderProgressionReadinessStrip({
+    logbook: loadCareerLogbook(),
+    level,
+    levels: LEVELS,
+    rigPerf: session.rigPerf || null,
+    livery: liveryWorkshop?.getActiveRigLivery?.() || null,
+    debriefEl: document.getElementById('debrief-rank-strip'),
+    prevRank: session.rankProfile?.rank || 1,
+    stealthEvades: session.stealthEvades || 0,
+    duoBonusScore: session.duoSynergy?.duoBonusScore || 0,
+    success,
+    onDiveNextSite: () => btnNextLevel?.click(),
+  });
   victoryPhotoCtrl.showVictoryPhoto({ success, level, score: teamSummary.teamScore, grade: teamSummary.teamRank?.grade || 'S', diverName: diver.name || playerNameInput?.value.trim() || 'You', livery: diver.livery || liveryWorkshop?.getActiveRigLivery?.() || null, squad: [...(session.aiSquad || []), ...(isMultiplayer ? lan.getPeers() : [])], boss: session.secretLair?.bossDefeated ? session.secretLair?.spec?.boss : null, lootCount: diveState.collectiblesFound || 0, totalCollectibles: level.collectibles?.length || 0, collectedItems: (level.collectibles || []).filter((c) => session.collectedIds?.has(c.id)).slice(0, 6), maxDepthM: diveState.maxDepthM || 0, diveTimeSec: diveState.diveTimeSec || 0, exploredPct: localSummary.exploredPct || 0, bodyRecovered: Boolean(session.bodyRecovered), blackBoxRecovered: Boolean(session.blackBox?.recovered), hatchesOpened: session.openedHatchIds?.size || 0, photosTaken: session.camera?.photos?.length || 0, techGear: session.gear || null, smbDeployed: Boolean(session.smbDeployed), weatherId: session.weather?.id || '', skyBackdropImg: renderer?.skyBackdropImg || null });
   const runChallengeCfg = {
     siteId: level.id,
@@ -6896,7 +6809,9 @@ function stepSimulation(dt) {
     endedState: session.endedState || '',
     spectatingPeer: Boolean(spectatingPeer),
     gearOnlyLoot: Boolean(session.gearOnlyLoot),
-    autoRegulateGas: Boolean(session.autoRegulateGas), steadyLungsTimer: session.steadyLungsTimer || 0,
+    autoRegulateGas: Boolean(session.autoRegulateGas),
+    steadyLungsTimer: session.steadyLungsTimer || 0,
+    stealthStatus: session.stealthStatus || null,
     chestFoundCount: (session.treasureChests || []).filter((c) => c.opened).length + (session.worldGearCaches || []).filter((c) => c.opened).length,
     chestTotalCount: (session.treasureChests || []).length + (session.worldGearCaches || []).length,
     timeSec: session.simTimeSec,

@@ -16428,3 +16428,78 @@ test('v333 All-Level Stealth Enemies, Clean Air Depth Zones, Duo Synergy & Rank 
   const mainSrc = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
   assert.ok(mainSrc.split('\n').length < 7500, `main.js must stay < 7,500 lines (got ${mainSrc.split('\n').length})`);
 });
+
+test('v334 Stealth 2.0 (? -> ! Awareness & Shadow Glide), Unified-Air Polish, Mobile Torch & Debrief Next-Site', async () => {
+  const fs = await import('node:fs');
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { createDiveSession } = await import('../public/js/game/diveSession.js');
+  const { stepHardcoreCaveEnemies, drawHardcoreCaveEnemies } = await import('../public/js/game/hardcoreEnemies.js');
+  const {
+    formatUnifiedAirSubtitle,
+    formatUnifiedAlertLabel,
+    formatBuddyGasReadout,
+  } = await import('../public/js/ui/hudUnifiedAir.js');
+  const { computeProgressionSnapshot } = await import('../public/js/ui/progressionPanel.js');
+
+  // 1. Stealth 2.0: 2-stage ? suspicion builds smoothly in outer torch envelope and cools down when cutting light!
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true });
+  const en = sess.hardcoreEnemies[0];
+  en.x = 60;
+  en.y = 26;
+  en.homeX = 60;
+  en.homeY = 26;
+  en.alerted = false;
+  en.suspicion = 0;
+  en.state = 'patrol';
+  sess.diver.torchOn = true;
+  sess.diver.vx = 1.6;
+  sess.diver.vy = 0;
+  // Place inside outer torch curiosity envelope (between detectR and detectR * 1.28)
+  sess.diver.x = en.x - 13.0;
+  sess.diver.y = en.y;
+  stepHardcoreCaveEnemies(sess, 0.7);
+  assert.ok(en.suspicion > 0.2 && en.suspicion < 1.0, `Expected partial ? suspicion (got ${en.suspicion})`);
+  assert.equal(en.alerted, false, 'Outer torch curiosity must warn with ? before full ! alert');
+
+  // Cut torch [L] + calm trim -> enters SHADOW GLIDE and suspicion drains back down!
+  const peakSusp = en.suspicion;
+  sess.diver.torchOn = false;
+  sess.diver.vx = 0.2;
+  sess.diver.x = en.x - 8.5;
+  stepHardcoreCaveEnemies(sess, 0.5);
+  assert.ok(en.suspicion < peakSusp, 'Cutting torch + calm trim must cool suspicion down');
+  assert.equal(sess.stealthStatus?.shadowGlide, true, 'Dark calm diver near unalerted fauna must show SHADOW GLIDE');
+
+  // Smoke-test Stealth 2.0 ? / ! awareness badge renderer
+  const mockCtx = {
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {},
+    arc() {}, ellipse() {}, fill() {}, stroke() {}, fillRect() {}, fillText() {}, setLineDash() {},
+  };
+  en.suspicion = 0.6;
+  drawHardcoreCaveEnemies(mockCtx, [en], 0, 120, 0, 60, (x) => x, (y) => y, 20, 1.0);
+
+  // 2. Unified-Air Polish: zero legacy EAN32 / 3-Gas Trimix leaks across loader, alerts & co-op buddy readout
+  assert.equal(formatUnifiedAirSubtitle('Max Depth 50m · 3-Gas Trimix Traverse'), 'Max Depth 50m · Cave Traverse');
+  assert.equal(formatBuddyGasReadout(198, 'EAN32', true), 'AIR 198b');
+  assert.equal(formatBuddyGasReadout(198, 'EAN32', false), 'EAN32 198b');
+  assert.equal(formatUnifiedAlertLabel({ autoRegulateGas: true, mixName: 'EAN32' }).text, '✓ AIR · NOMINAL');
+  assert.ok(
+    formatUnifiedAlertLabel({ autoRegulateGas: true, stealthStatus: { shadowGlide: true } }).text.includes('SHADOW GLIDE')
+  );
+  assert.ok(
+    formatUnifiedAlertLabel({ autoRegulateGas: true, stealthStatus: { highestSuspicion: 0.5 } }).text.includes('SUSPICIOUS')
+  );
+
+  // 3. Mobile Quick-Torch button present on action dock + Debrief Next-Site card + main.js headroom restored!
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="btn-hud-torch"'), 'Bottom action dock must expose quick-access #btn-hud-torch for mobile & desktop stealth');
+  assert.ok(html.includes('>AIR · NOMINAL<'), 'Initial HUD alerts pill must read AIR · NOMINAL');
+
+  const snap = computeProgressionSnapshot({ logbook: { cleared: { [LEVELS[0].id]: { score: 1800 } } }, level: LEVELS[0], levels: LEVELS });
+  assert.equal(snap.nextSite?.id, LEVELS[1].id, 'Debrief snapshot must resolve Next Expedition Site (L2)');
+  assert.equal(snap.nextSite?.levelNum, 2);
+
+  const mainLines = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8').split('\n').length;
+  assert.ok(mainLines < 7450, `Extracting syncTechGearHudView must keep main.js well below 7,450 lines (got ${mainLines})`);
+});

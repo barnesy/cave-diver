@@ -14,6 +14,7 @@ import {
   computeSiteGearPowerRecommendation,
 } from '../game/levelProgression.js';
 import { renderProgressionReadinessStrip } from './progressionPanel.js';
+import { formatUnifiedAirSubtitle } from './hudUnifiedAir.js';
 
 export const SITE_COORDS_BY_ID = new Map(CAMPAIGN_PLAN.map((s) => [s.id, s]));
 
@@ -509,7 +510,7 @@ export function createSiteBrowserController({
       if (animate) retriggerAnim(menuDesc, 'anim-telemetry-swap');
     }
     if (loaderTitle) loaderTitle.textContent = level.name;
-    if (loaderMetaSpan && level.subtitle) loaderMetaSpan.textContent = level.subtitle;
+    if (loaderMetaSpan && level.subtitle) loaderMetaSpan.textContent = formatUnifiedAirSubtitle(level.subtitle, level);
     renderLevelCards();
     if (animate) {
       retriggerAnim(siteMapRegionBadgeEl, 'anim-badge-lock');
