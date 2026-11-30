@@ -276,6 +276,14 @@ function makeStalactites(specs = []) {
   }));
 }
 
+function _stepOpenWaterSpears(lair, level, dt) {
+  for (let i = (lair?.spears?.length || 0) - 1; i >= 0; i--) {
+    const sp = lair.spears[i]; sp.prevX = sp.x; sp.prevY = sp.y; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.life = (sp.life ?? 1.4) - dt;
+    const hit = level && evaluateCaveSDF(level, sp.x, sp.y) >= -0.08;
+    if (hit || sp.life <= 0 || sp.y <= 0.1) { if (hit) addSparkBurst(lair, sp.x, sp.y, sp.isHyper ? '#fde047' : '#38bdf8', sp.isHyper ? 8 : 5, '', false); lair.spears.splice(i, 1); }
+  }
+}
+
 export function createSecretLairState(level, { humanDivers = 1, aiWingmen = 0 } = {}) {
   const spec = getSecretLairForLevel(level?.id);
   if (!spec) return null;
@@ -937,7 +945,8 @@ export function fireSpeargun(
   const homingLv = mods.homing || 0;
 
   if (isLocal) {
-    if (!lair.weaponEquipped || !lair.combatMode || lair.bossDefeated) return { ok: false, reason: 'no-weapon' };
+    if (!lair.weaponEquipped) return { ok: false, reason: 'no-weapon' };
+    if (!lair.harpoonAlwaysReady && (!lair.combatMode || lair.bossDefeated)) return { ok: false, reason: 'no-weapon' };
     const activeCd = isTap ? lair.tapCooldownSec : lair.reloadSec;
     if (activeCd > 0.015) return { ok: false, reason: 'reloading' };
     const cdMult = (rapidLv >= 2 ? 0.64 : rapidLv === 1 ? 0.78 : 1.0) * (session.rigPerf?.spearFireRateMult || 1.0);
@@ -1691,6 +1700,8 @@ export function stepSecretLairEncounter(session, dt, { peers = [], isAuthority =
     if (sw.life <= 0) lair.shockwaves.splice(i, 1);
   }
 
+  if (lair.isOpenWaterHarpoon) { _stepOpenWaterSpears(lair, level, dt); _stepSparks(lair, dt); return; }
+
   // 1. Sealed False Limestone Tight-Squeeze Barrier (planar seal + radial push + failsafe!)
   if (!lair.veilBreached) {
     const v = lair.spec.veil;
@@ -1724,6 +1735,7 @@ export function stepSecretLairEncounter(session, dt, { peers = [], isAuthority =
           diver.vy -= ny * vn;
         }
       }
+      if (lair.harpoonAlwaysReady) _stepOpenWaterSpears(lair, level, dt);
       _stepSparks(lair, dt);
       return;
     }
@@ -1739,13 +1751,14 @@ export function stepSecretLairEncounter(session, dt, { peers = [], isAuthority =
     callbacks.onForeshadow?.();
   }
 
-  // 1b. Speargun & Combat Scooter Mode Exclusivity: only equipped inside the Secret Lair while boss is undefeated!
+  // 1b. Speargun & Combat Scooter Mode Exclusivity: kept equipped when harpoonAlwaysReady is active (v327)
   const sealX = lair.spec.veil?.sealWallX ?? 134.8;
   if (lair.bossDefeated) {
-    if (lair.weaponEquipped) {
+    if (lair.weaponEquipped && !lair.harpoonAlwaysReady) {
       lair.weaponEquipped = false;
       lair.spears.length = 0;
     }
+    if (lair.harpoonAlwaysReady) _stepOpenWaterSpears(lair, level, dt);
     if (lair.combatScooterGranted) restorePreCombatScooter(session);
     if (diver.x < sealX - 1.8 && lair.combatMode) {
       lair.combatMode = false;

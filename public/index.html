@@ -8,12 +8,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Techno Dive" />
   <meta name="theme-color" content="#020b14" />
-  <meta name="app-version" content="326" />
+  <meta name="app-version" content="327" />
   <title>Techno Dive · Technical Cave &amp; Wreck Simulation</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./icons/icon-192.png?v=326" type="image/png" />
-  <link rel="apple-touch-icon" sizes="512x512" href="./icons/icon-512.png?v=326" />
-  <link rel="stylesheet" href="./css/style.css?v=326" />
+  <link rel="icon" href="./icons/icon-192.png?v=327" type="image/png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icons/icon-512.png?v=327" />
+  <link rel="stylesheet" href="./css/style.css?v=327" />
   <link rel="preload" as="image" href="./assets/sky-yucatan.jpg" />
   <link rel="preload" as="image" href="./assets/tex-limestone-wall.jpg" />
   <link rel="preload" as="image" href="./assets/tex-cave-backwall.jpg" />
@@ -27,7 +27,7 @@
     <div class="loader-card">
       <div class="loader-emblem" aria-hidden="true">
         <div class="loader-emblem-pulse"></div>
-        <img src="./icons/icon-192.png?v=326" alt="" class="loader-emblem-icon" />
+        <img src="./icons/icon-192.png?v=327" alt="" class="loader-emblem-icon" />
       </div>
       <div class="menu-eyebrow">System Check · Pre-Dive Setup</div>
       <h1 class="loader-title">Cenote El Abismo</h1>
@@ -61,7 +61,7 @@
     <div class="menu-card">
       <div class="menu-header">
         <div class="menu-brand">
-          <img src="./icons/icon-192.png?v=326" alt="Techno Dive logo" class="menu-brand-icon" />
+          <img src="./icons/icon-192.png?v=327" alt="Techno Dive logo" class="menu-brand-icon" />
           <div>
             <div class="menu-eyebrow">Techno Dive</div>
             <h1 class="menu-title">Cenote El Abismo</h1>
@@ -229,7 +229,7 @@
               <div class="home-menu-divider" role="separator"></div>
               <div class="home-menu-ver-row">
                 <span class="home-menu-ver-lbl">Version</span>
-                <button id="btn-pwa-update" class="btn tiny ghost pwa-version-btn" type="button" role="menuitem" title="Check for app updates">v326</button>
+                <button id="btn-pwa-update" class="btn tiny ghost pwa-version-btn" type="button" role="menuitem" title="Check for app updates">v327</button>
               </div>
             </div>
           </div>
@@ -584,11 +584,11 @@
         <h3>TAKE A BREATHER</h3>
         <div class="pause-keys">
           <span><strong>WASD / Arrows</strong> Swim</span>
+          <span><strong>F / Space / Click</strong> Fire Harpoon (Always Ready)</span>
+          <span><strong>J</strong> Underwater Water Dance (Cycles 8 Moves)</span>
           <span><strong>Shift</strong> Slow Frog-Kick Trim</span>
-          <span><strong>1 / 2 / 3</strong> Switch Gas</span>
-          <span><strong>Space / Tab</strong> Recommended Gas</span>
           <span><strong>G / Hold R</strong> Reel Deploy / Rewind</span>
-          <span><strong>E / F</strong> Interact / Cut / Hatch</span>
+          <span><strong>E</strong> Interact / Cut / Hatch</span>
           <span><strong>Q / V / C / O</strong> Sonar / Scooter / Camera / Photo Studio</span>
           <span><strong>M / H / L</strong> Sonar Overlay / Signals / Torch</span>
           <span><strong>B / P / Esc</strong> Buddy Ping / Pause</span>
@@ -707,7 +707,8 @@
               </button>
             </div>
             <div class="gear-bar-row">
-              <button id="btn-hud-spear" class="gear-hud-btn spear" type="button" hidden title="Fire Pneumatic Speargun — Hold to autofire, tap faster! Every 5th shot is a golden Hyper-Tip ([F] / Space / Left-Click)">🔱 FIRE <span class="kbd-hint">[F]</span></button>
+              <button id="btn-hud-spear" class="gear-hud-btn spear" type="button" title="Fire Pneumatic Harpoon — Always Ready! Every 5th shot is a golden Hyper-Tip ([F] / Space / Left-Click)">🔱 HARPOON <span class="kbd-hint">[F]</span></button>
+              <button id="btn-hud-water-dance" class="gear-hud-btn water-dance" type="button" title="Perform Underwater Water Dance (cycles 8 zero-G dances) [J]">💃 DANCE <span class="kbd-hint">[J]</span></button>
               <button id="btn-hud-sonar" class="gear-hud-btn sonar" type="button" hidden title="Pulse Acoustic Sonar (Q)">📡 SONAR <span class="kbd-hint">[Q]</span></button>
               <button id="btn-hud-dpv" class="gear-hud-btn dpv" type="button" hidden title="Toggle DPV Scooter (V)">🛴 SCOOTER 100%</button>
               <button id="btn-hud-gear-more" class="gear-hud-btn kit-toggle-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="hud-kit-popover" title="Open Dive Kit (Scooter, Sonar, Camera, Signals, Torch)">🧰 KIT <span class="kit-caret" aria-hidden="true">▴</span></button>
@@ -720,12 +721,12 @@
               <button id="btn-reel-rewind" class="reel-btn ghost" type="button" title="Rewind Last Segment (R)"><span class="kbd-hint">[R] </span>REWIND ↩</button>
             </div>
           </div>
-          <div id="hud-gas-zone" class="hud-gas-zone">
-            <div class="zone-micro-hdr" aria-hidden="true"><span>GAS MANIFOLD</span><span class="kbd-hint">1 · 2 · 3</span></div>
+          <div id="hud-gas-zone" class="hud-gas-zone" data-auto-gas="1">
+            <div class="zone-micro-hdr" aria-hidden="true"><span>GAS MANIFOLD</span></div>
             <div id="dc-gas-rack" class="dc-gas-rack" aria-label="Gas Cylinder Controls"></div>
-            <button id="btn-gas-compact" class="gas-compact-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="dc-gas-rack" title="Tap to switch breathing gas">
+            <button id="btn-gas-compact" class="gas-compact-btn unified-air" type="button" title="Unified Auto-Regulated Air Supply">
               <div class="gas-compact-top">
-                <span id="gas-compact-name" class="tank-name">EAN32</span>
+                <span id="gas-compact-name" class="tank-name">🫧 AIR · 100%</span>
                 <span id="gas-compact-bar" class="tank-bar-txt">200b</span>
                 <span class="gas-compact-caret" aria-hidden="true">▴</span>
               </div>
@@ -2050,136 +2051,136 @@
   <script type="importmap">
     {
       "imports": {
-        "./js/util/common.js": "./js/util/common.js?v=326",
-        "./js/physics/diveModel.js": "./js/physics/diveModel.js?v=326",
-        "./js/game/abyssalTrench.js": "./js/game/abyssalTrench.js?v=326",
-        "./js/game/aquaticRadio.js": "./js/game/aquaticRadio.js?v=326",
-        "./js/game/beachPartyDock.js": "./js/game/beachPartyDock.js?v=326",
-        "./js/game/audio.js": "./js/game/audio.js?v=326",
-        "./js/game/collision.js": "./js/game/collision.js?v=326",
-        "./js/game/input.js": "./js/game/input.js?v=326",
-        "./js/game/hud.js": "./js/game/hud.js?v=326",
-        "./js/game/diverBody.js": "./js/game/diverBody.js?v=326",
-        "./js/game/diveSession.js": "./js/game/diveSession.js?v=326",
-        "./js/game/diveCard.js": "./js/game/diveCard.js?v=326",
-        "./js/game/surveySlate.js": "./js/game/surveySlate.js?v=326",
-        "./js/game/diveSignals.js": "./js/game/diveSignals.js?v=326",
-        "./js/game/sonarPings.js": "./js/game/sonarPings.js?v=326",
-        "./js/game/aiBuddy.js": "./js/game/aiBuddy.js?v=326",
-        "./js/game/weather.js": "./js/game/weather.js?v=326",
-        "./js/game/rigLivery.js": "./js/game/rigLivery.js?v=326",
-        "./js/game/gearStats.js": "./js/game/gearStats.js?v=326",
-        "./js/game/gearProvingGrounds.js": "./js/game/gearProvingGrounds.js?v=326",
-        "./js/game/photoStudio.js": "./js/game/photoStudio.js?v=326",
-        "./js/game/dynamicHazards.js": "./js/game/dynamicHazards.js?v=326",
-        "./js/game/salvagePhysics.js": "./js/game/salvagePhysics.js?v=326",
-        "./js/game/mechanicalFx.js": "./js/game/mechanicalFx.js?v=326",
-        "./js/game/submergedStories.js": "./js/game/submergedStories.js?v=326",
-        "./js/game/expeditionContracts.js": "./js/game/expeditionContracts.js?v=326",
-        "./js/game/expeditionCampaigns.js": "./js/game/expeditionCampaigns.js?v=326",
-        "./js/game/rescueDrills.js": "./js/game/rescueDrills.js?v=326",
-        "./js/game/bossBounties.js": "./js/game/bossBounties.js?v=326",
-        "./js/game/perfMonitor.js": "./js/game/perfMonitor.js?v=326",
-        "./js/game/hyperRealSprites.js": "./js/game/hyperRealSprites.js?v=326",
-        "./js/game/playerAvatar.js": "./js/game/playerAvatar.js?v=326",
-        "./js/ui/avatarCreatorController.js": "./js/ui/avatarCreatorController.js?v=326",
-        "./js/ui/campaignsAndDebriefUi.js": "./js/ui/campaignsAndDebriefUi.js?v=326",
-        "./js/ui/modalManager.js": "./js/ui/modalManager.js?v=326",
-        "./js/ui/debriefChart.js": "./js/ui/debriefChart.js?v=326",
-        "./js/ui/replayController.js": "./js/ui/replayController.js?v=326",
-        "./js/ui/gasPlannerController.js": "./js/ui/gasPlannerController.js?v=326",
-        "./js/ui/leaderboardController.js": "./js/ui/leaderboardController.js?v=326",
-        "./js/ui/siteBrowserController.js": "./js/ui/siteBrowserController.js?v=326",
-        "./js/ui/liveryWorkshopController.js": "./js/ui/liveryWorkshopController.js?v=326",
-        "./js/ui/gearUnlockShowcase.js": "./js/ui/gearUnlockShowcase.js?v=326",
-        "./js/ui/pwaAndAudioController.js": "./js/ui/pwaAndAudioController.js?v=326",
-        "./js/ui/trophyGalleryRenderer.js": "./js/ui/trophyGalleryRenderer.js?v=326",
-        "./js/ui/logbookModalController.js": "./js/ui/logbookModalController.js?v=326",
-        "./js/ui/sandboxAndProceduralController.js": "./js/ui/sandboxAndProceduralController.js?v=326",
-        "./js/ui/githubSyncController.js": "./js/ui/githubSyncController.js?v=326",
-        "./js/ui/rescueDrillsController.js": "./js/ui/rescueDrillsController.js?v=326",
-        "./js/ui/bountiesController.js": "./js/ui/bountiesController.js?v=326",
-        "./js/ui/trenchController.js": "./js/ui/trenchController.js?v=326",
-        "./js/ui/dailyChallengeController.js": "./js/ui/dailyChallengeController.js?v=326",
-        "./js/ui/photoStudioController.js": "./js/ui/photoStudioController.js?v=326",
-        "./js/ui/coopInviteController.js": "./js/ui/coopInviteController.js?v=326",
-        "./js/ui/touchFeedback.js": "./js/ui/touchFeedback.js?v=326",
-        "./js/game/challengeLink.js": "./js/game/challengeLink.js?v=326",
-        "./js/game/scoring.js": "./js/game/scoring.js?v=326",
-        "./js/game/leaderboardModel.js": "./js/game/leaderboardModel.js?v=326",
-        "./js/game/logbookModel.js": "./js/game/logbookModel.js?v=326",
-        "./js/game/worldMapData.js": "./js/game/worldMapData.js?v=326",
-        "./js/game/renderer.js": "./js/game/renderer.js?v=326",
-        "./js/game/renderers/chunkBaker.js": "./js/game/renderers/chunkBaker.js?v=326",
-        "./js/game/renderers/surfaceRenderer.js": "./js/game/renderers/surfaceRenderer.js?v=326",
-        "./js/game/renderers/wreckAndInteractivesRenderer.js": "./js/game/renderers/wreckAndInteractivesRenderer.js?v=326",
-        "./js/game/renderers/lightingAndFxRenderer.js": "./js/game/renderers/lightingAndFxRenderer.js?v=326",
-        "./js/game/renderers/submergedStoriesRenderer.js": "./js/game/renderers/submergedStoriesRenderer.js?v=326",
-        "./js/game/renderers/topsideAtmosphereRenderer.js": "./js/game/renderers/topsideAtmosphereRenderer.js?v=326",
-        "./js/game/renderers/danceChoreography.js": "./js/game/renderers/danceChoreography.js?v=326",
-        "./js/game/renderers/topsidePeopleRenderer.js": "./js/game/renderers/topsidePeopleRenderer.js?v=326",
-        "./js/game/renderers/victoryStageRenderer.js": "./js/game/renderers/victoryStageRenderer.js?v=326",
-        "./js/game/renderers/bossAndLairRenderer.js": "./js/game/renderers/bossAndLairRenderer.js?v=326",
-        "./js/game/renderers/bossGuardiansRenderer.js": "./js/game/renderers/bossGuardiansRenderer.js?v=326",
-        "./js/game/renderers/underwaterJuiceRenderer.js": "./js/game/renderers/underwaterJuiceRenderer.js?v=326",
-        "./js/game/renderers/foregroundDepthRenderer.js": "./js/game/renderers/foregroundDepthRenderer.js?v=326",
-        "./js/game/renderers/diverAndSquadRenderer.js": "./js/game/renderers/diverAndSquadRenderer.js?v=326",
-        "./js/game/bossSpecs.js": "./js/game/bossSpecs.js?v=326",
-        "./js/game/secretLairs.js": "./js/game/secretLairs.js?v=326",
-        "./js/game/artSprites.js": "./js/game/artSprites.js?v=326",
-        "./js/game/silt.js": "./js/game/silt.js?v=326",
-        "./js/game/lighting.js": "./js/game/lighting.js?v=326",
-        "./js/game/marineLife.js": "./js/game/marineLife.js?v=326",
-        "./js/levels/themes.js": "./js/levels/themes.js?v=326",
-        "./js/levels/campaign.js": "./js/levels/campaign.js?v=326",
-        "./js/levels/caveInteractives.js": "./js/levels/caveInteractives.js?v=326",
-        "./js/levels/proceduralLevel.js": "./js/levels/proceduralLevel.js?v=326",
-        "./js/levels/level1.js": "./js/levels/level1.js?v=326",
-        "./js/levels/level2.js": "./js/levels/level2.js?v=326",
-        "./js/levels/level3.js": "./js/levels/level3.js?v=326",
-        "./js/levels/level4.js": "./js/levels/level4.js?v=326",
-        "./js/levels/level5.js": "./js/levels/level5.js?v=326",
-        "./js/levels/level6.js": "./js/levels/level6.js?v=326",
-        "./js/levels/level7.js": "./js/levels/level7.js?v=326",
-        "./js/levels/level8.js": "./js/levels/level8.js?v=326",
-        "./js/levels/level9.js": "./js/levels/level9.js?v=326",
-        "./js/levels/level10.js": "./js/levels/level10.js?v=326",
-        "./js/levels/level11.js": "./js/levels/level11.js?v=326",
-        "./js/levels/level12.js": "./js/levels/level12.js?v=326",
-        "./js/levels/level13.js": "./js/levels/level13.js?v=326",
-        "./js/levels/level14.js": "./js/levels/level14.js?v=326",
-        "./js/levels/level15.js": "./js/levels/level15.js?v=326",
-        "./js/levels/level16.js": "./js/levels/level16.js?v=326",
-        "./js/levels/level17.js": "./js/levels/level17.js?v=326",
-        "./js/levels/level18.js": "./js/levels/level18.js?v=326",
-        "./js/levels/level19.js": "./js/levels/level19.js?v=326",
-        "./js/levels/level20.js": "./js/levels/level20.js?v=326",
-        "./js/levels/level21_ojamo.js": "./js/levels/level21_ojamo.js?v=326",
-        "./js/levels/level22_scoresby.js": "./js/levels/level22_scoresby.js?v=326",
-        "./js/levels/level23_bermuda.js": "./js/levels/level23_bermuda.js?v=326",
-        "./js/levels/level24_bimini.js": "./js/levels/level24_bimini.js?v=326",
-        "./js/levels/level25_krubera.js": "./js/levels/level25_krubera.js?v=326",
-        "./js/levels/level26_angelita.js": "./js/levels/level26_angelita.js?v=326",
-        "./js/levels/level27_yonaguni.js": "./js/levels/level27_yonaguni.js?v=326",
-        "./js/levels/wreck1_oriskany.js": "./js/levels/wreck1_oriskany.js?v=326",
-        "./js/levels/wreck2_andrea_doria.js": "./js/levels/wreck2_andrea_doria.js?v=326",
-        "./js/levels/wreck3_britannic.js": "./js/levels/wreck3_britannic.js?v=326",
-        "./js/levels/wreck4_hms_victoria.js": "./js/levels/wreck4_hms_victoria.js?v=326",
-        "./js/levels/wreck5_edmund_fitzgerald.js": "./js/levels/wreck5_edmund_fitzgerald.js?v=326",
-        "./js/levels/wreck6_thistlegorm.js": "./js/levels/wreck6_thistlegorm.js?v=326",
-        "./js/levels/wreck7_u1206.js": "./js/levels/wreck7_u1206.js?v=326",
-        "./js/levels/wreck8_zenobia.js": "./js/levels/wreck8_zenobia.js?v=326",
-        "./js/levels/wreck9_fujikawa.js": "./js/levels/wreck9_fujikawa.js?v=326",
-        "./js/levels/wreck10_markgraf.js": "./js/levels/wreck10_markgraf.js?v=326",
-        "./js/levels/index.js": "./js/levels/index.js?v=326",
-        "./js/vendor/trystero-nostr.min.js": "./js/vendor/trystero-nostr.min.js?v=326",
-        "./js/net/leaderboardClient.js": "./js/net/leaderboardClient.js?v=326",
-        "./js/net/githubClient.js": "./js/net/githubClient.js?v=326",
-        "./js/net/p2pRoomHost.js": "./js/net/p2pRoomHost.js?v=326",
-        "./js/net/lanClient.js": "./js/net/lanClient.js?v=326"
+        "./js/util/common.js": "./js/util/common.js?v=327",
+        "./js/physics/diveModel.js": "./js/physics/diveModel.js?v=327",
+        "./js/game/abyssalTrench.js": "./js/game/abyssalTrench.js?v=327",
+        "./js/game/aquaticRadio.js": "./js/game/aquaticRadio.js?v=327",
+        "./js/game/beachPartyDock.js": "./js/game/beachPartyDock.js?v=327",
+        "./js/game/audio.js": "./js/game/audio.js?v=327",
+        "./js/game/collision.js": "./js/game/collision.js?v=327",
+        "./js/game/input.js": "./js/game/input.js?v=327",
+        "./js/game/hud.js": "./js/game/hud.js?v=327",
+        "./js/game/diverBody.js": "./js/game/diverBody.js?v=327",
+        "./js/game/diveSession.js": "./js/game/diveSession.js?v=327",
+        "./js/game/diveCard.js": "./js/game/diveCard.js?v=327",
+        "./js/game/surveySlate.js": "./js/game/surveySlate.js?v=327",
+        "./js/game/diveSignals.js": "./js/game/diveSignals.js?v=327",
+        "./js/game/sonarPings.js": "./js/game/sonarPings.js?v=327",
+        "./js/game/aiBuddy.js": "./js/game/aiBuddy.js?v=327",
+        "./js/game/weather.js": "./js/game/weather.js?v=327",
+        "./js/game/rigLivery.js": "./js/game/rigLivery.js?v=327",
+        "./js/game/gearStats.js": "./js/game/gearStats.js?v=327",
+        "./js/game/gearProvingGrounds.js": "./js/game/gearProvingGrounds.js?v=327",
+        "./js/game/photoStudio.js": "./js/game/photoStudio.js?v=327",
+        "./js/game/dynamicHazards.js": "./js/game/dynamicHazards.js?v=327",
+        "./js/game/salvagePhysics.js": "./js/game/salvagePhysics.js?v=327",
+        "./js/game/mechanicalFx.js": "./js/game/mechanicalFx.js?v=327",
+        "./js/game/submergedStories.js": "./js/game/submergedStories.js?v=327",
+        "./js/game/expeditionContracts.js": "./js/game/expeditionContracts.js?v=327",
+        "./js/game/expeditionCampaigns.js": "./js/game/expeditionCampaigns.js?v=327",
+        "./js/game/rescueDrills.js": "./js/game/rescueDrills.js?v=327",
+        "./js/game/bossBounties.js": "./js/game/bossBounties.js?v=327",
+        "./js/game/perfMonitor.js": "./js/game/perfMonitor.js?v=327",
+        "./js/game/hyperRealSprites.js": "./js/game/hyperRealSprites.js?v=327",
+        "./js/game/playerAvatar.js": "./js/game/playerAvatar.js?v=327",
+        "./js/ui/avatarCreatorController.js": "./js/ui/avatarCreatorController.js?v=327",
+        "./js/ui/campaignsAndDebriefUi.js": "./js/ui/campaignsAndDebriefUi.js?v=327",
+        "./js/ui/modalManager.js": "./js/ui/modalManager.js?v=327",
+        "./js/ui/debriefChart.js": "./js/ui/debriefChart.js?v=327",
+        "./js/ui/replayController.js": "./js/ui/replayController.js?v=327",
+        "./js/ui/gasPlannerController.js": "./js/ui/gasPlannerController.js?v=327",
+        "./js/ui/leaderboardController.js": "./js/ui/leaderboardController.js?v=327",
+        "./js/ui/siteBrowserController.js": "./js/ui/siteBrowserController.js?v=327",
+        "./js/ui/liveryWorkshopController.js": "./js/ui/liveryWorkshopController.js?v=327",
+        "./js/ui/gearUnlockShowcase.js": "./js/ui/gearUnlockShowcase.js?v=327",
+        "./js/ui/pwaAndAudioController.js": "./js/ui/pwaAndAudioController.js?v=327",
+        "./js/ui/trophyGalleryRenderer.js": "./js/ui/trophyGalleryRenderer.js?v=327",
+        "./js/ui/logbookModalController.js": "./js/ui/logbookModalController.js?v=327",
+        "./js/ui/sandboxAndProceduralController.js": "./js/ui/sandboxAndProceduralController.js?v=327",
+        "./js/ui/githubSyncController.js": "./js/ui/githubSyncController.js?v=327",
+        "./js/ui/rescueDrillsController.js": "./js/ui/rescueDrillsController.js?v=327",
+        "./js/ui/bountiesController.js": "./js/ui/bountiesController.js?v=327",
+        "./js/ui/trenchController.js": "./js/ui/trenchController.js?v=327",
+        "./js/ui/dailyChallengeController.js": "./js/ui/dailyChallengeController.js?v=327",
+        "./js/ui/photoStudioController.js": "./js/ui/photoStudioController.js?v=327",
+        "./js/ui/coopInviteController.js": "./js/ui/coopInviteController.js?v=327",
+        "./js/ui/touchFeedback.js": "./js/ui/touchFeedback.js?v=327",
+        "./js/game/challengeLink.js": "./js/game/challengeLink.js?v=327",
+        "./js/game/scoring.js": "./js/game/scoring.js?v=327",
+        "./js/game/leaderboardModel.js": "./js/game/leaderboardModel.js?v=327",
+        "./js/game/logbookModel.js": "./js/game/logbookModel.js?v=327",
+        "./js/game/worldMapData.js": "./js/game/worldMapData.js?v=327",
+        "./js/game/renderer.js": "./js/game/renderer.js?v=327",
+        "./js/game/renderers/chunkBaker.js": "./js/game/renderers/chunkBaker.js?v=327",
+        "./js/game/renderers/surfaceRenderer.js": "./js/game/renderers/surfaceRenderer.js?v=327",
+        "./js/game/renderers/wreckAndInteractivesRenderer.js": "./js/game/renderers/wreckAndInteractivesRenderer.js?v=327",
+        "./js/game/renderers/lightingAndFxRenderer.js": "./js/game/renderers/lightingAndFxRenderer.js?v=327",
+        "./js/game/renderers/submergedStoriesRenderer.js": "./js/game/renderers/submergedStoriesRenderer.js?v=327",
+        "./js/game/renderers/topsideAtmosphereRenderer.js": "./js/game/renderers/topsideAtmosphereRenderer.js?v=327",
+        "./js/game/renderers/danceChoreography.js": "./js/game/renderers/danceChoreography.js?v=327",
+        "./js/game/renderers/topsidePeopleRenderer.js": "./js/game/renderers/topsidePeopleRenderer.js?v=327",
+        "./js/game/renderers/victoryStageRenderer.js": "./js/game/renderers/victoryStageRenderer.js?v=327",
+        "./js/game/renderers/bossAndLairRenderer.js": "./js/game/renderers/bossAndLairRenderer.js?v=327",
+        "./js/game/renderers/bossGuardiansRenderer.js": "./js/game/renderers/bossGuardiansRenderer.js?v=327",
+        "./js/game/renderers/underwaterJuiceRenderer.js": "./js/game/renderers/underwaterJuiceRenderer.js?v=327",
+        "./js/game/renderers/foregroundDepthRenderer.js": "./js/game/renderers/foregroundDepthRenderer.js?v=327",
+        "./js/game/renderers/diverAndSquadRenderer.js": "./js/game/renderers/diverAndSquadRenderer.js?v=327",
+        "./js/game/bossSpecs.js": "./js/game/bossSpecs.js?v=327",
+        "./js/game/secretLairs.js": "./js/game/secretLairs.js?v=327",
+        "./js/game/artSprites.js": "./js/game/artSprites.js?v=327",
+        "./js/game/silt.js": "./js/game/silt.js?v=327",
+        "./js/game/lighting.js": "./js/game/lighting.js?v=327",
+        "./js/game/marineLife.js": "./js/game/marineLife.js?v=327",
+        "./js/levels/themes.js": "./js/levels/themes.js?v=327",
+        "./js/levels/campaign.js": "./js/levels/campaign.js?v=327",
+        "./js/levels/caveInteractives.js": "./js/levels/caveInteractives.js?v=327",
+        "./js/levels/proceduralLevel.js": "./js/levels/proceduralLevel.js?v=327",
+        "./js/levels/level1.js": "./js/levels/level1.js?v=327",
+        "./js/levels/level2.js": "./js/levels/level2.js?v=327",
+        "./js/levels/level3.js": "./js/levels/level3.js?v=327",
+        "./js/levels/level4.js": "./js/levels/level4.js?v=327",
+        "./js/levels/level5.js": "./js/levels/level5.js?v=327",
+        "./js/levels/level6.js": "./js/levels/level6.js?v=327",
+        "./js/levels/level7.js": "./js/levels/level7.js?v=327",
+        "./js/levels/level8.js": "./js/levels/level8.js?v=327",
+        "./js/levels/level9.js": "./js/levels/level9.js?v=327",
+        "./js/levels/level10.js": "./js/levels/level10.js?v=327",
+        "./js/levels/level11.js": "./js/levels/level11.js?v=327",
+        "./js/levels/level12.js": "./js/levels/level12.js?v=327",
+        "./js/levels/level13.js": "./js/levels/level13.js?v=327",
+        "./js/levels/level14.js": "./js/levels/level14.js?v=327",
+        "./js/levels/level15.js": "./js/levels/level15.js?v=327",
+        "./js/levels/level16.js": "./js/levels/level16.js?v=327",
+        "./js/levels/level17.js": "./js/levels/level17.js?v=327",
+        "./js/levels/level18.js": "./js/levels/level18.js?v=327",
+        "./js/levels/level19.js": "./js/levels/level19.js?v=327",
+        "./js/levels/level20.js": "./js/levels/level20.js?v=327",
+        "./js/levels/level21_ojamo.js": "./js/levels/level21_ojamo.js?v=327",
+        "./js/levels/level22_scoresby.js": "./js/levels/level22_scoresby.js?v=327",
+        "./js/levels/level23_bermuda.js": "./js/levels/level23_bermuda.js?v=327",
+        "./js/levels/level24_bimini.js": "./js/levels/level24_bimini.js?v=327",
+        "./js/levels/level25_krubera.js": "./js/levels/level25_krubera.js?v=327",
+        "./js/levels/level26_angelita.js": "./js/levels/level26_angelita.js?v=327",
+        "./js/levels/level27_yonaguni.js": "./js/levels/level27_yonaguni.js?v=327",
+        "./js/levels/wreck1_oriskany.js": "./js/levels/wreck1_oriskany.js?v=327",
+        "./js/levels/wreck2_andrea_doria.js": "./js/levels/wreck2_andrea_doria.js?v=327",
+        "./js/levels/wreck3_britannic.js": "./js/levels/wreck3_britannic.js?v=327",
+        "./js/levels/wreck4_hms_victoria.js": "./js/levels/wreck4_hms_victoria.js?v=327",
+        "./js/levels/wreck5_edmund_fitzgerald.js": "./js/levels/wreck5_edmund_fitzgerald.js?v=327",
+        "./js/levels/wreck6_thistlegorm.js": "./js/levels/wreck6_thistlegorm.js?v=327",
+        "./js/levels/wreck7_u1206.js": "./js/levels/wreck7_u1206.js?v=327",
+        "./js/levels/wreck8_zenobia.js": "./js/levels/wreck8_zenobia.js?v=327",
+        "./js/levels/wreck9_fujikawa.js": "./js/levels/wreck9_fujikawa.js?v=327",
+        "./js/levels/wreck10_markgraf.js": "./js/levels/wreck10_markgraf.js?v=327",
+        "./js/levels/index.js": "./js/levels/index.js?v=327",
+        "./js/vendor/trystero-nostr.min.js": "./js/vendor/trystero-nostr.min.js?v=327",
+        "./js/net/leaderboardClient.js": "./js/net/leaderboardClient.js?v=327",
+        "./js/net/githubClient.js": "./js/net/githubClient.js?v=327",
+        "./js/net/p2pRoomHost.js": "./js/net/p2pRoomHost.js?v=327",
+        "./js/net/lanClient.js": "./js/net/lanClient.js?v=327"
       }
     }
   </script>
-  <script type="module" src="./js/main.js?v=326"></script>
+  <script type="module" src="./js/main.js?v=327"></script>
 </body>
 </html>

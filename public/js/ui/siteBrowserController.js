@@ -8,6 +8,11 @@ import {
   formatLatLng,
 } from '../game/worldMapData.js';
 import { getRecommendedArchetypeForLevel, getWorldGearCachesForSite } from '../game/gearStats.js';
+import {
+  computeUnlockedLevelIds,
+  getUnlockRequirementForLevel,
+  computeSiteGearPowerRecommendation,
+} from '../game/levelProgression.js';
 
 export const SITE_COORDS_BY_ID = new Map(CAMPAIGN_PLAN.map((s) => [s.id, s]));
 
@@ -193,6 +198,7 @@ export function createSiteBrowserController({
     const activeLevel = getActiveLevel();
     const locked = Boolean(lan.room && !lan.isHost());
     const book = bookOverride || loadCareerLogbook();
+    const { unlockedIds } = computeUnlockedLevelIds(book, LEVELS);
     const visibleLevels = getFilteredLevels(book);
     const activeSlot = SITE_COORDS_BY_ID.get(activeLevel.id);
     const activeVisible = visibleLevels.some((l) => l.id === activeLevel.id);
@@ -319,15 +325,18 @@ export function createSiteBrowserController({
         }
 
         const leadTip = topLead ? ` · 🗺️ Treasure Map: ${topLead.skillIcon} ${topLead.skillLabel} (${topLead.hintTitle})` : '';
+        const isProgLocked = !unlockedIds.has(lvl.id);
+        const pinFill = isProgLocked ? '#475569' : pinColor;
+        const lockTip = isProgLocked ? ' · 🔒 Locked (Clear previous site)' : '';
         return `
-        <g class="map-pin-btn ${isSelected ? 'active' : ''} ${topLead ? 'has-treasure-map' : ''} ${locked ? 'locked' : ''}" data-level-id="${lvl.id}" role="option" aria-selected="${isSelected ? 'true' : 'false'}" tabindex="0">
-          <title>L${idx + 1}: ${escapeHtml(lvl.name)} (${escapeHtml(slot?.region || '')} · ${getLevelMaxDepthM(lvl)}m)${escapeHtml(leadTip)}</title>
+        <g class="map-pin-btn ${isSelected ? 'active' : ''} ${topLead ? 'has-treasure-map' : ''} ${locked || isProgLocked ? 'locked prog-locked' : ''}" data-level-id="${lvl.id}" data-locked="${isProgLocked ? '1' : '0'}" role="option" aria-selected="${isSelected ? 'true' : 'false'}" tabindex="0">
+          <title>L${idx + 1}: ${escapeHtml(lvl.name)} (${escapeHtml(slot?.region || '')} · ${getLevelMaxDepthM(lvl)}m)${escapeHtml(leadTip)}${escapeHtml(lockTip)}</title>
           ${halo}
           ${treasureMarker}
           ${crosshair}
           <circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${(9.0 * k).toFixed(2)}" fill="transparent" />
           ${ring}
-          <circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r.toFixed(2)}" fill="${pinColor}" stroke="#020b14" vector-effect="non-scaling-stroke" stroke-width="1.4" />
+          <circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r.toFixed(2)}" fill="${pinFill}" stroke="#020b14" vector-effect="non-scaling-stroke" stroke-width="1.4" opacity="${isProgLocked ? '0.52' : '1'}" />
           ${labelMarkup}
         </g>
       `;
@@ -359,12 +368,13 @@ export function createSiteBrowserController({
     const activeLevel = getActiveLevel();
     const locked = Boolean(lan.room && !lan.isHost());
     const book = loadCareerLogbook();
+    const { unlockedIds } = computeUnlockedLevelIds(book, LEVELS);
     const clearedCount = Object.keys(book.cleared || {}).length;
-    const nextRecommendedId = LEVELS.find((l) => !book.cleared?.[l.id])?.id || null;
+    const nextRecommendedId = LEVELS.find((l) => unlockedIds.has(l.id) && !book.cleared?.[l.id])?.id || null;
     const visibleLevels = getFilteredLevels(book);
     const pill = document.getElementById('campaign-progress-pill');
     if (pill) {
-      pill.textContent = `${clearedCount} / ${LEVELS.length} Cleared`;
+      pill.textContent = `${clearedCount} / ${LEVELS.length} Cleared · ${unlockedIds.size} Unlocked`;
     }
     if (visibleLevels.length === 0) {
       levelCardsEl.innerHTML = `<div class="lvl-empty-msg" style="padding:18px;text-align:center;color:#a7f3d0;font-size:0.8rem;">🏆 All ${LEVELS.length} expeditions cleared! Switch to All to chase S+ records.</div>`;
@@ -374,6 +384,9 @@ export function createSiteBrowserController({
     levelCardsEl.innerHTML = visibleLevels.map((lvl) => {
       const idx = Math.max(0, LEVELS.findIndex((l) => l.id === lvl.id));
       const isSelected = lvl.id === activeLevel.id;
+      const isProgLocked = !unlockedIds.has(lvl.id);
+      const unlockReq = isProgLocked ? getUnlockRequirementForLevel(lvl.id, LEVELS) : null;
+      const sitePowerRec = computeSiteGearPowerRecommendation(lvl, idx);
       const isWreck = Boolean(lvl.isWreck || lvl.category === 'wreck');
       const isCached = renderer.isLevelCached(lvl.id) || (renderer.ready && renderer.level?.id === lvl.id);
       const clearRec = book.cleared?.[lvl.id] || null;
@@ -381,47 +394,45 @@ export function createSiteBrowserController({
       const meta = getLevelMeta(lvl, idx);
       const slot = SITE_COORDS_BY_ID.get(lvl.id);
       const depth = `${meta.maxDepthM}m`;
-      const isNext = !clearRec && lvl.id === nextRecommendedId;
+      const isNext = !clearRec && !isProgLocked && lvl.id === nextRecommendedId;
       const grade = clearRec?.grade || '';
       const gradeCls = grade.startsWith('S') ? 'grade-s' : grade === 'A' ? 'grade-a' : '';
       const modePillHtml = renderModeBadgeHtml(clearRec?.bestDifficulty || clearRec?.lastDifficulty, { compact: true });
-      const badgesHtml = grade
-        ? `${modePillHtml}<span class="lvl-grade-badge ${gradeCls}">${escapeHtml(grade)}</span>`
-        : isNext
-          ? `<span class="lvl-next-badge">Next</span>`
-          : '';
+      const badgesHtml = isProgLocked
+        ? `<span class="lvl-lock-badge">🔒 Locked</span>`
+        : grade
+          ? `${modePillHtml}<span class="lvl-grade-badge ${gradeCls}">${escapeHtml(grade)}</span>`
+          : isNext
+            ? `<span class="lvl-next-badge">Next</span>`
+            : '';
       const timeStr = clearRec?.bestTimeSec > 0 ? ` · ${formatRunClock(clearRec.bestTimeSec)}` : '';
-      const metaText =
-        best > 0
+      const metaText = isProgLocked
+        ? `Clear ${unlockReq?.prevLevelName || `L${idx}`} to unlock`
+        : best > 0
           ? `✓ ${best.toLocaleString()}${timeStr}`
           : isCached
-            ? lvl.reelMetersPerDiver > 0
-              ? `✓ Ready · ${lvl.reelMetersPerDiver}m`
-              : `✓ Ready`
-            : lvl.reelMetersPerDiver > 0
-              ? `${isWreck ? 'Wreck Reel' : 'No Line'} · ${lvl.reelMetersPerDiver}m`
-              : isWreck
-                ? 'Wreck · Fixed Line'
-                : getLevelDifficultyLabel(idx, lvl);
+            ? `✓ Ready · ${sitePowerRec.tierIcon} T${sitePowerRec.tier}`
+            : `${sitePowerRec.tierIcon} ${sitePowerRec.tierLabel}`;
       const prefix = isWreck ? '🚢 ' : '';
-      const tierTag = lvl.reelMetersPerDiver > 0 ? `${prefix}L${idx + 1} · T${meta.tier}` : `${prefix}L${idx + 1}`;
+      const tierTag = `${prefix}L${idx + 1}`;
       const recArch = getRecommendedArchetypeForLevel(lvl);
       const siteCaches = getWorldGearCachesForSite(lvl.id, book.foundGear);
       const foundCache = siteCaches.find((c) => c.found) || null;
       const siteLead = (Array.isArray(book.treasureMapLeads) ? book.treasureMapLeads : []).find((l) => l.levelId === lvl.id) || null;
-      // v231: Never spoil undiscovered caches — only show Treasure Map markers for sites you hold a Treasure Map for (or already-found gear)!
-      const cacheBadgeHtml = siteLead
-        ? `<span class="lvl-treasure-map-badge" style="--tm-col:${escapeHtml(siteLead.color || '#facc15')}" title="🗺️ Treasure Map: ${escapeHtml(siteLead.skillLabel)} — ${escapeHtml(siteLead.hintClue)}">🗺️ ${escapeHtml(siteLead.skillIcon || '')} ${escapeHtml(siteLead.skillShort || 'Map')}</span>`
-        : foundCache
-          ? `<span class="lvl-cache-badge found" title="Discovered: ${escapeHtml(foundCache.itemName)}">✓ Gear</span>`
-          : '';
-      const archShort = recArch.short ? recArch.short.charAt(0).toUpperCase() + recArch.short.slice(1).toLowerCase() : '';
-      const archPillHtml = `<span class="lvl-arch-badge arch-${recArch.id}" title="Recommended Build: ${escapeHtml(recArch.label)}">${recArch.icon} ${archShort}</span>`;
+      const cacheBadgeHtml = isProgLocked
+        ? ''
+        : siteLead
+          ? `<span class="lvl-treasure-map-badge" style="--tm-col:${escapeHtml(siteLead.color || '#facc15')}" title="🗺️ Treasure Map: ${escapeHtml(siteLead.skillLabel)} — ${escapeHtml(siteLead.hintClue)}">🗺️ ${escapeHtml(siteLead.skillIcon || '')} ${escapeHtml(siteLead.skillShort || 'Map')}</span>`
+          : foundCache
+            ? `<span class="lvl-cache-badge found" title="Discovered: ${escapeHtml(foundCache.itemName)}">✓ Gear</span>`
+            : '';
+      const powerBadgeHtml = `<span class="lvl-arch-badge" style="color:${sitePowerRec.tierColor}" title="Recommended Gear Power: ${sitePowerRec.recommendedPower} (${sitePowerRec.tierLabel})">${sitePowerRec.tierIcon} PWR ${sitePowerRec.recommendedPower}</span>`;
       return `
       <button
         type="button"
-        class="level-card-btn ${isWreck ? 'is-wreck' : ''} ${isSelected ? 'active' : ''} ${siteLead ? 'has-lead' : ''}"
+        class="level-card-btn ${isWreck ? 'is-wreck' : ''} ${isSelected ? 'active' : ''} ${siteLead ? 'has-lead' : ''} ${isProgLocked ? 'is-prog-locked' : ''}"
         data-level-id="${lvl.id}"
+        data-locked="${isProgLocked ? '1' : '0'}"
         role="option"
         aria-selected="${isSelected ? 'true' : 'false'}"
         ${locked ? 'disabled' : ''}
@@ -430,10 +441,10 @@ export function createSiteBrowserController({
           <span>${tierTag} · ${slot?.region || ''}</span>
           <span class="lvl-card-badges">${badgesHtml}<span class="lvl-card-depth">${depth}</span></span>
         </div>
-        <span class="lvl-card-name">${lvl.name}</span>
+        <span class="lvl-card-name">${isProgLocked ? '🔒 ' : ''}${lvl.name}</span>
         <div class="lvl-card-foot">
-          <span class="lvl-card-meta ${best > 0 || isCached ? 'cached' : lvl.reelMetersPerDiver > 0 ? 'reel' : ''}">${metaText}</span>
-          <span class="lvl-card-intel">${cacheBadgeHtml}${archPillHtml}</span>
+          <span class="lvl-card-meta ${best > 0 || isCached ? 'cached' : ''}">${metaText}</span>
+          <span class="lvl-card-intel">${cacheBadgeHtml}${powerBadgeHtml}</span>
         </div>
       </button>
     `;

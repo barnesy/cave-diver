@@ -1749,9 +1749,58 @@ export const bossAndLairMethods = {
    * Vortex cover wake, Sweeping Abyssal Beam, all attack telegraphs, outlined damage numbers, Hyper-Tip
    * spear indicator, cinematic Awakening / Phase title banners & Top-Center Boss Health Bar!
    */
+  _drawOpenWaterHarpoonFx(ctx, toScreenX, toScreenY, scale, dpr, lair) {
+    if (!lair) return;
+    for (const sp of lair.spears || []) {
+      const sx = toScreenX(sp.x);
+      const sy = toScreenY(sp.y);
+      const ox = toScreenX(sp.originX);
+      const oy = toScreenY(sp.originY);
+      ctx.save();
+      ctx.strokeStyle = sp.piercing ? 'rgba(253, 224, 71, 0.56)' : 'rgba(186, 230, 253, 0.38)';
+      ctx.lineWidth = Math.max(1, (sp.piercing ? 0.055 : 0.04) * scale);
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
+      ctx.translate(sx, sy);
+      ctx.rotate(sp.angle || 0);
+      ctx.strokeStyle = sp.piercing ? '#fde047' : '#e0f2fe';
+      ctx.lineWidth = Math.max(2.4, (sp.charged ? 0.14 : 0.095) * scale);
+      ctx.beginPath();
+      ctx.moveTo(-0.88 * scale, 0);
+      ctx.lineTo(0.48 * scale, 0);
+      ctx.stroke();
+      ctx.fillStyle = sp.piercing ? '#fef08a' : '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(0.8 * scale, 0);
+      ctx.lineTo(0.24 * scale, -0.24 * scale);
+      ctx.lineTo(0.24 * scale, 0.24 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    for (const sk of lair.hitSparks || []) {
+      const sx = toScreenX(sk.x);
+      const sy = toScreenY(sk.y);
+      const a = Math.max(0, Math.min(1, sk.life / (sk.maxLife || 0.75)));
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = sk.color || '#7dd3fc';
+      ctx.beginPath();
+      ctx.arc(sx, sy, Math.max(2, (sk.size || 0.14) * scale), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  },
+
   _drawSecretLairEmissive(ctx, cw, ch, diver, toScreenX, toScreenY, scale, timeSec, lair) {
-    if (!lair?.spec) return;
+    if (!lair) return;
     const dpr = this._cachedDpr || 1;
+    if (!lair.spec || lair.isOpenWaterHarpoon) {
+      this._drawOpenWaterHarpoonFx(ctx, toScreenX, toScreenY, scale, dpr, lair);
+      return;
+    }
     const { spec, boss } = lair;
 
     // 1. Subtle Sonar-Revealed Tight-Squeeze Hairline Fissure (ZERO text callout!)
@@ -1775,7 +1824,10 @@ export const bossAndLairMethods = {
       ctx.restore();
     }
 
-    if (!lair.veilBreached) return;
+    if (!lair.veilBreached) {
+      if (lair.harpoonAlwaysReady) this._drawOpenWaterHarpoonFx(ctx, toScreenX, toScreenY, scale, dpr, lair);
+      return;
+    }
 
     const phasePal = getPhasePalette(boss?.phase || 1);
 

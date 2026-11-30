@@ -871,6 +871,22 @@ const BESPOKE_ITEM_STATS = Object.freeze({
     stats: { spearPower: 0.38, spearFireRateCut: 0.24, combatMaxHpBonus: 28, armorDR: 0.16, shieldMax: 25, dashCdCut: 0.22 },
     power: { id: 'poseidonArcTip', name: 'Poseidon Arc-Tip', desc: '🔥 Legendary: Every 3rd shot fires a Golden Hyper-Tip + +38% Spear DPS, +25 Shield & +16% Armor' },
   },
+  // v327 Progressive Level & Boss-Tuned Harpoons + Unified Air Tank Rigs
+  'harpoon:cenote-coral-lance': { archetype: 'combat', stats: { spearPower: 0.16, spearFireRateCut: 0.10, combatMaxHpBonus: 8 } },
+  'harpoon:vaucluse-surge-rail': { archetype: 'combat', stats: { spearPower: 0.28, spearFireRateCut: 0.14, swimSpeed: 0.08, combatMaxHpBonus: 14 } },
+  'harpoon:katla-thermo-spear': {
+    archetype: 'combat',
+    stats: { spearPower: 0.42, spearFireRateCut: 0.18, combatMaxHpBonus: 22, coldResist: 0.35, armorDR: 0.12 },
+    power: { id: 'thermoLance', name: 'Thermal Lance', desc: '+42% Harpoon DPS, +18% Fire Rate, +22 Boss HP & Cold Resistance' },
+  },
+  'harpoon:hadal-void-trident': {
+    archetype: 'combat',
+    stats: { spearPower: 0.58, spearFireRateCut: 0.22, combatMaxHpBonus: 32, armorDR: 0.18, shieldMax: 22 },
+    power: { id: 'poseidonArcTip', name: 'Void Overcharge', desc: '+58% Harpoon DPS, +22% Fire Rate, +32 Boss HP & Hyper-Tip every 3rd shot' },
+  },
+  'tank:cenote-twin-alloy': { archetype: 'tank', stats: { bonusStartBar: 25, gasBurnCut: 0.10, combatMaxHpBonus: 6 } },
+  'tank:abyssal-carbon-cyl': { archetype: 'tank', stats: { bonusStartBar: 45, gasBurnCut: 0.16, combatMaxHpBonus: 14, armorDR: 0.08 } },
+  'tank:hadal-hyper-lung': { archetype: 'tank', stats: { bonusStartBar: 68, gasBurnCut: 0.22, combatMaxHpBonus: 24, armorDR: 0.14, shieldMax: 16 } },
 });
 
 const TIER_STAT_SCALE = { common: 1.0, uncommon: 1.35, rare: 1.8, epic: 2.35, mythic: 2.9, legendary: 3.6 };
@@ -1587,6 +1603,14 @@ export function createWorldGearCachesForLevel(level, foundGearMap = null) {
  * so Treasure Maps unambiguously guide players to the exact skill upgrade they're hunting!
  */
 export const CHEST_GEAR_DROPS = Object.freeze([
+  // v327 Progressive Harpoon & Air-Tank Chest Drops
+  Object.freeze({ slot: 'harpoon', itemId: 'cenote-coral-lance', tier: 'rare', skillId: 'combat', rarityLabel: 'TIER II HARPOON', baseChance: 0.14, icon: '🪸' }),
+  Object.freeze({ slot: 'tank', itemId: 'cenote-twin-alloy', tier: 'rare', skillId: 'endurance', rarityLabel: 'TIER II AIR RIG', baseChance: 0.14, icon: '🫧' }),
+  Object.freeze({ slot: 'harpoon', itemId: 'vaucluse-surge-rail', tier: 'rare', skillId: 'combat', rarityLabel: 'TIER III HARPOON', baseChance: 0.12, icon: '🌊' }),
+  Object.freeze({ slot: 'tank', itemId: 'abyssal-carbon-cyl', tier: 'rare', skillId: 'endurance', rarityLabel: 'TIER III AIR RIG', baseChance: 0.12, icon: '💨' }),
+  Object.freeze({ slot: 'harpoon', itemId: 'katla-thermo-spear', tier: 'rare', skillId: 'combat', rarityLabel: 'TIER IV HARPOON', baseChance: 0.08, icon: '🌋' }),
+  Object.freeze({ slot: 'tank', itemId: 'hadal-hyper-lung', tier: 'rare', skillId: 'endurance', rarityLabel: 'TIER IV AIR RIG', baseChance: 0.08, icon: '⚡' }),
+  Object.freeze({ slot: 'harpoon', itemId: 'hadal-void-trident', tier: 'rare', skillId: 'combat', rarityLabel: 'TIER V APEX HARPOON', baseChance: 0.05, icon: '⚡' }),
   // Ultra-Rare Legendary Crown Jewels (~0.8% base; up to ~5.5% in Map Vaults / High Luck)
   Object.freeze({ slot: 'suit', itemId: 'legendary-aegis-exosuit', tier: 'legendary', skillId: 'armor', rarityLabel: 'ULTRA-RARE LEGENDARY', baseChance: 0.008, icon: '🛡️' }),
   Object.freeze({ slot: 'torch', itemId: 'legendary-photon-lance', tier: 'legendary', skillId: 'visibility', rarityLabel: 'ULTRA-RARE LEGENDARY', baseChance: 0.008, icon: '🔦' }),
@@ -1827,6 +1851,42 @@ function _hashChestSeed(str) {
  * on any expedition site or Endless Trench chamber (v220 / v230).
  * Deeper pockets yield Grotto Relic Chests with elevated rare/legendary drop luck!
  */
+/**
+ * Compute minimum Euclidean distance (meters) from world point (px, py) to the site's main path
+ * (guideline polyline, checkpoints, spawn, and exit) so chests are strictly hidden OFF the main route (v327).
+ */
+export function computeDistanceToMainPath(level, px, py) {
+  if (!level || !Number.isFinite(px) || !Number.isFinite(py)) return 0;
+  let minD = Infinity;
+
+  const distSeg = (ax, ay, bx, by) => {
+    const vx = bx - ax;
+    const vy = by - ay;
+    const lenSq = vx * vx + vy * vy;
+    if (lenSq < 1e-6) return Math.hypot(px - ax, py - ay);
+    const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / lenSq));
+    return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+  };
+
+  const gl = Array.isArray(level.guideline) ? level.guideline : [];
+  for (let i = 0; i < gl.length - 1; i++) {
+    const a = gl[i];
+    const b = gl[i + 1];
+    if (a && b) minD = Math.min(minD, distSeg(a.x, a.y, b.x, b.y));
+  }
+  const cps = Array.isArray(level.checkpoints) ? level.checkpoints : [];
+  for (let i = 0; i < cps.length; i++) {
+    const c = cps[i];
+    if (c) minD = Math.min(minD, Math.hypot(px - c.x, py - c.y));
+    if (i > 0 && cps[i - 1] && gl.length < 2) {
+      minD = Math.min(minD, distSeg(cps[i - 1].x, cps[i - 1].y, c.x, c.y));
+    }
+  }
+  if (level.spawn) minD = Math.min(minD, Math.hypot(px - level.spawn.x, py - level.spawn.y));
+  if (level.exitZone) minD = Math.min(minD, Math.hypot(px - level.exitZone.x, py - level.exitZone.y));
+  return Number.isFinite(minD) ? minD : 0;
+}
+
 export function createTreasureChestsForLevel(level, { seed = null, excludePoints = [] } = {}) {
   if (!level || level.isProvingGrounds) return [];
   const segs = Array.isArray(level.segments) ? level.segments : [];
@@ -1838,77 +1898,105 @@ export function createTreasureChestsForLevel(level, { seed = null, excludePoints
     ? (seed >>> 0)
     : _hashChestSeed(`${level.id || 'site'}:${Date.now() ^ Math.floor(Math.random() * 1e9)}`);
 
-  // Deterministic PRNG per dive run so chests appear in fresh exciting side-alcoves each expedition!
+  // Deterministic PRNG per dive run so chests appear in fresh hidden side-alcoves each expedition!
   let s = (seedVal || 1337) >>> 0;
   const nextRng = () => {
     s = (Math.imul(1664525, s) + 1013904223) >>> 0;
     return s / 4294967296;
   };
 
-  // Scale chest count with site length & depth: intro 2 chests (so 1 can be a Map Vault!), grand deep sites 3 chests
+  // Scale chest count with site length & depth: intro 2 chests, grand deep sites 3 chests
   const desiredCount =
     segs.length >= 10 || (level.maxDepthM || 0) >= 80
       ? 3
       : segs.length >= 4 || (level.maxDepthM || 0) >= 35
         ? 2
         : 1;
-  const chests = [];
-  const usedFracs =
-    desiredCount >= 3
-      ? [0.30 + nextRng() * 0.12, 0.56 + nextRng() * 0.12, 0.78 + nextRng() * 0.14]
-      : [0.36 + nextRng() * 0.14, 0.68 + nextRng() * 0.16];
 
-  for (let i = 0; i < desiredCount; i++) {
-    const segIdx = Math.max(1, Math.min(segs.length - 1, Math.floor(segs.length * usedFracs[i % usedFracs.length])));
-    const seg = segs[segIdx];
+  // Build candidate pool across ALL non-secretLair segments, prioritizing dead-end branches & deep side-wall alcoves
+  const candidatePool = [];
+  for (let si = 0; si < segs.length; si++) {
+    const seg = segs[si];
+    if (!seg || seg.secretLair) continue;
     const ax = seg.x1 ?? seg.ax ?? 0;
     const ay = seg.y1 ?? seg.ay ?? 10;
     const bx = seg.x2 ?? seg.bx ?? ax;
     const by = seg.y2 ?? seg.by ?? ay;
     const mx = (ax + bx) * 0.5;
     const my = (ay + by) * 0.5;
-    const r = Math.max(1.2, (seg.r ?? seg.ra ?? seg.radius ?? 3.2) * 0.52);
-    const sign = nextRng() < 0.5 ? -1 : 1;
+    const r = Math.max(1.4, seg.r ?? seg.ra ?? seg.rb ?? seg.radius ?? 3.2);
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.max(0.01, Math.hypot(dx, dy));
+    const nx = -dy / len;
+    const ny = dx / len;
 
-    const candidates = [
-      { x: mx + sign * r * 0.58, y: my + r * 0.44 },
-      { x: mx - sign * r * 0.48, y: my + r * 0.34 },
-      { x: mx, y: my },
+    // Sample off-axis wall pockets + dead-end tips (pushed away from corridor centerline!)
+    const rawPts = [
+      { x: bx + nx * r * 0.42, y: by + ny * r * 0.42 },
+      { x: bx - nx * r * 0.42, y: by - ny * r * 0.42 },
+      { x: mx + nx * r * 0.62, y: my + ny * r * 0.62 },
+      { x: mx - nx * r * 0.62, y: my - ny * r * 0.62 },
+      { x: bx, y: by },
     ];
-    let best = null;
-    for (const pt of candidates) {
-      if (Math.hypot(pt.x - spawnX, pt.y - spawnY) < 9.5) continue;
-      if (excludePoints.some((ep) => Math.hypot(pt.x - ep.x, pt.y - ep.y) < 6.5)) continue;
-      if (chests.some((c) => Math.hypot(pt.x - c.x, pt.y - c.y) < 11)) continue;
-      if (evaluateCaveSDF(level, pt.x, pt.y) < -0.65) {
-        best = pt;
-        break;
-      }
+    for (const pt of rawPts) {
+      if (pt.y < 5.0) continue; // Keep hidden underwater, never on the surface rim
+      if (Math.hypot(pt.x - spawnX, pt.y - spawnY) < 11.5) continue;
+      if (evaluateCaveSDF(level, pt.x, pt.y) >= -0.62) continue;
+      const snap = snapChestToCaveWall(level, pt.x, pt.y);
+      const mainPathDist = computeDistanceToMainPath(level, snap.x, snap.y);
+      // Must never sit directly on the main path (prefer >= 4.8m off guideline/checkpoints; absolute floor 2.6m)
+      if (mainPathDist < 2.6) continue;
+      candidatePool.push({
+        x: snap.x,
+        y: snap.y,
+        wallNx: snap.wallNx,
+        wallNy: snap.wallNy,
+        wallAngle: snap.wallAngle,
+        embedded: snap.embedded,
+        mainPathDist,
+        score: mainPathDist + nextRng() * 2.2,
+      });
     }
-    if (!best) continue;
+  }
 
-    const snap = snapChestToCaveWall(level, best.x, best.y);
-    const chestTier = i === 0 ? 'brass' : 'grotto';
-    chests.push({
-      id: `chest-${level.id || 's'}-${i + 1}`,
-      name: chestTier === 'grotto' ? 'Deep Grotto Relic Chest' : 'Sunken Brass Treasure Chest',
-      chestTier,
-      isMapVault: false,
-      skillFocus: null,
-      linkedMapId: null,
-      beaconRevealed: false,
-      x: Math.round(snap.x * 100) / 100,
-      y: Math.round(snap.y * 100) / 100,
-      wallNx: Math.round(snap.wallNx * 1000) / 1000,
-      wallNy: Math.round(snap.wallNy * 1000) / 1000,
-      wallAngle: Math.round(snap.wallAngle * 1000) / 1000,
-      embedded: snap.embedded,
-      opened: false,
-      openAnim: 0,
-      drop: null,
-      beamColor: chestTier === 'grotto' ? '#38bdf8' : '#facc15',
-      glintPhase: nextRng() * Math.PI * 2,
-    });
+  // Sort furthest-from-main-path first so chests ALWAYS hide in true side branches & dark alcoves!
+  candidatePool.sort((a, b) => b.score - a.score);
+
+  const chests = [];
+  for (let pass = 0; pass < 2 && chests.length < desiredCount; pass++) {
+    const minPathReq = pass === 0 ? 5.2 : 2.6;
+    for (const cand of candidatePool) {
+      if (chests.length >= desiredCount) break;
+      if (cand.mainPathDist < minPathReq) continue;
+      if (excludePoints.some((ep) => Math.hypot(cand.x - ep.x, cand.y - ep.y) < 6.5)) continue;
+      if (chests.some((c) => Math.hypot(cand.x - c.x, cand.y - c.y) < 12.5)) continue;
+
+      const idx = chests.length;
+      const chestTier = idx === 0 ? 'brass' : 'grotto';
+      chests.push({
+        id: `chest-${level.id || 's'}-${idx + 1}`,
+        name: chestTier === 'grotto' ? 'Hidden Grotto Gear Chest' : 'Hidden Alcove Gear Chest',
+        chestTier,
+        isMapVault: false,
+        hiddenOffPath: true,
+        mainPathDistM: Math.round(cand.mainPathDist * 10) / 10,
+        skillFocus: null,
+        linkedMapId: null,
+        beaconRevealed: false,
+        x: Math.round(cand.x * 100) / 100,
+        y: Math.round(cand.y * 100) / 100,
+        wallNx: Math.round(cand.wallNx * 1000) / 1000,
+        wallNy: Math.round(cand.wallNy * 1000) / 1000,
+        wallAngle: Math.round(cand.wallAngle * 1000) / 1000,
+        embedded: cand.embedded,
+        opened: false,
+        openAnim: 0,
+        drop: null,
+        beamColor: chestTier === 'grotto' ? '#38bdf8' : '#facc15',
+        glintPhase: nextRng() * Math.PI * 2,
+      });
+    }
   }
   return chests;
 }

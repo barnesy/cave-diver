@@ -117,7 +117,24 @@ export function drawEmbeddedChest3D(ctx, tc, sx, sy, scale, timeSec, diver, rigG
 
   const pulse = 0.5 + 0.5 * Math.sin(timeSec * 3.6 + (tc.glintPhase || idx));
   const distM = diver ? Math.hypot(diver.x - tc.x, diver.y - tc.y) : 99;
-  const flareAlpha = tc.opened ? Math.max(0, 1 - openedAge / spectacleDur) : (distM < 18 || tc.beaconRevealed ? 0.78 : 0.42);
+  // v327 Hidden Chests: stay veiled in cave shadow until diver's torch cone sweeps over them or they swim close!
+  let inTorchBeam = false;
+  if (diver && distM < 17 + (rigGlowBonus || 0) * 6 && diver.torchOn !== false) {
+    const tAng = Number.isFinite(diver.torchAngle) ? diver.torchAngle : (diver.angle || 0);
+    const toX = (tc.x - diver.x) / Math.max(0.01, distM);
+    const toY = (tc.y - diver.y) / Math.max(0.01, distM);
+    const dot = toX * Math.cos(tAng) + toY * Math.sin(tAng);
+    inTorchBeam = dot >= 0.72;
+  }
+  const chestDiscovered = tc.opened || tc.beaconRevealed || distM < 8.5 || inTorchBeam;
+  const hiddenAlphaMult = chestDiscovered ? 1.0 : 0.24;
+  const flareAlpha = tc.opened
+    ? Math.max(0, 1 - openedAge / spectacleDur)
+    : tc.beaconRevealed
+      ? 0.72
+      : (distM < 7.5 || inTorchBeam)
+        ? 0.48
+        : 0;
   const wallAngle = Number.isFinite(tc.wallAngle) ? tc.wallAngle : 0;
 
   const sizeMult = tc.isMapVault ? 1.18 : 1.0;
@@ -131,6 +148,7 @@ export function drawEmbeddedChest3D(ctx, tc, sx, sy, scale, timeSec, diver, rigG
 
   // 1. Volumetric God-Ray Light Cone & Discovery Shockwaves (aligned to chest outward wall normal!)
   ctx.save();
+  ctx.globalAlpha = hiddenAlphaMult;
   ctx.translate(sx, sy);
   ctx.rotate(wallAngle);
 
@@ -512,8 +530,8 @@ export function drawEmbeddedChest3D(ctx, tc, sx, sy, scale, timeSec, diver, rigG
     ctx.restore();
   }
 
-  // 4. Clean proximity badge when closed (never clutters far-away screen)
-  if (!tc.opened && (distM <= 12 + rigGlowBonus || tc.beaconRevealed)) {
+  // 4. Clean close-range proximity badge only when right next to hidden chest (v327: stays genuinely hidden until discovered!)
+  if (!tc.opened && (distM <= 5.2 || tc.beaconRevealed)) {
     const label = tc.isMapVault ? `👑 ${tc.name.toUpperCase()}` : tc.chestTier === 'grotto' ? '💠 GROTTO CHEST' : '🧰 TREASURE CHEST';
     ctx.save();
     ctx.font = '800 9px ui-monospace, SFMono-Regular, Menlo, monospace';

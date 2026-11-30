@@ -1508,6 +1508,10 @@ export class DiveComputerHUD {
     rescueDrillMeta = null,
     endedState = '',
     spectatingPeer = false,
+    gearOnlyLoot = false,
+    autoRegulateGas = false,
+    chestFoundCount = 0,
+    chestTotalCount = 0,
     timeSec = 0,
     dt = 0.016,
   }) {
@@ -1708,12 +1712,12 @@ export class DiveComputerHUD {
       setClass(this.elAscentCol, showPace ? 'dc-ascent-col ascending' : 'dc-ascent-col');
     }
 
-    // Gas Tank Selectors & Optimal Depth Recommendation
+    // Gas Tank Selectors & Optimal Depth Recommendation (auto-regulated single AIR gauge in v327!)
     const resolvedAscent = ascentConfig || getAscentConfig(level);
     const ascending = checkpointsHit.has(resolvedAscent.turnaroundId);
-    const recGasId = getRecommendedGas(diveState, { ascending });
+    const recGasId = autoRegulateGas ? diveState.activeGasId : getRecommendedGas(diveState, { ascending });
     const ascentStep = getAscentInstruction(diveState, diver.y, checkpointsHit, resolvedAscent, nextCheckpoint);
-    const gasCoach = getGasSwitchCoach(diveState, diver.y, { ascending });
+    const gasCoach = autoRegulateGas ? null : getGasSwitchCoach(diveState, diver.y, { ascending });
 
     // One-tap interactive gas-switch callout banner (descent 22m TMX switch, wrong O2/hypoxic gas, or ascent switch)
     let calloutPrompt = gasCoach;
@@ -1771,22 +1775,25 @@ export class DiveComputerHUD {
       setStyleProp(ui.fill, 'backgroundColor', tank.bar < 45 ? '#ef4444' : mix.color);
     }
 
-    // Mobile Compact Single-Button Active Gas Pill (v149)
+    // Single Unified Air Supply Gauge (v327: replaces 3-tank gas switching when autoRegulateGas is active)
     if (this.btnGasCompact) {
       const actId = diveState.activeGasId;
       const actTank = diveState.tanks[actId];
       const actMix = mixMap[actId] || GAS_MIXES[actId];
-      const targetRecId = calloutPrompt?.targetGas || (recGasId !== actId ? recGasId : null);
+      const targetRecId = autoRegulateGas ? null : (calloutPrompt?.targetGas || (recGasId !== actId ? recGasId : null));
       const needsSwitch = Boolean(targetRecId && targetRecId !== actId);
       const isUrgent = Boolean(needsSwitch && calloutPrompt?.severity === 'danger');
       const recMix = targetRecId ? (mixMap[targetRecId] || GAS_MIXES[targetRecId]) : null;
-      const compactCls = `gas-compact-btn${this._gasDrawerOpen ? ' open' : ''}${needsSwitch ? ' needs-switch' : ''}${isUrgent ? ' urgent' : ''}`;
+      const barVal = Math.max(0, Math.round(actTank?.bar ?? 0));
+      const maxBar = Math.max(1, actMix.startBar || 200);
+      const airPct = Math.max(0, Math.min(100, Math.round((barVal / maxBar) * 100)));
+      const compactCls = `gas-compact-btn${this._gasDrawerOpen && !autoRegulateGas ? ' open' : ''}${needsSwitch ? ' needs-switch' : ''}${isUrgent ? ' urgent' : ''}${autoRegulateGas ? ' unified-air' : ''}${barVal < 45 ? ' low-air' : ''}`;
       setClass(this.btnGasCompact, compactCls);
-      setText(this.elGasCompactName, needsSwitch && recMix ? `→ ${recMix.name}` : actMix.name);
-      setText(this.elGasCompactBar, `${Math.round(actTank?.bar ?? 0)}b`);
-      const actPct = Math.max(0, Math.min(100, Math.round(((actTank?.bar ?? 0) / (actMix.startBar || 200)) * 200) * 0.5));
+      setText(this.elGasCompactName, autoRegulateGas ? `🫧 AIR · ${airPct}%` : (needsSwitch && recMix ? `→ ${recMix.name}` : actMix.name));
+      setText(this.elGasCompactBar, `${barVal}b`);
+      const actPct = Math.max(0, Math.min(100, Math.round(((actTank?.bar ?? 0) / maxBar) * 200) * 0.5));
       setStyleProp(this.elGasCompactFill, 'width', `${actPct}%`);
-      setStyleProp(this.elGasCompactFill, 'backgroundColor', (actTank?.bar ?? 0) < 45 ? '#ef4444' : actMix.color);
+      setStyleProp(this.elGasCompactFill, 'backgroundColor', barVal < 45 ? '#ef4444' : barVal < 80 ? '#f59e0b' : '#38bdf8');
     }
 
     // Alerts Strip (uses active level mixMap so gasOverrides on L12–L20 display accurately)
@@ -1826,7 +1833,9 @@ export class DiveComputerHUD {
     const gasBadgeCls = recGasId === diveState.activeGasId ? 'obj-gas ok' : 'obj-gas switch';
     const gasBadgeTxt = recGasId === diveState.activeGasId ? `✓ ${recName}` : `→ ${recName}`;
 
-    const relicStatTxt = collectiblesTotal > 0 ? `💎 ${collectedCount}/${collectiblesTotal}` : '';
+    const relicStatTxt = gearOnlyLoot
+      ? (chestTotalCount > 0 ? `🧳 ${chestFoundCount}/${chestTotalCount}` : '')
+      : (collectiblesTotal > 0 ? `💎 ${collectedCount}/${collectiblesTotal}` : '');
     const exploreStatTxt = collectiblesTotal > 0 ? `🧭 ${exploredPct}%` : '';
 
     const isProbe = level?.recoveryTarget?.kind === 'probe';

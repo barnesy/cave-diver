@@ -810,6 +810,7 @@ export class CaveRenderer {
     mutatorId = '',
     expeditionModifiers = null,
     compactHud = false,
+    gearOnlyLoot = false,
     spaceClearanceM = 4.0,
     breathState = 'hold',
     squeezeDust = null,
@@ -1107,9 +1108,11 @@ export class CaveRenderer {
 
     // 6. Checkpoints, Collectables & Recovery Target
     this._drawCheckpoints(ctx, toScreenX, toScreenY, scale, checkpointsHit, nextCheckpoint, timeSec);
-    this._drawCollectibles(ctx, viewWorldLeft, viewWorldRight, toScreenX, toScreenY, scale, collectedIds, timeSec, diver);
-    if (this.level.recoveryTarget) {
-      this._drawRecoveryTarget(ctx, diver, peerList, bodyRecovered, carryingBody, toScreenX, toScreenY, scale, timeSec);
+    if (!gearOnlyLoot) {
+      this._drawCollectibles(ctx, viewWorldLeft, viewWorldRight, toScreenX, toScreenY, scale, collectedIds, timeSec, diver);
+      if (this.level.recoveryTarget) {
+        this._drawRecoveryTarget(ctx, diver, peerList, bodyRecovered, carryingBody, toScreenX, toScreenY, scale, timeSec);
+      }
     }
 
     // 7. Bubbles
@@ -1181,7 +1184,7 @@ export class CaveRenderer {
       this._drawDiverHydroWake?.(ctx, diver, toScreenX, toScreenY, scale, timeSec);
     }
     this._drawBuddyRescueTethers(ctx, diver, peerList, toScreenX, toScreenY, scale, timeSec, airShareBeams);
-    const lairArmed = Boolean(secretLair?.combatMode && secretLair?.weaponEquipped && !secretLair?.bossDefeated);
+    const lairArmed = Boolean(secretLair?.weaponEquipped && (secretLair?.harpoonAlwaysReady || (secretLair?.combatMode && !secretLair?.bossDefeated)));
     for (let i = 0; i < peerList.length; i++) {
       const peer = peerList[i];
       if (peer) peer._squadIdx = i;
@@ -1241,7 +1244,7 @@ export class CaveRenderer {
         });
       }
     }
-    if (salvage?.liftBagActive || (salvage?.inflateAnim || 0) > 0.02) {
+    if (!gearOnlyLoot && (salvage?.liftBagActive || (salvage?.inflateAnim || 0) > 0.02)) {
       this._drawDiverLiftBag(ctx, diver, salvage, toScreenX, toScreenY, scale, timeSec, mechFx, collectedIds, carryingBody);
     }
 

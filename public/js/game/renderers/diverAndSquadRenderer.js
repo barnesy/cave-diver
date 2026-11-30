@@ -7,6 +7,10 @@ import { getScubaSignalById } from '../diveSignals.js';
 import { resolveDiverLiveryPalette } from '../rigLivery.js';
 import { getDiverAvatarAppearance, buildSquadMemberAvatar } from '../playerAvatar.js';
 import { resolveLiveDiverExpression } from '../beachPartyDock.js';
+import {
+  drawUnderwaterAvatarJiggleOverlay,
+  drawUnderwaterWaterDance,
+} from './waterAvatarRenderer.js';
 
 const _liveExprCtx = {
   moodOverride: null,
@@ -788,6 +792,16 @@ export const diverAndSquadRendererMethods = {
     const liveryPalette = diver.livery ? resolveDiverLiveryPalette(diver.livery) : null;
     if (liveryPalette?.wakeProfile?.active) this._drawDiverGearAura?.(ctx, sx, sy, scale, timeSec, liveryPalette);
 
+    // v327 Full 2.5D Yaw + Gear-Compatible Underwater Water Dance!
+    if (diver.waterDance?.active) {
+      const danceAvatar = isPeer
+        ? getDiverAvatarAppearance(buildSquadMemberAvatar(diver, diver._squadIdx || 0))
+        : getDiverAvatarAppearance(diver.avatar || null);
+      drawUnderwaterWaterDance(ctx, sx, sy, scale, timeSec, diver, danceAvatar, liveryPalette, diver.waterDance, diver.waterJiggle || null);
+      ctx.restore();
+      return;
+    }
+
     // 1. Far leg (behind torso)
     this._drawArticulatedLeg(ctx, body.pelvis, body.legs[1], toScreenX, toScreenY, scale, isPeer, true, liveryPalette, timeSec);
 
@@ -865,6 +879,8 @@ export const diverAndSquadRendererMethods = {
       liveExpression,
       swimSpeed: Math.hypot(diver.vx || 0, diver.vy || 0),
     });
+    // v327 Unified Avatar Anatomy + Swimwear + Buoyant Hair + Coupled Underwater Jiggle Physics!
+    drawUnderwaterAvatarJiggleOverlay(ctx, u, scale, avatarApp, liveryPalette, diver.waterJiggle || null, timeSec);
     ctx.restore();
 
     // 4. Near leg (in front of pelvis)

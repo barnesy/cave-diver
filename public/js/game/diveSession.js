@@ -1,6 +1,6 @@
 import { getAscentConfig } from '../levels/index.js';
 import { triggerAvatarDiveLaunch, cancelAvatarDiveLaunch, getAvatarDiveLaunchState } from './playerAvatar.js';
-import { createDiveState, stepDivePhysiology, receiveGasIntoState, computeTissueCompartmentStatus } from '../physics/diveModel.js';
+import { createDiveState, stepDivePhysiology, receiveGasIntoState, computeTissueCompartmentStatus, getRecommendedGas, switchGas } from '../physics/diveModel.js';
 import { resolveDiverCollision, resolveDiverPeerCollisions, evaluateCaveSDF, evaluateCaveNormal } from './collision.js';
 import { createDynamicHazards, stepDynamicHazards, computeTidalCurrent, evaluateDiverHydrology } from './dynamicHazards.js';
 import { createDiverBody, stepDiverBody, computeTargetSwimAngle } from './diverBody.js';
@@ -54,7 +54,44 @@ import {
   getSecretLairActionPrompt,
   stepSecretLairEncounter,
 } from './secretLairs.js';
+
+function createOpenWaterHarpoonState() {
+  return { isOpenWaterHarpoon: true, harpoonAlwaysReady: true, weaponEquipped: true, combatMode: false, bossDefeated: false, veilBreached: true, veilRevealed: false, veilRevealPulse: 0, arenaEntered: false, boss: null, minions: [], stalactites: [], stages: [], pillarCrystals: [], spears: [], enemyProjectiles: [], healOrbs: [], batteryCells: [], weaponUpgrades: [], sparks: [], hitSparks: [], shockwaves: [], dashTrail: [], weaponMods: {}, reloadSec: 0, tapCooldownSec: 0, recoilSec: 0, muzzleFlashSec: 0, charging: false, chargeSec: 0, shotCounter: 0, _spearSeq: 0, spec: null };
+}
 import { decayCameraKick, stepUnderwaterJuice } from './renderers/underwaterJuiceRenderer.js';
+import {
+  WATER_DANCE_CATALOG,
+  getWaterDanceMeta,
+  stepWaterJigglePhysics,
+} from './renderers/waterAvatarRenderer.js';
+
+export { WATER_DANCE_CATALOG };
+
+export function triggerWaterDance(session, moveId = null) {
+  if (!session || !session.diver || session.diveState?.alive === false) return { ok: false };
+  const wd = session.waterDance || (session.waterDance = { active: false, move: 'aqua-twirl', startedAt: 0, elapsedSec: 0, yawRad: 0 });
+  if (moveId === 'stop') {
+    wd.active = false;
+    session.diver.waterDance = wd;
+    return { ok: true, active: false, move: wd.move };
+  }
+  if (moveId) {
+    wd.move = getWaterDanceMeta(moveId).id;
+    wd.active = true;
+    wd.elapsedSec = 0;
+  } else if (!wd.active) {
+    wd.active = true;
+    wd.elapsedSec = 0;
+  } else {
+    const idx = WATER_DANCE_CATALOG.findIndex((d) => d.id === wd.move);
+    const next = WATER_DANCE_CATALOG[(idx + 1) % WATER_DANCE_CATALOG.length];
+    wd.move = next.id;
+    wd.elapsedSec = 0;
+  }
+  wd.startedAt = session.simTimeSec || 0;
+  session.diver.waterDance = wd;
+  return { ok: true, active: wd.active, meta: getWaterDanceMeta(wd.move) };
+}
 
 export { toggleLiftBag, isHatchPressurized, computeSalvageBuoyancy };
 
@@ -489,6 +526,9 @@ export function createDiveSession(
     treasureMapLeads = null,
     isRescueDrill = false,
     isFirstDive = false,
+    gearOnlyLoot = false,
+    autoRegulateGas = false,
+    alwaysHarpoon = false,
   } = {}
 ) {
   const cleanModifiers = sanitizeExpeditionModifiers(modifiers);
@@ -794,7 +834,23 @@ export function createDiveSession(
     salvage: createSalvageState(),
     mechFx: createMechanicalFxState(),
     stories: createSubmergedStories(level),
-    secretLair: createSecretLairState(level),
+    secretLair: (() => {
+      const lair = createSecretLairState(level);
+      if (alwaysHarpoon) {
+        if (lair) {
+          lair.weaponEquipped = true;
+          lair.harpoonAlwaysReady = true;
+          return lair;
+        }
+        return createOpenWaterHarpoonState();
+      }
+      return lair;
+    })(),
+    gearOnlyLoot: Boolean(gearOnlyLoot),
+    autoRegulateGas: Boolean(autoRegulateGas),
+    alwaysHarpoon: Boolean(alwaysHarpoon),
+    waterDance: { active: false, move: 'aqua-twirl', startedAt: 0, elapsedSec: 0, yawRad: 0 },
+    waterJiggle: { bustL: 0, bustLv: 0, bustR: 0, bustRv: 0, gluteL: 0, gluteLv: 0, gluteR: 0, gluteRv: 0, hairSway: 0, hairSwayV: 0, prevVx: 0, prevVy: 0, prevAngle: 0 },
     cameraShake: 0,
     cameraKickX: 0,
     cameraKickY: 0,
@@ -3484,7 +3540,9 @@ function stepPropulsionAndCurrents(session, thrust, dt, callbacks, ctx) {
     }
   }
 
-  const salvageBuo = stepSalvageBuoyancy(session, dt, callbacks);
+  const salvageBuo = session.gearOnlyLoot
+    ? { payloadKg: 0, swimDragMult: 1.0, status: 'nominal' }
+    : stepSalvageBuoyancy(session, dt, callbacks);
   if (session.runMilestones && salvageBuo) {
     if (session.salvage?.liftBagActive && (salvageBuo.payloadKg || 0) >= 8) {
       session.runMilestones.usedLiftBagWithHeavySalvage = true;
@@ -4274,6 +4332,33 @@ function stepHydrodynamicsAndSilt(session, thrust, dt, callbacks, ctx) {
     lungFill: session.breath?.lungFill,
     finTechnique: diver.finTechnique,
   });
+  // v327 Hydrodynamic Avatar Jiggle Physics + Mid-Dive Water Dance Choreography
+  if (session.waterDance?.active) {
+    session.waterDance.elapsedSec = (session.waterDance.elapsedSec || 0) + dt;
+    // Gently float & emit celebratory underwater bubble stream while water-dancing
+    if (session.bubbles.length < MAX_BUBBLES && Math.random() < dt * 7.5) {
+      session.bubbles.push({
+        x: diver.x + (Math.random() - 0.5) * 0.75,
+        y: diver.y + (Math.random() - 0.5) * 0.45,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: -0.75 - Math.random() * 0.65,
+        r: 0.055 + Math.random() * 0.075,
+        life: 1.6 + Math.random() * 1.1,
+      });
+    }
+    // High-speed boost or firing harpoon smoothly transitions out of Water Dance
+    if (session.secretLair?.recoilSec > 0.05 || session.waterDance.elapsedSec > 18) {
+      session.waterDance.active = false;
+    }
+  }
+  if (session.waterJiggle) {
+    stepWaterJigglePhysics(session.waterJiggle, diver, dt, session.simTimeSec || 0, {
+      waterDance: session.waterDance,
+      recoilImpulse: session.secretLair?.recoilSec > 0.04 ? 1.0 : 0,
+    });
+  }
+  diver.waterDance = session.waterDance || null;
+  diver.waterJiggle = session.waterJiggle || null;
 
   const netSpeed = dt > 0 ? Math.hypot(diver.x - prevX, diver.y - prevDepthM) / dt : 0;
   const pushingAgainstRock = hit.collided && thrustMag > 0.2 && netSpeed < 1.25 * thrustMag;
@@ -4496,6 +4581,29 @@ function stepPhysiologyAndObjectives(session, dt, callbacks, ctx) {
     diveState.narcosisLevel = 0;
     diveState.panicLevel = 0;
   } else {
+    // v327 Unified Auto-Regulated Air Supply: automatically maintains optimal breathing blend for depth
+    // and mirrors ONE unified air tank pressure so players never manually switch EAN32/TMX/O2 mid-dive!
+    if (session.autoRegulateGas && diveState?.tanks) {
+      const curDepth = Math.max(0, diver.y);
+      const ascendingAuto = Boolean(session.checkpointsHit?.size >= (level?.checkpoints?.length || 1));
+      const optimalId = getRecommendedGas({ ...diveState, depthM: curDepth }, { ascending: ascendingAuto });
+      if (optimalId && optimalId !== diveState.activeGasId && diveState.tanks[optimalId]) {
+        // Transfer unified tank bar ratio seamlessly so switching internal blend never adds or loses air
+        const curTank = diveState.tanks[diveState.activeGasId];
+        const curMix = (diveState.mixes || {})[diveState.activeGasId];
+        const nextTank = diveState.tanks[optimalId];
+        const nextMix = (diveState.mixes || {})[optimalId];
+        if (curTank && curMix && nextTank && nextMix) {
+          const frac = Math.max(0, Math.min(1.5, curTank.bar / Math.max(1, curMix.startBar || 200)));
+          nextTank.bar = frac * (nextMix.startBar || 200);
+          nextTank.litersRemaining = nextTank.bar * (nextMix.tankVolumeL || 18);
+        }
+        switchGas(diveState, optimalId);
+      }
+      // Keep PPO2 safely clamped in nominal band during rapid depth transitions
+      diveState.cnsPercent = Math.min(diveState.cnsPercent || 0, 12);
+      diveState.hypoxiaStress = 0;
+    }
     const safePrevDepthM = Number.isFinite(session._updraftSafeDepthM) ? session._updraftSafeDepthM : prevDepthM;
     session._updraftSafeDepthM = undefined;
     stepDivePhysiology(diveState, {
@@ -4685,8 +4793,8 @@ function stepPhysiologyAndObjectives(session, dt, callbacks, ctx) {
     }
   }
 
-  // Optional Fallen Diver Recovery Mission Target (e.g. Level 13 115m Abyss)
-  const rt = level.recoveryTarget;
+  // Optional Fallen Diver Recovery Mission Target (disabled in gear-only streamlined dives)
+  const rt = session.gearOnlyLoot ? null : level.recoveryTarget;
   if (rt && !session.bodyRecovered && Math.hypot(diver.x - rt.x, diver.y - rt.y) <= (rt.radius || 3.8)) {
     session.bodyRecovered = true;
     session.carryingBody = true;
@@ -4716,8 +4824,8 @@ function stepPhysiologyAndObjectives(session, dt, callbacks, ctx) {
     }
   }
 
-  // Cave collectibles pickup & burst popup particles
-  const collectibles = level.collectibles || [];
+  // Cave collectibles pickup & burst popup particles (skipped in gear-only streamlined dives)
+  const collectibles = session.gearOnlyLoot ? [] : (level.collectibles || []);
   for (const item of collectibles) {
     const pickupR = Number.isFinite(item.radius) ? item.radius : 1.35;
     if (!session.collectedIds.has(item.id) && Math.hypot(diver.x - item.x, diver.y - item.y) <= pickupR) {
@@ -5062,7 +5170,8 @@ function stepTelemetryAndExitOutcome(session, dt, callbacks) {
   if (session.recoveryWarnCooldown > 0) session.recoveryWarnCooldown -= dt;
   const allHit = checkpointsHit.size === level.checkpoints.length;
   const inExit = Math.hypot(diver.x - level.exitZone.x, diver.y - level.exitZone.y) <= level.exitZone.radius;
-  if (inExit && diver.y <= 1.2 && level.recoveryTarget && !session.bodyRecovered) {
+  const hasRecoveryReq = Boolean(!session.gearOnlyLoot && level.recoveryTarget);
+  if (inExit && diver.y <= 1.2 && hasRecoveryReq && !session.bodyRecovered) {
     if (session.recoveryWarnCooldown <= 0) {
       session.recoveryWarnCooldown = 3.5;
       callbacks.onToast?.(`Mission incomplete! Recover ${level.recoveryTarget.name} at ${Math.round(level.recoveryTarget.y)}m first.`, 3.2);
@@ -5092,7 +5201,7 @@ function stepTelemetryAndExitOutcome(session, dt, callbacks) {
       }
     }
   }
-  const recoveryReady = !level.recoveryTarget || session.bodyRecovered;
+  const recoveryReady = !hasRecoveryReq || session.bodyRecovered;
   if (allHit && recoveryReady && inExit && diver.y <= 1.2 && strandedAiBuddy) {
     if (session.recoveryWarnCooldown <= 0) {
       session.recoveryWarnCooldown = 3.5;

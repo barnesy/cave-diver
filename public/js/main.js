@@ -157,7 +157,9 @@ import {
   buildParGhostTrack,
   applyPeerWreckAction,
   placeWorldBeacon,
+  triggerWaterDance,
 } from './game/diveSession.js';
+import { isLevelUnlocked, getUnlockRequirementForLevel } from './game/levelProgression.js';
 import {
   computeDiverScoreSummary,
   computeTeamScoreSummary,
@@ -592,7 +594,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=326',
+  mapRasterUrl: './assets/map-expedition.jpg?v=327',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -792,7 +794,7 @@ function setDivePaused(paused) {
 }
 
 function trySwitchGas(gasId, { bypassSafety = false } = {}) {
-  if (mode !== 'diving' || !session || divePaused) return false;
+  if (mode !== 'diving' || !session || divePaused || session.autoRegulateGas) return false;
   const ds = session.diveState;
   const tank = ds?.tanks?.[gasId];
   const mix = GAS_MIXES[gasId];
@@ -973,18 +975,11 @@ const input = new InputController({
   torchStickKnobEl: document.getElementById('torch-knob'),
   onGasSelect: (gasId) => trySwitchGas(gasId),
   onRecommendedGasSwitch: () => {
-    if (mode !== 'diving' || !session || divePaused || session.secretLair?.combatMode) return false;
+    if (mode !== 'diving' || !session || divePaused) return false;
+    if (session.alwaysHarpoon) return fireSpeargunAction({ isTap: true });
     const ds = session.diveState;
-    const ascending =
-      session.checkpointsHit.size >= (session.level.checkpoints?.length || 1) ||
-      Boolean(session.carryingBody || session.bodyRecovered) ||
-      ds.stopDepthM > 0;
-    const rec = getRecommendedGas(ds, { ascending });
-    if (rec && rec !== ds.activeGasId) {
-      return trySwitchGas(rec);
-    }
-    showToast(`Optimal gas already active (${getActiveGasName(ds.activeGasId)})`, 1.5);
-    return true;
+    const rec = getRecommendedGas(ds, { ascending: session.checkpointsHit.size >= (session.level.checkpoints?.length || 1) || ds.stopDepthM > 0 });
+    return rec && rec !== ds.activeGasId ? trySwitchGas(rec) : true;
   },
   onPauseToggle: () => {
     if (closeTopmostOverlay()) return true;
@@ -1356,6 +1351,7 @@ function renderCurrentFrameForPhoto(photoMode) {
     mutatorId: session.mutatorId || '',
     expeditionModifiers: session.modifiers || null,
     compactHud: false,
+    gearOnlyLoot: Boolean(session.gearOnlyLoot),
     spaceClearanceM: session.spaceClearanceM ?? 4.0,
     breathState: session.breath?.state || 'hold',
     squeezeDust: session.squeezeDust || null,
@@ -1631,7 +1627,7 @@ function syncCombatModeHud(sess) {
 function fireSpeargunAction({ aimAngle = null, isTap = false } = {}) {
   if (mode !== 'diving' || !session || divePaused || photoModeState.active || session.endedState) return false;
   const lair = session.secretLair;
-  if (!lair?.combatMode || !lair?.weaponEquipped || lair?.bossDefeated || !session.diveState?.alive) return false;
+  if (!lair?.weaponEquipped || (!lair.harpoonAlwaysReady && (!lair.combatMode || lair.bossDefeated)) || !session.diveState?.alive) return false;
   audio.unlock();
   const torchAim = input.getTorchAim();
   const rawAngle = Number.isFinite(aimAngle)
@@ -1670,6 +1666,18 @@ btnHudSpear?.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   fireSpeargunAction({ isTap: true });
 });
+const btnHudWaterDance = document.getElementById('btn-hud-water-dance');
+function triggerWaterDanceAction() {
+  if (mode !== 'diving' || !session || divePaused || session.endedState) return false;
+  const res = triggerWaterDance(session);
+  if (res.ok && res.meta) {
+    btnHudWaterDance?.classList.toggle('active', Boolean(res.active));
+    showToast(`${res.meta.icon} Water Dance: ${res.meta.label}!`, 2.0, { critical: true });
+  }
+  return Boolean(res.ok);
+}
+btnHudWaterDance?.addEventListener('click', (e) => { e.stopPropagation(); triggerWaterDanceAction(); });
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyJ' && !e.repeat && mode === 'diving' && !divePaused) triggerWaterDanceAction(); });
 
 function computeMouseWorldAimAngle(clientX, clientY) {
   if (!session?.diver) return null;
@@ -1855,7 +1863,7 @@ function syncTechGearHud(sess) {
   const torchOn = sess.diver?.torchOn !== false;
   const nearSiltyFloor = Boolean(sess.diver?.nearSiltyFloor);
   const kickStyle = sess.diver?.kickStyle || 'glide';
-  const hasSpear = Boolean(sess.secretLair?.combatMode && sess.secretLair?.weaponEquipped && !sess.secretLair?.bossDefeated);
+  const hasSpear = Boolean(sess.secretLair?.weaponEquipped && (sess.secretLair?.harpoonAlwaysReady || (sess.secretLair?.combatMode && !sess.secretLair?.bossDefeated)));
   const spearCharging = Boolean(sess.secretLair?.charging);
   const spearCool = (sess.secretLair?.reloadSec || 0) > 0.05;
   const key = `drl:${drillsOn}:${activeDrillKind}:${drillsDone}|stg:${staged}:${canStage}|lb:${lbActive}:${trimStatus}:${payloadKg}|${hasSonar}:${cdSec}|${hasDpv}:${dpvOn}:${dpvPct}|${hasCcr}:${ccrPct}|t:${torchOn}|fk:${nearSiltyFloor ? kickStyle : ''}|sp:${hasSpear}:${spearCharging}:${spearCool}`;
@@ -1904,7 +1912,7 @@ function syncTechGearHud(sess) {
     if (hasSpear) {
       btnHudSpear.innerHTML = spearCharging
         ? '🔱 CHARGING...'
-        : '🔱 FIRE <span class="kbd-hint">[F]</span>';
+        : '🔱 HARPOON <span class="kbd-hint">[F]</span>';
       btnHudSpear.className = `gear-hud-btn spear${spearCharging ? ' charging' : spearCool ? ' cooling' : ''}`;
     }
   }
@@ -2860,6 +2868,9 @@ function startDiveRun(multiplayer = false, restoredState = null) {
     treasureMapLeads: loadCareerLogbook()?.treasureMapLeads || null,
     isFirstDive: !activeLevel.isProvingGrounds && (loadCareerLogbook()?.totalDives || 0) === 0,
     isRescueDrill: isDrillLaunch,
+    gearOnlyLoot: true,
+    autoRegulateGas: true,
+    alwaysHarpoon: true,
   });
   const runMutMeta = session.mutatorId ? getDailyMutatorById(session.mutatorId) : null;
   session._dailyBadgeLabel = runMutMeta
@@ -4062,6 +4073,11 @@ let menuBgBakeTimer = null;
 async function selectAndLoadLevel(chosenId, { focusMap = true } = {}) {
   if (lan.room && !lan.isHost()) {
     showToast('Host selects the expedition site in co-op.', 2.0);
+    return;
+  }
+  if (!isLevelUnlocked(chosenId, loadCareerLogbook(), LEVELS)) {
+    const req = getUnlockRequirementForLevel(chosenId, LEVELS);
+    showToast(`🔒 Clear ${req?.prevLevelName || 'the previous site'} first to unlock!`, 2.6);
     return;
   }
   if (menuBgBakeTimer) { clearTimeout(menuBgBakeTimer); menuBgBakeTimer = null; }
@@ -6876,6 +6892,10 @@ function stepSimulation(dt) {
     rescueDrillMeta: session.rescueDrillMeta || null,
     endedState: session.endedState || '',
     spectatingPeer: Boolean(spectatingPeer),
+    gearOnlyLoot: Boolean(session.gearOnlyLoot),
+    autoRegulateGas: Boolean(session.autoRegulateGas),
+    chestFoundCount: (session.treasureChests || []).filter((c) => c.opened).length + (session.worldGearCaches || []).filter((c) => c.opened).length,
+    chestTotalCount: (session.treasureChests || []).length + (session.worldGearCaches || []).length,
     timeSec: session.simTimeSec,
     dt,
   });
@@ -7234,6 +7254,7 @@ function frame(nowMs) {
       mutatorId: session.mutatorId || '',
       expeditionModifiers: session.modifiers || null,
       compactHud: false,
+      gearOnlyLoot: Boolean(session.gearOnlyLoot),
       spaceClearanceM: session.spaceClearanceM ?? 4.0,
       breathState: session.breath?.state || 'hold',
       squeezeDust: session.squeezeDust || null,

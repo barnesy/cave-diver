@@ -15967,3 +15967,76 @@ test('v326 Clean Focus In-Dive Simplification: calm defaults, progressive disclo
   // 4. Maintain strict file line-count guardrails
   assert.ok(mainSrc.split('\n').length < 7500, 'main.js must remain under 7,500 lines');
 });
+
+test('v327 Gear-Only Loot, Auto-Regulated Air, Always-On Harpoon, Off-Path Chests, Progressive Unlocks, Water Jiggle & Water Dances', async () => {
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { createDiveSession, stepDiveSession, triggerWaterDance } = await import('../public/js/game/diveSession.js');
+  const { fireSpeargun } = await import('../public/js/game/secretLairs.js');
+  const { createTreasureChestsForLevel, computeDistanceToMainPath } = await import('../public/js/game/gearStats.js');
+  const { HARPOON_MODELS, TANK_FINISHES } = await import('../public/js/game/rigLivery.js');
+  const { computeUnlockedLevelIds, isLevelUnlocked, computeSiteGearPowerRecommendation, computeRigGearPower } = await import('../public/js/game/levelProgression.js');
+  const { WATER_DANCE_CATALOG, stepWaterJigglePhysics, drawUnderwaterAvatarJiggleOverlay, drawUnderwaterWaterDance } = await import('../public/js/game/renderers/waterAvatarRenderer.js');
+
+  // 1. Progressive level unlocking: fresh profile starts with ONLY Site 1 unlocked; clearing Site 1 unlocks Site 2
+  const freshUnlock = computeUnlockedLevelIds({}, LEVELS);
+  assert.equal(freshUnlock.unlockedIds.size, 1);
+  assert.equal(isLevelUnlocked(LEVELS[0].id, {}, LEVELS), true);
+  assert.equal(isLevelUnlocked(LEVELS[1].id, {}, LEVELS), false);
+  const afterClear1 = computeUnlockedLevelIds({ cleared: { [LEVELS[0].id]: { score: 1200, grade: 'A' } } }, LEVELS);
+  assert.equal(afterClear1.unlockedIds.has(LEVELS[1].id), true);
+  assert.equal(afterClear1.unlockedIds.has(LEVELS[2].id), false);
+
+  // 2. Expanded progression-tuned Harpoons & Air Tanks + site power recommendation scales cleanly
+  assert.ok(HARPOON_MODELS.length >= 10, 'Harpoon catalog expanded to 10+ progression models');
+  assert.ok(TANK_FINISHES.some((t) => t.id === 'hadal-hyper-lung'), 'Expanded progression Air Tank rigs exist');
+  const p1 = computeSiteGearPowerRecommendation(LEVELS[0], 0);
+  const p20 = computeSiteGearPowerRecommendation(LEVELS[19], 19);
+  assert.ok(p20.recommendedPower > p1.recommendedPower && p20.bossScale > p1.bossScale);
+  assert.ok(computeRigGearPower({ spearDamageMult: 1.4, bonusStartBar: 60 }).power > computeRigGearPower({}).power);
+
+  // 3. Chests are strictly hidden OFF the main path
+  const chestsL1 = createTreasureChestsForLevel(LEVELS[0], { seed: 42 });
+  assert.ok(chestsL1.length >= 1, 'Should spawn hidden off-path chests');
+  for (const ch of chestsL1) {
+    assert.equal(ch.hiddenOffPath, true);
+    assert.ok(computeDistanceToMainPath(LEVELS[0], ch.x, ch.y) >= 2.6, `Chest ${ch.id} must never sit on main path`);
+  }
+
+  // 4. Streamlined Dive Session: gearOnlyLoot (no trinkets / no float-tow), autoRegulateGas (no switching), alwaysHarpoon (fire anywhere)
+  const sess = createDiveSession(LEVELS[0], { gearOnlyLoot: true, autoRegulateGas: true, alwaysHarpoon: true });
+  assert.equal(sess.gearOnlyLoot, true);
+  assert.equal(sess.autoRegulateGas, true);
+  assert.equal(sess.secretLair?.weaponEquipped, true);
+  assert.equal(sess.secretLair?.harpoonAlwaysReady, true);
+  const shot = fireSpeargun(sess, { aimAngle: 0.2, isTap: true, isLocal: true });
+  assert.equal(shot.ok, true, 'Harpoon must fire cleanly anywhere in open water');
+
+  // Step dive + verify underwater jiggle physics responds to movement & Water Dance toggles/cycles cleanly
+  sess.diver.vx = 2.4;
+  sess.diver.vy = 1.6;
+  stepDiveSession(sess, 0.05, { input: { thrustX: 0.8, thrustY: 0.4 } });
+  const jg = stepWaterJigglePhysics(sess.waterJiggle, sess.diver, 0.05, 1.2, { recoilImpulse: 0.8 });
+  assert.ok(Math.abs(jg.bustL) > 0 || Math.abs(jg.gluteL) > 0 || Math.abs(jg.hairSway) > 0, 'Underwater jiggle springs must respond dynamically');
+
+  assert.equal(WATER_DANCE_CATALOG.length, 8);
+  const wd1 = triggerWaterDance(sess);
+  assert.equal(wd1.ok, true);
+  assert.equal(wd1.active, true);
+  const wd2 = triggerWaterDance(sess);
+  assert.notEqual(wd2.meta.id, wd1.meta.id, 'Repeated Water Dance trigger cycles through moves');
+
+  // 5. Render smoke test for merged underwater Avatar + Jiggle + Water Dance
+  let ops = 0;
+  const mockCtx = {
+    save() { ops++; }, restore() { ops++; }, translate() {}, rotate() {}, scale() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {},
+    arc() {}, ellipse() {}, rect() {}, roundRect() {}, fill() { ops++; }, stroke() { ops++; },
+    fillText() { ops++; }, strokeText() {}, measureText() { return { width: 64 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+  drawUnderwaterAvatarJiggleOverlay(mockCtx, 14, 24, { gender: 'female', skinTone: '#e0a878', swimsuitColor: '#ec4899' }, { trim: '#38bdf8' }, jg, 1.5);
+  drawUnderwaterWaterDance(mockCtx, 320, 220, 26, 2.0, sess.diver, { gender: 'female', skinTone: '#e0a878' }, { tankMid: '#38bdf8' }, sess.waterDance, jg);
+  assert.ok(ops > 80, 'Underwater merged avatar jiggle & water dance must render cleanly');
+});
