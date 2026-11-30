@@ -65,6 +65,16 @@ import {
   stepWaterJigglePhysics,
 } from './renderers/waterAvatarRenderer.js';
 import { spawnHardcoreCaveEnemies, stepHardcoreCaveEnemies } from './hardcoreEnemies.js';
+import {
+  initStageReserves,
+  startOrToggleStageEqualize,
+  stepStageEqualize,
+  applyRemoteStageDraw,
+  findNearbyStageCache,
+  getStageActionPrompt,
+  mirrorUnifiedAirTanks,
+  STAGE_STEADY_LUNGS_BURN_MULT,
+} from './stageStrategy.js';
 
 export { WATER_DANCE_CATALOG };
 
@@ -835,6 +845,11 @@ export function createDiveSession(
     clippedToShotLine: false,
     cutSnagIds: new Set(),
     claimedStageIds: new Set(),
+    stageReserveBar: initStageReserves(level),
+    stageEqualize: null,
+    steadyLungsTimer: 0,
+    gasStrategyDraws: 0,
+    gasStrategyBonusScore: 0,
     placedMarkerIds: new Set(),
     activeSnagIndex: -1,
     buddySnagIndex: -1,
@@ -2106,6 +2121,9 @@ export function applyPeerWreckAction(session, msg, callbacks = {}) {
     callbacks.onToast?.(`🛢 ${by} clipped a ${bar}b ${mix?.name || gasId} stage bottle at ${Math.max(0, Math.round(sy))}m!`, 2.8);
     return true;
   }
+  if (msg.actionKind === 'stage-draw') {
+    return applyRemoteStageDraw(session, msg.targetId, by, callbacks);
+  }
   if (msg.actionKind === 'stage-pick') {
     if (!Array.isArray(session.droppedStages)) return false;
     const idx = session.droppedStages.findIndex((s) => s.id === msg.targetId);
@@ -2156,6 +2174,7 @@ export function dropStageTank(session, callbacks = {}) {
   if (Number.isFinite(tank.maxLiters) && tank.maxLiters > 0) {
     tank.litersRemaining = Math.max(0, (tank.bar / startBar) * tank.maxLiters);
   }
+  mirrorUnifiedAirTanks(session, gasId);
   const stageId = `stg_${Math.round((session.simTimeSec || 0) * 10)}_${Math.floor(Math.random() * 9000 + 1000)}`;
   const stage = {
     id: stageId,
@@ -2225,7 +2244,9 @@ export function retrieveStageTank(session, stageId = null, callbacks = {}) {
     return { ok: false, reason: 'out-of-range' };
   }
   const totalFill = (stage.bar || STAGE_DROP_BAR) + STAGE_EFFICIENCY_BONUS_BAR;
-  const added = receiveGasIntoState(diveState, stage.gasId, totalFill);
+  const targetGasId = session.autoRegulateGas ? (diveState.activeGasId || 'EAN32') : stage.gasId;
+  const added = receiveGasIntoState(diveState, targetGasId, totalFill);
+  mirrorUnifiedAirTanks(session, targetGasId);
   session.droppedStages.splice(idx, 1);
   if (stage.isLocal) session.spareStageDropped = false;
   if (session.mechFx) recordMechanicalEvent(session.mechFx, 'retrieve-stage', { x: stage.x, y: stage.y, targetId: stage.id });
@@ -2700,41 +2721,10 @@ export function triggerWreckAction(session, callbacks = {}) {
     }
   }
 
-  // 3. Priority 3: Top up reserve gas from a nearby staged bailout / deco cave cylinder
-  if (Array.isArray(level.stageCaches)) {
-    if (!session.claimedStageIds) session.claimedStageIds = new Set();
-    for (let i = 0; i < level.stageCaches.length; i++) {
-      const cache = level.stageCaches[i];
-      if (!cache || session.claimedStageIds.has(cache.id)) continue;
-      const dist = Math.hypot(diver.x - cache.x, diver.y - cache.y);
-      if (dist <= 3.6) {
-        const added = receiveGasIntoState(diveState, cache.gasId, cache.barBonus || 65);
-        const gasName = diveState.mixes?.[cache.gasId]?.shortName || cache.gasId || 'Gas';
-        if (added < 0.5) {
-          callbacks.onToast?.(`⛽ ${gasName} tank already full — bottle left clipped for exit!`, 2.4);
-          return { handled: true, kind: 'stage-full', targetId: cache.id, addedBar: 0 };
-        }
-        session.claimedStageIds.add(cache.id);
-        if (Array.isArray(bubbles)) {
-          for (let k = 0; k < 10; k++) {
-            spawnExhaustBubble(
-              bubbles,
-              cache.x + (Math.random() - 0.5) * 0.6,
-              cache.y + (Math.random() - 0.5) * 0.5,
-              (Math.random() - 0.5) * 0.9,
-              -0.7 - Math.random() * 0.8,
-              { primary: k < 5, intensity: 0.85, depthM: cache.y }
-            );
-          }
-        }
-        callbacks.onStageRefill?.(cache, added);
-        if (session.mechFx) {
-          recordMechanicalEvent(session.mechFx, 'refill-stage', { x: cache.x, y: cache.y, targetId: cache.id });
-        }
-        callbacks.onToast?.(`⛽ Topped up ${gasName} (+${Math.round(added)} bar) from ${cache.label}!`, 3.0);
-        return { handled: true, kind: 'refill-stage', targetId: cache.id, gasId: cache.gasId, addedBar: added };
-      }
-    }
+  // 3. Priority 3: Strategic Pressurized Stage Equalization (partial sip, save remaining bar for exit)
+  const stageAct = startOrToggleStageEqualize(session, callbacks);
+  if (stageAct.handled) {
+    return stageAct;
   }
 
   // 3b. Priority 3b: Retrieve a player-clipped physical stage bottle (own or co-op buddy's)
@@ -3950,23 +3940,22 @@ function stepWreckAndCaveInteractives(session, dt, callbacks, ctx) {
     }
   }
 
+  // Step active cave stage pressure equalization (v330: live pressurized hose transfer + Steady Lungs)
+  const stageHelpers = [
+    ...(Array.isArray(session.aiSquad) ? session.aiSquad : []),
+    ...(Array.isArray(callbacks?.peers) ? callbacks.peers : []),
+  ];
+  const hasNearbyCoopForStage = stageHelpers.some(
+    (p) => p && p.alive !== false && !p.surfaced && !p.down && Math.hypot((p.x || 0) - diver.x, (p.y || 0) - diver.y) <= 6.5
+  );
+  stepStageEqualize(session, dt, callbacks, {
+    headBumpImpulse: ctx.headBumpImpulse || 0,
+    boostActive: Boolean(ctx.dpvThrusting || (ctx.thrustMag || 0) > 1.05),
+    hasNearbyPeer: hasNearbyCoopForStage,
+  });
+
   // Check nearby cave stage bailout cylinder & unlined junction line-marker stations
-  let nearbyStage = null;
-  if (Array.isArray(level.stageCaches)) {
-    for (let i = 0; i < level.stageCaches.length; i++) {
-      const cache = level.stageCaches[i];
-      if (!cache || session.claimedStageIds?.has(cache.id)) continue;
-      if (Math.hypot(diver.x - cache.x, diver.y - cache.y) <= 3.6) {
-        const tank = diveState.tanks?.[cache.gasId];
-        const mix = diveState.mixes?.[cache.gasId];
-        const maxBar = mix?.startBar || 200;
-        if (!tank || tank.bar < maxBar - 1) {
-          nearbyStage = cache;
-          break;
-        }
-      }
-    }
-  }
+  const nearbyStage = findNearbyStageCache(session);
   let nearbyDroppedStage = null;
   if (Array.isArray(session.droppedStages) && session.droppedStages.length > 0) {
     let bestD = 2.85;
@@ -4111,14 +4100,8 @@ function stepWreckAndCaveInteractives(session, dt, callbacks, ctx) {
         progress: isCranking ? session.crankingHatchProgress : 0,
       };
     }
-  } else if (nearbyStage) {
-    const gasShort = diveState.mixes?.[nearbyStage.gasId]?.shortName || nearbyStage.gasId || 'GAS';
-    session.wreckActionPrompt = {
-      kind: 'refill-stage',
-      label: `⛽ REFILL ${gasShort} [E]`,
-      detail: `+${nearbyStage.barBonus || 65} bar · ${nearbyStage.label}`,
-      progress: 0,
-    };
+  } else if (session.stageEqualize || nearbyStage) {
+    session.wreckActionPrompt = getStageActionPrompt(session, nearbyStage);
   } else if (nearbyDroppedStage) {
     session.wreckActionPrompt = {
       kind: 'retrieve-stage',
@@ -4641,7 +4624,9 @@ function stepPhysiologyAndObjectives(session, dt, callbacks, ctx) {
         (hazRes.gasRateMult || 1.0) *
         (session.hydrology?.gasBurnMult || 1.0) *
         (role?.gasBurnMult || 1.0) *
-        (session.rigPerf?.gasBurnMult || 1.0),
+        (session.rigPerf?.gasBurnMult || 1.0) *
+        ((session.steadyLungsTimer || 0) > 0 ? STAGE_STEADY_LUNGS_BURN_MULT : 1.0) *
+        (session.spareStageDropped ? 0.9 : 1.0),
       decoOffgasMult:
         (role?.decoClearMult || 1.0) *
         (session.rigPerf?.decoOffgasMult || 1.0) *
@@ -5162,6 +5147,7 @@ function stepTelemetryAndExitOutcome(session, dt, callbacks) {
         (session.secretLair?.bonusScore || 0) +
         (session.gearCacheBonusScore || 0) +
         (session.chestBonusScore || 0) +
+        (session.gasStrategyBonusScore || 0) +
         Math.round(Math.max(0, (session.rigPerf?.scoreBonusMult || 1) - 1) * 1200),
       photoBonusScore: session.camera?.photoBonusScore || 0,
       encounterBonusScore: session.encounters?.encounterBonusScore || 0,

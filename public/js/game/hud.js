@@ -1510,6 +1510,7 @@ export class DiveComputerHUD {
     spectatingPeer = false,
     gearOnlyLoot = false,
     autoRegulateGas = false,
+    steadyLungsTimer = 0,
     chestFoundCount = 0,
     chestTotalCount = 0,
     timeSec = 0,
@@ -1786,14 +1787,21 @@ export class DiveComputerHUD {
       const recMix = targetRecId ? (mixMap[targetRecId] || GAS_MIXES[targetRecId]) : null;
       const barVal = Math.max(0, Math.round(actTank?.bar ?? 0));
       const maxBar = Math.max(1, actMix.startBar || 200);
-      const airPct = Math.max(0, Math.min(100, Math.round((barVal / maxBar) * 100)));
-      const compactCls = `gas-compact-btn${this._gasDrawerOpen && !autoRegulateGas ? ' open' : ''}${needsSwitch ? ' needs-switch' : ''}${isUrgent ? ' urgent' : ''}${autoRegulateGas ? ' unified-air' : ''}${barVal < 45 ? ' low-air' : ''}`;
+      const isOver = barVal > maxBar + 1;
+      const isSteady = (steadyLungsTimer || 0) > 0.2;
+      const airPct = Math.max(0, Math.min(115, Math.round((barVal / maxBar) * 100)));
+      const compactCls = `gas-compact-btn${this._gasDrawerOpen && !autoRegulateGas ? ' open' : ''}${needsSwitch ? ' needs-switch' : ''}${isUrgent ? ' urgent' : ''}${autoRegulateGas ? ' unified-air' : ''}${barVal < 45 ? ' low-air' : ''}${isSteady ? ' steady-lungs' : ''}${isOver ? ' overpressured' : ''}`;
       setClass(this.btnGasCompact, compactCls);
-      setText(this.elGasCompactName, autoRegulateGas ? `🫧 AIR · ${airPct}%` : (needsSwitch && recMix ? `→ ${recMix.name}` : actMix.name));
+      const airLabel = isSteady
+        ? `✨ AIR · ${airPct}% · STEADY`
+        : isOver
+          ? `⚡ AIR · ${airPct}%`
+          : `🫧 AIR · ${airPct}%`;
+      setText(this.elGasCompactName, autoRegulateGas ? airLabel : (needsSwitch && recMix ? `→ ${recMix.name}` : actMix.name));
       setText(this.elGasCompactBar, `${barVal}b`);
       const actPct = Math.max(0, Math.min(100, Math.round(((actTank?.bar ?? 0) / maxBar) * 200) * 0.5));
       setStyleProp(this.elGasCompactFill, 'width', `${actPct}%`);
-      setStyleProp(this.elGasCompactFill, 'backgroundColor', barVal < 45 ? '#ef4444' : barVal < 80 ? '#f59e0b' : '#38bdf8');
+      setStyleProp(this.elGasCompactFill, 'backgroundColor', barVal < 45 ? '#ef4444' : barVal < 80 ? '#f59e0b' : isOver ? '#fbbf24' : isSteady ? '#2dd4bf' : '#38bdf8');
     }
 
     // Alerts Strip (uses active level mixMap so gasOverrides on L12–L20 display accurately)

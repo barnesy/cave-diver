@@ -2045,55 +2045,118 @@ export const wreckAndInteractivesMethods = {
       }
     }
 
-    // 3. Staged Bailout / Reserve Scuba Cylinders clipped on rock tie-offs
+    // 3. Strategic Pressurized Stage Cylinders & Deep Reserve Manifolds (v330)
     if (Array.isArray(level.stageCaches)) {
       const claimedSet = wreckState?.claimedStageIds;
+      const reserveMap = wreckState?.stageReserveBar;
+      const activeEq = wreckState?.stageEqualize;
       for (let i = 0; i < level.stageCaches.length; i++) {
         const cache = level.stageCaches[i];
         if (cache.x + 3 < visX0 || cache.x - 3 > visX1 || cache.y + 3 < visY0 || cache.y - 3 > visY1) continue;
         const sx = toScreenX(cache.x);
         const sy = toScreenY(cache.y);
-        const claimed = claimedSet?.has(cache.id);
+        const capBar = Math.max(1, Number(cache.capacityBar) || (cache.stationType === 'deep-manifold' ? 135 : 95));
+        const remBar = claimedSet?.has(cache.id)
+          ? 0
+          : reserveMap && Number.isFinite(reserveMap[cache.id])
+            ? Math.max(0, reserveMap[cache.id])
+            : capBar;
+        const fillRatio = Math.max(0, Math.min(1, remBar / capBar));
+        const depleted = remBar <= 0.5;
+        const partial = !depleted && fillRatio < 0.96;
+        const isDeep = cache.stationType === 'deep-manifold' || (!cache.stationType && cache.gasId === 'TMX1455');
+        const isEqualizing = Boolean(activeEq && activeEq.cacheId === cache.id);
         const bob = Math.sin(timeSec * 1.9 + i * 2.1) * 0.09 * scale;
-        const isTmx = cache.gasId === 'TMX1455';
-        const isO2 = cache.gasId === 'O2';
-        const bodyCol = claimed ? '#475569' : isTmx ? '#f59e0b' : isO2 ? '#10b981' : '#0ea5e9';
-        const trimCol = claimed ? '#94a3b8' : isTmx ? '#fef08a' : isO2 ? '#a7f3d0' : '#bae6fd';
+        const bodyCol = depleted ? '#475569' : isDeep ? '#f59e0b' : '#0ea5e9';
+        const trimCol = depleted ? '#94a3b8' : isDeep ? '#fef08a' : '#bae6fd';
+
+        // Animated high-pressure whip hose connecting cylinder valve to diver while equalizing
+        if (isEqualizing && diver) {
+          const dx = toScreenX(diver.x);
+          const dy = toScreenY(diver.y);
+          const midX = (sx + dx) * 0.5;
+          const midY = (sy + bob + dy) * 0.5 + 0.55 * scale;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.lineWidth = Math.max(3, 0.14 * scale);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy + bob - 0.15 * scale);
+          ctx.quadraticCurveTo(midX, midY, dx, dy);
+          ctx.stroke();
+
+          ctx.strokeStyle = isDeep ? 'rgba(251, 191, 36, 0.92)' : 'rgba(56, 189, 248, 0.92)';
+          ctx.lineWidth = Math.max(1.5, 0.065 * scale);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy + bob - 0.15 * scale);
+          ctx.quadraticCurveTo(midX, midY, dx, dy);
+          ctx.stroke();
+
+          // Streaming pressurized air pulses along the whip from bottle to diver
+          for (let p = 0; p < 4; p++) {
+            const t = ((timeSec * 1.85 + p * 0.25) % 1);
+            const omt = 1 - t;
+            const px = omt * omt * sx + 2 * omt * t * midX + t * t * dx;
+            const py = omt * omt * (sy + bob - 0.15 * scale) + 2 * omt * t * midY + t * t * dy;
+            ctx.fillStyle = isDeep ? '#fef08a' : '#e0f2fe';
+            ctx.beginPath();
+            ctx.arc(px, py, Math.max(2, 0.085 * scale), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
 
         ctx.save();
         ctx.translate(sx, sy + bob);
 
-        // Pulsing beacon ring for unclaimed reserve stage bottle
-        if (!claimed) {
-          const pulse = 0.5 + 0.5 * Math.sin(timeSec * 3.2 + i);
-          ctx.strokeStyle = isTmx
-            ? `rgba(251, 191, 36, ${0.28 + pulse * 0.34})`
-            : isO2
-              ? `rgba(52, 211, 153, ${0.28 + pulse * 0.34})`
-              : `rgba(56, 189, 248, ${0.28 + pulse * 0.34})`;
-          ctx.lineWidth = Math.max(1.5, 0.06 * scale);
+        // Live analog reserve pressure gauge arc around the cylinder (readable at a glance!)
+        if (!depleted) {
+          const pulse = 0.5 + 0.5 * Math.sin(timeSec * (isEqualizing ? 7.5 : 3.0) + i);
+          const gaugeR = (isEqualizing ? 1.12 + pulse * 0.14 : 0.96 + pulse * 0.12) * scale;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.52)';
+          ctx.lineWidth = Math.max(2, 0.085 * scale);
           ctx.beginPath();
-          ctx.arc(0, 0, (0.95 + pulse * 0.25) * scale, 0, Math.PI * 2);
+          ctx.arc(0, 0, gaugeR, -Math.PI * 0.5, Math.PI * 1.5);
+          ctx.stroke();
+
+          const gaugeCol = isEqualizing
+            ? (isDeep ? '#fde047' : '#67e8f9')
+            : fillRatio > 0.55
+              ? (isDeep ? `rgba(251, 191, 36, ${0.65 + pulse * 0.28})` : `rgba(56, 189, 248, ${0.62 + pulse * 0.28})`)
+              : fillRatio > 0.25
+                ? `rgba(245, 158, 11, ${0.72 + pulse * 0.22})`
+                : `rgba(248, 113, 113, ${0.78 + pulse * 0.2})`;
+          ctx.strokeStyle = gaugeCol;
+          ctx.lineWidth = Math.max(2.2, 0.095 * scale);
+          ctx.beginPath();
+          ctx.arc(0, 0, gaugeR, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * fillRatio);
           ctx.stroke();
         }
 
         wreckAndInteractivesMethods._drawDetailedStageCylinder(ctx, scale, {
           bodyCol,
           trimCol,
-          claimed,
+          claimed: depleted,
           cordColor: 'rgba(226, 232, 240, 0.78)',
           tiltRad: -0.42 + Math.sin(timeSec * 1.4 + i) * 0.04,
           timeSec,
         });
 
-        // Crisp stenciled tag below cylinder
-        if (scale >= 12) {
-          ctx.font = `700 ${Math.max(9, Math.round(scale * 0.31))}px "JetBrains Mono", monospace`;
+        // Crisp stenciled live pressure & archetype tag below cylinder
+        if (scale >= 11) {
+          ctx.font = `700 ${Math.max(9, Math.round(scale * 0.3))}px "JetBrains Mono", monospace`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
-          ctx.fillStyle = claimed ? 'rgba(148, 163, 184, 0.85)' : trimCol;
-          const shortTag = claimed ? '✓ STAGE' : `${isTmx ? 'TMX' : isO2 ? 'O2' : 'EAN'} +${cache.barBonus || 65}b`;
-          ctx.fillText(shortTag, 0, 0.58 * scale);
+          ctx.fillStyle = depleted ? 'rgba(148, 163, 184, 0.78)' : partial ? '#fde68a' : trimCol;
+          const shortTag = depleted
+            ? 'EMPTY'
+            : isEqualizing
+              ? `⚡ ${Math.round(remBar)}b`
+              : partial
+                ? `${Math.round(remBar)}b LEFT`
+                : isDeep
+                  ? `O₂ ${Math.round(remBar)}b`
+                  : `AIR ${Math.round(remBar)}b`;
+          ctx.fillText(shortTag, 0, 0.62 * scale);
         }
         ctx.restore();
       }

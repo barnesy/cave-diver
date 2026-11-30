@@ -55,6 +55,23 @@ function isFarFrom(list, x, y, minDist = 11) {
   return true;
 }
 
+function distToGuideline(level, px, py) {
+  const pts = level?.guideline;
+  if (!Array.isArray(pts) || pts.length < 2) return 0;
+  let best = Infinity;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lenSq = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / lenSq));
+    const d = Math.hypot(px - (a.x + dx * t), py - (a.y + dy * t));
+    if (d < best) best = d;
+  }
+  return best;
+}
+
 export function enrichCaveInteractives(level) {
   if (!level || level.isWreck || !Array.isArray(level.segments) || level.segments.length < 3) {
     return level;
@@ -84,59 +101,65 @@ export function enrichCaveInteractives(level) {
     ? level.watertightHatches.map((h) => ({ x: h.x, y: h.y }))
     : [];
 
-  // 1. Staged Bailout / Reserve Cylinder Caches (1 on intro, 2 on deeper/longer caves)
+  // 1. Strategic Pressurized Stage Stations (v330: Off-Path Deep Reserve Manifold + Main-Line Bailout Stage)
   if (!Array.isArray(level.stageCaches)) {
     const caches = [];
-    // Deep Trimix bailout cache near ~65-82% of max depth
-    const deepTargetY = Math.max(28, maxDepthM * 0.72);
+    // 1a. Deep Off-Path Reserve Manifold (~60-85% of max depth, strongly preferring side branches off the main guideline)
+    const deepTargetY = Math.max(26, maxDepthM * 0.72);
     let bestDeep = null;
-    let bestDeepErr = Infinity;
+    let bestDeepScore = -Infinity;
     for (const c of candidates) {
-      if (c.y < 24 || c.clearance < 1.25) continue;
-      const err = Math.abs(c.y - deepTargetY);
-      if (err < bestDeepErr) {
-        bestDeepErr = err;
+      if (c.y < 22 || c.clearance < 1.2) continue;
+      const offLineM = distToGuideline(level, c.x, c.y);
+      const depthPenalty = Math.abs(c.y - deepTargetY) * 0.65;
+      const score = Math.min(18, offLineM) * 2.1 - depthPenalty;
+      if (score > bestDeepScore) {
+        bestDeepScore = score;
         bestDeep = c;
       }
     }
     if (bestDeep) {
-      const barBonus = maxDepthM >= 110 ? 75 : 60;
+      const capacityBar = maxDepthM >= 110 ? 155 : 135;
       caches.push({
         id: `${level.id}_stage_tmx`,
         x: bestDeep.x,
         y: bestDeep.y,
         gasId: 'TMX1455',
-        barBonus,
-        label: 'Staged Trimix Bailout Bottle',
+        stationType: 'deep-manifold',
+        capacityBar,
+        barBonus: maxDepthM >= 110 ? 75 : 65,
+        label: 'Deep Reserve Manifold',
       });
       placedCoords.push(bestDeep);
     }
 
-    // Secondary shallow EAN32/O2 deco reserve bottle on caves deeper than 58m
-    if (!isIntro && maxDepthM >= 58) {
-      let bestShallow = null;
-      let bestShallowErr = Infinity;
-      for (const c of candidates) {
-        if (c.y < 10 || c.y > 28 || c.clearance < 1.2) continue;
-        if (!isFarFrom(placedCoords, c.x, c.y, 14)) continue;
-        const err = Math.abs(c.y - 18);
-        if (err < bestShallowErr) {
-          bestShallowErr = err;
-          bestShallow = c;
-        }
+    // 1b. Main-Line Bailout Cylinder (mid-route junction — ideal to save for the return leg under Rule of Thirds)
+    const bailoutTargetY = isIntro ? Math.min(24, maxDepthM * 0.44) : Math.max(14, Math.min(34, maxDepthM * 0.34));
+    let bestBailout = null;
+    let bestBailoutScore = -Infinity;
+    for (const c of candidates) {
+      if (c.y < 9 || c.y > Math.max(32, maxDepthM * 0.58) || c.clearance < 1.15) continue;
+      if (!isFarFrom(placedCoords, c.x, c.y, 13)) continue;
+      const offLineM = distToGuideline(level, c.x, c.y);
+      const score = -Math.abs(c.y - bailoutTargetY) * 1.1 - Math.min(20, offLineM) * 0.9;
+      if (score > bestBailoutScore) {
+        bestBailoutScore = score;
+        bestBailout = c;
       }
-      if (bestShallow) {
-        const isO2 = bestShallow.y <= 12;
-        caches.push({
-          id: `${level.id}_stage_deco`,
-          x: bestShallow.x,
-          y: bestShallow.y,
-          gasId: isO2 ? 'O2' : 'EAN32',
-          barBonus: 65,
-          label: isO2 ? 'Clipped O₂ Deco Bottle' : 'Clipped EAN32 Travel Stage',
-        });
-        placedCoords.push(bestShallow);
-      }
+    }
+    if (bestBailout) {
+      const isO2 = !isIntro && bestBailout.y <= 12;
+      caches.push({
+        id: `${level.id}_stage_deco`,
+        x: bestBailout.x,
+        y: bestBailout.y,
+        gasId: isO2 ? 'O2' : 'EAN32',
+        stationType: 'bailout',
+        capacityBar: maxDepthM >= 95 ? 115 : 95,
+        barBonus: 65,
+        label: 'Main-Line Bailout Stage',
+      });
+      placedCoords.push(bestBailout);
     }
     level.stageCaches = caches;
   }

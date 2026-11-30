@@ -595,7 +595,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=329',
+  mapRasterUrl: './assets/map-expedition.jpg?v=330',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -1321,7 +1321,7 @@ function renderCurrentFrameForPhoto(photoMode) {
       equalizedHatchIds: session.equalizedHatchIds,
       crankingHatchId: session.crankingHatchId,
       crankingHatchProgress: session.crankingHatchProgress,
-      claimedStageIds: session.claimedStageIds,
+      claimedStageIds: session.claimedStageIds, stageReserveBar: session.stageReserveBar, stageEqualize: session.stageEqualize,
       placedMarkerIds: session.placedMarkerIds,
     },
     encounters: session.encounters || null,
@@ -6894,7 +6894,7 @@ function stepSimulation(dt) {
     endedState: session.endedState || '',
     spectatingPeer: Boolean(spectatingPeer),
     gearOnlyLoot: Boolean(session.gearOnlyLoot),
-    autoRegulateGas: Boolean(session.autoRegulateGas),
+    autoRegulateGas: Boolean(session.autoRegulateGas), steadyLungsTimer: session.steadyLungsTimer || 0,
     chestFoundCount: (session.treasureChests || []).filter((c) => c.opened).length + (session.worldGearCaches || []).filter((c) => c.opened).length,
     chestTotalCount: (session.treasureChests || []).length + (session.worldGearCaches || []).length,
     timeSec: session.simTimeSec,
@@ -7042,7 +7042,7 @@ const _frameWreckState = {
   equalizedHatchIds: null,
   crankingHatchId: null,
   crankingHatchProgress: 0,
-  claimedStageIds: null,
+  claimedStageIds: null, stageReserveBar: null, stageEqualize: null,
   placedMarkerIds: null,
 };
 const _frameGhostPose = { x: 0, y: 0, angle: 0, finished: false, isPar: false };
@@ -7185,7 +7185,7 @@ function frame(nowMs) {
     _frameWreckState.equalizedHatchIds = session.equalizedHatchIds;
     _frameWreckState.crankingHatchId = session.crankingHatchId;
     _frameWreckState.crankingHatchProgress = session.crankingHatchProgress;
-    _frameWreckState.claimedStageIds = session.claimedStageIds;
+    _frameWreckState.claimedStageIds = session.claimedStageIds; _frameWreckState.stageReserveBar = session.stageReserveBar; _frameWreckState.stageEqualize = session.stageEqualize;
     _frameWreckState.placedMarkerIds = session.placedMarkerIds;
 
     let frameGhost = null;

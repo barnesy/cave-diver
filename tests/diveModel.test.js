@@ -2484,10 +2484,12 @@ test('v100 Cave Interactive Parity: all 27 caves enriched with open-water stage 
   let refillEvent = null;
   const fillRes = triggerWreckAction(sC, { onStageRefill: (c, added) => { refillEvent = { c, added }; } });
   assert.equal(fillRes.kind, 'refill-stage');
-  assert.ok(fillRes.addedBar >= 50, `Expected stage refill >= 50 bar, got ${fillRes.addedBar}`);
-  assert.ok(sC.diveState.tanks[stage.gasId].bar >= 150);
-  assert.equal(sC.claimedStageIds.has(stage.id), true);
-  assert.ok(refillEvent && refillEvent.added >= 50);
+  for (let t = 0; t < 45 && sC.stageEqualize; t++) {
+    stepDiveSession(sC, { x: 0, y: 0 }, 0.08, { onStageRefill: (c, added) => { refillEvent = { c, added }; } });
+  }
+  assert.ok(sC.diveState.tanks[stage.gasId].bar >= 195, `Expected live equalization >= 195 bar, got ${sC.diveState.tanks[stage.gasId].bar}`);
+  assert.ok(refillEvent && refillEvent.added >= 90, `Expected stage refill >= 90 bar, got ${refillEvent?.added}`);
+  assert.ok((sC.stageReserveBar[stage.id] ?? 0) > 0, 'Unused bar should remain pressurized in cylinder for exit');
 
   // 2. Unlined cave line-marker placement (+reelBonusM & co-op marker sync / late-join hydration)
   const anchor = ressel.lineAnchors[0];
@@ -16111,4 +16113,83 @@ test('v329 Toggleable Harpoon Mode (Enemy-Only) & Hardcore Mode Lesser Cave Enem
   };
   drawHardcoreCaveEnemies(mockCtx, hcList, -500, 500, -500, 500, (x) => x * 10, (y) => y * 10, 18, 1.5);
   assert.ok(ops > 15, 'Hardcore lesser enemies must render cleanly');
+});
+
+test('v330 Strategic Tank Refills: Finite Reservoirs, Partial-Sip Exit Conservation, Live Equalization, Deep Manifold O2 Purge & Steady Lungs', async () => {
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { createDiveSession, stepDiveSession, triggerWreckAction, applyPeerWreckAction } = await import('../public/js/game/diveSession.js');
+  const { getStageRemainingBar, getStageCapacityBar } = await import('../public/js/game/stageStrategy.js');
+
+  const l1 = LEVELS[0];
+  assert.ok(Array.isArray(l1.stageCaches) && l1.stageCaches.length >= 2, 'Level 1 must offer both Bailout & Deep Manifold strategic stations');
+  const deepStage = l1.stageCaches.find((c) => c.stationType === 'deep-manifold');
+  const bailoutStage = l1.stageCaches.find((c) => c.stationType === 'bailout');
+  assert.ok(deepStage && bailoutStage, 'Both bailout and deep-manifold archetypes must be placed');
+  assert.ok(getStageCapacityBar(deepStage) > getStageCapacityBar(bailoutStage), 'Deep Manifold must hold a larger pressurized reserve than Bailout');
+
+  // 1. Unified Air + Partial Sip: taking ~40b on the way IN leaves the rest pressurized in the cylinder for the return leg!
+  const sess = createDiveSession(l1, { gearOnlyLoot: true, autoRegulateGas: true, alwaysHarpoon: true });
+  const initBailoutCap = getStageRemainingBar(sess, bailoutStage);
+  const eanStartBar = sess.diveState.mixes.EAN32.startBar || 200;
+  sess.diver.x = bailoutStage.x;
+  sess.diver.y = bailoutStage.y;
+  // Rule-of-Thirds coaching when tank is >= 85% full
+  const highBar = Math.round(eanStartBar * 0.91);
+  sess.diveState.tanks.EAN32.bar = highBar;
+  sess.diveState.tanks.EAN32.litersRemaining = (highBar / eanStartBar) * sess.diveState.tanks.EAN32.maxLiters;
+  stepDiveSession(sess, { x: 0, y: 0 }, 0.05);
+  assert.ok(sess.wreckActionPrompt?.label?.includes('SAVE FOR EXIT'), `Expected SAVE FOR EXIT prompt at ${highBar}b/${eanStartBar}b, got ${sess.wreckActionPrompt?.label}`);
+
+  // Drop by 40b, couple, equalize to full (~40b drawn) -> leaves >= 50b pressurized in cylinder!
+  const midBar = eanStartBar - 40;
+  sess.diveState.tanks.EAN32.bar = midBar;
+  sess.diveState.tanks.EAN32.litersRemaining = (midBar / eanStartBar) * sess.diveState.tanks.EAN32.maxLiters;
+  triggerWreckAction(sess);
+  assert.ok(sess.stageEqualize, 'Coupling must begin live equalization');
+  for (let i = 0; i < 30 && sess.stageEqualize; i++) {
+    stepDiveSession(sess, { x: 0, y: 0 }, 0.06);
+  }
+  assert.equal(sess.stageEqualize, null, 'Equalization must auto-seal at full rig pressure');
+  assert.ok(sess.diveState.tanks.EAN32.bar >= eanStartBar - 2, 'Unified Air must top cleanly to full rig pressure');
+  const leftForExit = getStageRemainingBar(sess, bailoutStage);
+  assert.ok(leftForExit >= initBailoutCap - 45 && leftForExit >= 45, `Unused pressure (${leftForExit}b) must stay in bottle for exit`);
+  assert.equal(sess.claimedStageIds.has(bailoutStage.id), false, 'Partially used cylinder must remain available for return trip');
+  assert.ok(sess.steadyLungsTimer >= 14, 'Clean equalization must grant Steady Lungs efficiency buff');
+
+  // 2. Moving away mid-equalize uncouples cleanly without wasting remaining bottle pressure
+  sess.diveState.tanks.EAN32.bar = Math.round(eanStartBar * 0.45);
+  sess.diveState.tanks.EAN32.litersRemaining = 0.45 * sess.diveState.tanks.EAN32.maxLiters;
+  triggerWreckAction(sess);
+  stepDiveSession(sess, { x: 0, y: 0 }, 0.25);
+  const barMid = sess.diveState.tanks.EAN32.bar;
+  sess.diver.x = bailoutStage.x + 6.0; // Swim out of range
+  stepDiveSession(sess, { x: 0, y: 0 }, 0.05);
+  assert.equal(sess.stageEqualize, null, 'Swimming away must cleanly uncouple whip');
+  assert.ok(sess.diveState.tanks.EAN32.bar >= barMid - 1, 'Diver keeps every bar transferred before uncoupling');
+
+  // 3. Deep Reserve Manifold: O2 Purge clears DCS stress, grants Overpressure Reserve (+15b) & disciplined Gas Strategy score!
+  sess.diver.x = deepStage.x;
+  sess.diver.y = deepStage.y;
+  const activeStartBar = sess.diveState.mixes[sess.diveState.activeGasId]?.startBar || 200;
+  const lowBar = Math.round(activeStartBar * 0.56);
+  sess.diveState.tanks[sess.diveState.activeGasId].bar = lowBar;
+  sess.diveState.tanks[sess.diveState.activeGasId].litersRemaining = (lowBar / activeStartBar) * sess.diveState.tanks[sess.diveState.activeGasId].maxLiters;
+  sess.diveState.dcsStress = 40;
+  const syncEvents = [];
+  triggerWreckAction(sess, { onWreckSync: (k, id) => syncEvents.push({ k, id }) });
+  for (let i = 0; i < 65 && sess.stageEqualize; i++) {
+    stepDiveSession(sess, { x: 0, y: 0 }, 0.06, { onWreckSync: (k, id) => syncEvents.push({ k, id }) });
+  }
+  const finalGasId = sess.diveState.activeGasId;
+  const finalStartBar = sess.diveState.mixes[finalGasId]?.startBar || 200;
+  const activePostBar = sess.diveState.tanks[finalGasId].bar;
+  assert.ok(activePostBar >= finalStartBar + 10, `Deep Manifold must pressurize Overpressure Reserve (>=${finalStartBar + 10}b), got ${activePostBar}`);
+  assert.ok(sess.diveState.dcsStress < 35, 'Deep Manifold O2 Purge must reduce DCS stress');
+  assert.ok(sess.gasStrategyBonusScore >= 100, 'Disciplined turnaround draw (<72% bar) must award Gas Strategy bonus');
+  assert.ok(syncEvents.some((e) => e.k === 'stage-draw'), 'Equalizing must broadcast stage-draw pressure to co-op peers');
+
+  // 4. Co-op stage-draw remote sync updates shared pressurized reservoir
+  const peerSess = createDiveSession(l1, { gearOnlyLoot: true, autoRegulateGas: true });
+  applyPeerWreckAction(peerSess, { actionKind: 'stage-draw', targetId: `${deepStage.id}|42`, by: 'Maya' });
+  assert.equal(getStageRemainingBar(peerSess, deepStage), 42, 'Co-op remote stage-draw must sync remaining cylinder pressure');
 });

@@ -972,17 +972,18 @@ export function donateGasFromState(state, preferredGasId = null, maxDonateBar = 
 /**
  * Receive emergency gas into a matching cylinder, restoring breathing reserve.
  */
-export function receiveGasIntoState(state, gasId, amountBar) {
+export function receiveGasIntoState(state, gasId, amountBar, maxBarOverride = null) {
   if (!state?.tanks || !Number.isFinite(amountBar) || amountBar <= 0) return 0;
   const resolvedId = state.tanks[gasId] ? gasId : state.activeGasId || 'EAN32';
   const tank = state.tanks[resolvedId];
   const mix = state.mixes?.[resolvedId] || GAS_MIXES[resolvedId] || GAS_MIXES.EAN32;
   if (!tank) return 0;
   const startBar = mix.startBar || 200;
+  const capBar = Number.isFinite(maxBarOverride) && maxBarOverride > 0 ? maxBarOverride : startBar;
   const prev = tank.bar;
-  tank.bar = Math.min(startBar, prev + amountBar);
+  tank.bar = Math.min(capBar, prev + amountBar);
   if (Number.isFinite(tank.maxLiters) && tank.maxLiters > 0) {
-    tank.litersRemaining = Math.min(tank.maxLiters, (tank.bar / startBar) * tank.maxLiters);
+    tank.litersRemaining = Math.max(0, (tank.bar / startBar) * tank.maxLiters);
   }
   return Math.max(0, Math.round((tank.bar - prev) * 10) / 10);
 }
