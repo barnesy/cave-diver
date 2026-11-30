@@ -618,7 +618,7 @@ export function claimSecretLairWeapon(session, callbacks = {}) {
   const lair = session?.secretLair;
   if (!lair || lair.weaponEquipped || lair.bossDefeated) return { ok: false };
   lair.weaponClaimed = true;
-  lair.weaponEquipped = true;
+  lair.weaponEquipped = true; lair.harpoonArmed = true;
   lair.combatMode = true;
   const rigMaxHp = COMBAT_MAX_HP + (session.rigPerf?.combatMaxHpBonus || 0);
   lair.playerHp = rigMaxHp;

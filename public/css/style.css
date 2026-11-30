@@ -17473,6 +17473,30 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
     padding: 6px 10px;
   }
 }
+
+/* v329 Toggleable Harpoon Mode (OFF holstered vs ON armed) & Hardcore Enemy Alert Pulse */
+.gear-hud-btn.spear.armed {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.92), rgba(245, 158, 11, 0.88)) !important;
+  border-color: #fde047 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.55);
+}
+.gear-hud-btn.spear.enemy-alert {
+  border-color: #fb7185 !important;
+  box-shadow: 0 0 14px rgba(251, 113, 133, 0.65);
+  animation: harpoonEnemyAlert 1.1s ease-in-out infinite;
+}
+@keyframes harpoonEnemyAlert {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+#screen-hud.harpoon-armed #torch-stick .torch-ring {
+  border-color: rgba(56, 189, 248, 0.88);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48), 0 0 16px rgba(56, 189, 248, 0.42);
+}
+#screen-hud.harpoon-armed #torch-stick .torch-knob {
+  background: radial-gradient(circle at 35% 35%, #bae6fd, #0284c7);
+}
 #hud-gas-zone.auto-gas #btn-gas-compact.unified-air.low-air {
   border-color: rgba(239, 68, 68, 0.85);
   box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);

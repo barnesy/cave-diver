@@ -158,6 +158,7 @@ import {
   applyPeerWreckAction,
   placeWorldBeacon,
   triggerWaterDance,
+  toggleHarpoonMode,
 } from './game/diveSession.js';
 import { isLevelUnlocked, getUnlockRequirementForLevel } from './game/levelProgression.js';
 import {
@@ -594,7 +595,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=328',
+  mapRasterUrl: './assets/map-expedition.jpg?v=329',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -991,6 +992,7 @@ const input = new InputController({
     setDivePaused(!divePaused);
     return true;
   },
+  onHarpoonToggle: () => toggleHarpoonModeAction(),
   onSpearPressStart: () => fireSpeargunAction({ isTap: true }),
   onSpearRelease: () => { _mouseFireHeld = false; },
   onTorchStickTap: (ang) => fireSpeargunAction({ aimAngle: ang, isTap: true }),
@@ -1661,22 +1663,20 @@ function fireSpeargunAction({ aimAngle = null, isTap = false } = {}) {
   return true;
 }
 
-btnHudSpear?.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  fireSpeargunAction({ isTap: true });
-});
-// v328: Reactive touch detection so phones & hybrid tablets (iPad + keyboard/stylus) always show joysticks
+function toggleHarpoonModeAction() {
+  if (mode !== 'diving' || !session || divePaused || session.endedState) return false;
+  const res = toggleHarpoonMode(session);
+  if (res.ok) { screenHud?.classList.toggle('harpoon-armed', res.armed); lastGearHudKey = ''; syncTechGearHud(session); showToast(res.armed ? '🔱 Harpoon ARMED — Click / [Space] / Aim Stick to fire!' : '🔦 Harpoon HOLSTERED', 1.9, { critical: true }); }
+  return Boolean(res.ok);
+}
+btnHudSpear?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); btnHudSpear.blur?.(); toggleHarpoonModeAction(); });
 if (navigator.maxTouchPoints > 0 || window.matchMedia?.('(any-pointer: coarse)')?.matches) screenHud?.classList.add('has-touch');
 window.addEventListener('touchstart', () => screenHud?.classList.add('has-touch'), { passive: true, once: true });
 const btnHudWaterDance = document.getElementById('btn-hud-water-dance');
 function triggerWaterDanceAction() {
   if (mode !== 'diving' || !session || divePaused || session.endedState) return false;
   const res = triggerWaterDance(session);
-  if (res.ok && res.meta) {
-    btnHudWaterDance?.classList.toggle('active', Boolean(res.active));
-    showToast(`${res.meta.icon} Water Dance: ${res.meta.label}!`, 2.0, { critical: true });
-  }
+  if (res.ok && res.meta) { btnHudWaterDance?.classList.toggle('active', Boolean(res.active)); showToast(`${res.meta.icon} Water Dance: ${res.meta.label}!`, 2.0, { critical: true }); }
   return Boolean(res.ok);
 }
 btnHudWaterDance?.addEventListener('click', (e) => { e.stopPropagation(); triggerWaterDanceAction(); });
@@ -1699,17 +1699,14 @@ function computeMouseWorldAimAngle(clientX, clientY) {
 
 canvas?.addEventListener('pointermove', (e) => {
   const lair = session?.secretLair;
-  if (mode !== 'diving' || !session?.diver || !lair?.combatMode || !lair?.weaponEquipped || lair?.bossDefeated || e.pointerType !== 'mouse') return;
+  if (mode !== 'diving' || !session?.diver || !lair?.weaponEquipped || e.pointerType !== 'mouse') return;
   const ang = computeMouseWorldAimAngle(e.clientX, e.clientY);
-  if (Number.isFinite(ang)) {
-    _lastPointerWorldAngle = ang;
-    session.diver.torchAngle = ang;
-  }
+  if (Number.isFinite(ang)) { _lastPointerWorldAngle = ang; session.diver.torchAngle = ang; }
 });
 canvas?.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || e.pointerType !== 'mouse') return;
   const lair = session?.secretLair;
-  if (mode !== 'diving' || !lair?.combatMode || !lair?.weaponEquipped || lair?.bossDefeated || divePaused || photoModeState.active) return;
+  if (mode !== 'diving' || !lair?.weaponEquipped || divePaused || photoModeState.active) return;
   const ang = computeMouseWorldAimAngle(e.clientX, e.clientY);
   if (Number.isFinite(ang)) _lastPointerWorldAngle = ang;
   _mouseFireHeld = true;
@@ -1866,10 +1863,12 @@ function syncTechGearHud(sess) {
   const torchOn = sess.diver?.torchOn !== false;
   const nearSiltyFloor = Boolean(sess.diver?.nearSiltyFloor);
   const kickStyle = sess.diver?.kickStyle || 'glide';
-  const hasSpear = Boolean(sess.secretLair?.weaponEquipped && (sess.secretLair?.harpoonAlwaysReady || (sess.secretLair?.combatMode && !sess.secretLair?.bossDefeated)));
+  const hasSpear = Boolean(sess.alwaysHarpoon || (sess.secretLair?.combatMode && sess.secretLair?.weaponEquipped && !sess.secretLair?.bossDefeated));
+  const spearArmed = Boolean(sess.secretLair?.weaponEquipped && (sess.secretLair?.harpoonArmed || (sess.secretLair?.combatMode && !sess.secretLair?.bossDefeated)));
+  const hostileNear = Boolean(sess.nearbyHostile && !spearArmed);
   const spearCharging = Boolean(sess.secretLair?.charging);
   const spearCool = (sess.secretLair?.reloadSec || 0) > 0.05;
-  const key = `drl:${drillsOn}:${activeDrillKind}:${drillsDone}|stg:${staged}:${canStage}|lb:${lbActive}:${trimStatus}:${payloadKg}|${hasSonar}:${cdSec}|${hasDpv}:${dpvOn}:${dpvPct}|${hasCcr}:${ccrPct}|t:${torchOn}|fk:${nearSiltyFloor ? kickStyle : ''}|sp:${hasSpear}:${spearCharging}:${spearCool}`;
+  const key = `drl:${drillsOn}:${activeDrillKind}:${drillsDone}|stg:${staged}:${canStage}|lb:${lbActive}:${trimStatus}:${payloadKg}|${hasSonar}:${cdSec}|${hasDpv}:${dpvOn}:${dpvPct}|${hasCcr}:${ccrPct}|t:${torchOn}|fk:${nearSiltyFloor ? kickStyle : ''}|sp:${hasSpear}:${spearArmed}:${hostileNear}:${spearCharging}:${spearCool}`;
   if (key === lastGearHudKey) return;
   lastGearHudKey = key;
   hudGearDockEl.hidden = false;
@@ -1912,11 +1911,10 @@ function syncTechGearHud(sess) {
   }
   if (btnHudSpear) {
     btnHudSpear.hidden = !hasSpear;
+    screenHud?.classList.toggle('harpoon-armed', spearArmed);
     if (hasSpear) {
-      btnHudSpear.innerHTML = spearCharging
-        ? '🔱 CHARGING...'
-        : '🔱 HARPOON <span class="kbd-hint">[F]</span>';
-      btnHudSpear.className = `gear-hud-btn spear${spearCharging ? ' charging' : spearCool ? ' cooling' : ''}`;
+      btnHudSpear.innerHTML = spearCharging ? '🔱 CHARGING...' : spearArmed ? '🔱 ARMED <span class="kbd-hint">[F]</span>' : '🔱 HARPOON <span class="kbd-hint">[F]</span>';
+      btnHudSpear.className = `gear-hud-btn spear${spearArmed ? ' armed' : ''}${hostileNear ? ' enemy-alert' : ''}${spearCharging ? ' charging' : spearCool ? ' cooling' : ''}`;
     }
   }
   if (btnHudSonar) {
@@ -7234,7 +7232,7 @@ function frame(nowMs) {
       salvage: session.salvage || null,
       mechFx: session.mechFx || null,
       stories: session.stories || null,
-      secretLair: session.secretLair || null,
+      secretLair: session.secretLair || null, hardcoreEnemies: session.hardcoreEnemies || null,
       cameraShake: session.cameraShake || 0,
       cameraKickX: session.cameraKickX || 0,
       cameraKickY: session.cameraKickY || 0,

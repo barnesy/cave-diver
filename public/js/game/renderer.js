@@ -1,6 +1,7 @@
 import { evaluateCaveSDF } from './collision.js';
 import { getAvatarDiveLaunchState } from './playerAvatar.js';
 import { drawSubmergedStories } from './renderers/submergedStoriesRenderer.js';
+import { drawHardcoreCaveEnemies } from './hardcoreEnemies.js';
 import { drawTopsideAtmosphereExtras, drawMenuBackdropDiorama, preloadDefaultMenuBackdrop } from './renderers/topsideAtmosphereRenderer.js';
 import { syncTopsideHypeFromDive } from './renderers/topsidePropsRenderer.js';
 import { preloadHyperRealSprites } from './hyperRealSprites.js';
@@ -796,6 +797,7 @@ export class CaveRenderer {
     mechFx = null,
     stories = null,
     secretLair = null,
+    hardcoreEnemies = null,
     reelingActive = false,
     bioWake = null,
     surfaceRipples = null,
@@ -1115,6 +1117,10 @@ export class CaveRenderer {
       }
     }
 
+    if (hardcoreEnemies && hardcoreEnemies.length > 0) {
+      drawHardcoreCaveEnemies(ctx, hardcoreEnemies, viewWorldLeft, viewWorldRight, viewWorldTop, viewWorldBottom, toScreenX, toScreenY, scale, timeSec);
+    }
+
     // 7. Bubbles
     this._drawBubbles(ctx, cw, ch, toScreenX, toScreenY, scale, bubbles);
 
@@ -1184,7 +1190,7 @@ export class CaveRenderer {
       this._drawDiverHydroWake?.(ctx, diver, toScreenX, toScreenY, scale, timeSec);
     }
     this._drawBuddyRescueTethers(ctx, diver, peerList, toScreenX, toScreenY, scale, timeSec, airShareBeams);
-    const lairArmed = Boolean(secretLair?.weaponEquipped && (secretLair?.harpoonAlwaysReady || (secretLair?.combatMode && !secretLair?.bossDefeated)));
+    const lairArmed = Boolean(secretLair?.weaponEquipped && (secretLair?.harpoonArmed || (secretLair?.combatMode && !secretLair?.bossDefeated)));
     for (let i = 0; i < peerList.length; i++) {
       const peer = peerList[i];
       if (peer) peer._squadIdx = i;

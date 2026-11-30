@@ -56,7 +56,7 @@ import {
 } from './secretLairs.js';
 
 function createOpenWaterHarpoonState() {
-  return { isOpenWaterHarpoon: true, harpoonAlwaysReady: true, weaponEquipped: true, combatMode: false, bossDefeated: false, veilBreached: true, veilRevealed: false, veilRevealPulse: 0, arenaEntered: false, boss: null, minions: [], stalactites: [], stages: [], pillarCrystals: [], spears: [], enemyProjectiles: [], healOrbs: [], batteryCells: [], weaponUpgrades: [], sparks: [], hitSparks: [], shockwaves: [], dashTrail: [], weaponMods: {}, reloadSec: 0, tapCooldownSec: 0, recoilSec: 0, muzzleFlashSec: 0, charging: false, chargeSec: 0, shotCounter: 0, _spearSeq: 0, spec: null };
+  return { isOpenWaterHarpoon: true, harpoonAlwaysReady: true, harpoonArmed: false, weaponEquipped: false, combatMode: false, bossDefeated: false, veilBreached: true, veilRevealed: false, veilRevealPulse: 0, arenaEntered: false, boss: null, minions: [], stalactites: [], stages: [], pillarCrystals: [], spears: [], enemyProjectiles: [], healOrbs: [], batteryCells: [], weaponUpgrades: [], sparks: [], hitSparks: [], shockwaves: [], dashTrail: [], weaponMods: {}, reloadSec: 0, tapCooldownSec: 0, recoilSec: 0, muzzleFlashSec: 0, charging: false, chargeSec: 0, shotCounter: 0, _spearSeq: 0, spec: null };
 }
 import { decayCameraKick, stepUnderwaterJuice } from './renderers/underwaterJuiceRenderer.js';
 import {
@@ -64,8 +64,22 @@ import {
   getWaterDanceMeta,
   stepWaterJigglePhysics,
 } from './renderers/waterAvatarRenderer.js';
+import { spawnHardcoreCaveEnemies, stepHardcoreCaveEnemies } from './hardcoreEnemies.js';
 
 export { WATER_DANCE_CATALOG };
+
+export function toggleHarpoonMode(session, forceState = null) {
+  const lair = session?.secretLair;
+  if (!lair || session?.diveState?.alive === false) return { ok: false, armed: false };
+  const next = typeof forceState === 'boolean' ? forceState : !Boolean(lair.harpoonArmed);
+  lair.harpoonArmed = next;
+  lair.weaponEquipped = next || Boolean(lair.combatMode && !lair.bossDefeated);
+  if (!next) {
+    lair.charging = false;
+    lair.chargeSec = 0;
+  }
+  return { ok: true, armed: Boolean(lair.weaponEquipped) };
+}
 
 export function triggerWaterDance(session, moveId = null) {
   if (!session || !session.diver || session.diveState?.alive === false) return { ok: false };
@@ -838,14 +852,20 @@ export function createDiveSession(
       const lair = createSecretLairState(level);
       if (alwaysHarpoon) {
         if (lair) {
-          lair.weaponEquipped = true;
           lair.harpoonAlwaysReady = true;
+          lair.harpoonArmed = false;
+          lair.weaponEquipped = false;
           return lair;
         }
         return createOpenWaterHarpoonState();
       }
       return lair;
     })(),
+    hardcoreEnemies: spawnHardcoreCaveEnemies(level, { difficulty: cleanDiff }),
+    hardcoreKills: 0,
+    hardcoreKillScore: 0,
+    nearbyHostile: false,
+    _hcHitIframesSec: 0,
     gearOnlyLoot: Boolean(gearOnlyLoot),
     autoRegulateGas: Boolean(autoRegulateGas),
     alwaysHarpoon: Boolean(alwaysHarpoon),
@@ -5313,6 +5333,8 @@ export function stepDiveSession(session, thrust, dt, callbacks = {}) {
       callbacks
     );
   }
+  const hcRes = stepHardcoreCaveEnemies(session, simDt, callbacks);
+  session.nearbyHostile = Boolean(hcRes.nearbyHostile || (session.secretLair?.combatMode && !session.secretLair?.bossDefeated));
   stepPhysiologyAndObjectives(session, simDt, callbacks, ctx);
   if (session.diveState?.ccrEnabled && (session.diveState.ccrScrubberPct ?? 100) <= 15 && !session._ccrLowScrubberWarned) {
     session._ccrLowScrubberWarned = true;

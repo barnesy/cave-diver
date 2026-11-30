@@ -16002,14 +16002,17 @@ test('v327 Gear-Only Loot, Auto-Regulated Air, Always-On Harpoon, Off-Path Chest
     assert.ok(computeDistanceToMainPath(LEVELS[0], ch.x, ch.y) >= 2.6, `Chest ${ch.id} must never sit on main path`);
   }
 
-  // 4. Streamlined Dive Session: gearOnlyLoot (no trinkets / no float-tow), autoRegulateGas (no switching), alwaysHarpoon (fire anywhere)
+  // 4. Streamlined Dive Session: gearOnlyLoot (no trinkets / no float-tow), autoRegulateGas (no switching), toggleable harpoon
+  const { toggleHarpoonMode } = await import('../public/js/game/diveSession.js');
   const sess = createDiveSession(LEVELS[0], { gearOnlyLoot: true, autoRegulateGas: true, alwaysHarpoon: true });
   assert.equal(sess.gearOnlyLoot, true);
   assert.equal(sess.autoRegulateGas, true);
-  assert.equal(sess.secretLair?.weaponEquipped, true);
   assert.equal(sess.secretLair?.harpoonAlwaysReady, true);
+  assert.equal(sess.secretLair?.weaponEquipped, false, 'Harpoon starts holstered (OFF) until toggled ON');
+  toggleHarpoonMode(sess, true);
+  assert.equal(sess.secretLair?.weaponEquipped, true);
   const shot = fireSpeargun(sess, { aimAngle: 0.2, isTap: true, isLocal: true });
-  assert.equal(shot.ok, true, 'Harpoon must fire cleanly anywhere in open water');
+  assert.equal(shot.ok, true, 'Harpoon must fire cleanly once toggled ON');
 
   // Step dive + verify underwater jiggle physics responds to movement & Water Dance toggles/cycles cleanly
   sess.diver.vx = 2.4;
@@ -16060,4 +16063,52 @@ test('v328 Mobile & Tablet UX Audit: zero joystick overlap on portrait, hybrid t
   assert.ok(v328Css.includes('min-width: 42px;') && v328Css.includes('min-height: 42px;'), 'Top bar icons must scale to >= 42px touch targets');
   assert.ok(v328Css.includes('min-height: 38px;'), 'Action buttons must scale to >= 38px touch height');
   assert.ok(mainSrc.split('\n').length < 7500, 'main.js must stay under 7,500 lines');
+});
+
+test('v329 Toggleable Harpoon Mode (Enemy-Only) & Hardcore Mode Lesser Cave Enemies', async () => {
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { createDiveSession, toggleHarpoonMode } = await import('../public/js/game/diveSession.js');
+  const { fireSpeargun } = await import('../public/js/game/secretLairs.js');
+  const { spawnHardcoreCaveEnemies, stepHardcoreCaveEnemies, drawHardcoreCaveEnemies } = await import('../public/js/game/hardcoreEnemies.js');
+
+  // 1. Standard/Guided modes stay serene (0 lesser enemies); Hardcore spawns 3+ patrolling cave enemies away from spawn
+  assert.equal(spawnHardcoreCaveEnemies(LEVELS[0], { difficulty: 'standard' }).length, 0);
+  assert.equal(spawnHardcoreCaveEnemies(LEVELS[0], { difficulty: 'guided' }).length, 0);
+  const hcList = spawnHardcoreCaveEnemies(LEVELS[0], { difficulty: 'hardcore', seed: 99 });
+  assert.ok(hcList.length >= 3, 'Hardcore mode must spawn patrolling lesser cave enemies');
+  for (const en of hcList) {
+    assert.ok(Math.hypot(en.x - LEVELS[0].spawn.x, en.y - LEVELS[0].spawn.y) >= 13, 'Hardcore enemies must never spawn right on top of diver');
+  }
+
+  // 2. Harpoon toggles cleanly OFF -> ON -> OFF (cannot fire when holstered!)
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'hardcore', gearOnlyLoot: true, autoRegulateGas: true, alwaysHarpoon: true });
+  assert.ok(sess.hardcoreEnemies.length >= 3);
+  assert.equal(fireSpeargun(sess, { aimAngle: 0, isTap: true, isLocal: true }).ok, false, 'Holstered harpoon must not fire');
+  const armRes = toggleHarpoonMode(sess);
+  assert.equal(armRes.armed, true);
+  assert.equal(fireSpeargun(sess, { aimAngle: 0, isTap: true, isLocal: true }).ok, true, 'Armed harpoon must fire');
+  const holsRes = toggleHarpoonMode(sess);
+  assert.equal(holsRes.armed, false);
+
+  // 3. Harpoon bolts damage & defeat Hardcore enemies, awarding score + refilling Air!
+  const target = sess.hardcoreEnemies[0];
+  target.hp = 20;
+  sess.diveState.tanks[sess.diveState.activeGasId].bar = 140;
+  sess.secretLair.spears.push({ x: target.x, y: target.y, vx: 10, vy: 0, angle: 0, damage: 30, life: 1.0, piercing: false });
+  const res = stepHardcoreCaveEnemies(sess, 0.016);
+  assert.equal(res.defeatedDelta, 1);
+  assert.equal(target.alive, false);
+  assert.ok(sess.hardcoreKillScore > 0);
+  assert.ok(sess.diveState.tanks[sess.diveState.activeGasId].bar > 140, 'Defeating a Hardcore enemy must drop breathable Air');
+
+  // 4. Renderer smoke test for all 3 Hardcore enemy archetypes
+  let ops = 0;
+  const mockCtx = {
+    save() { ops++; }, restore() { ops++; }, translate() {}, rotate() {}, scale() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {},
+    arc() {}, ellipse() {}, fillRect() { ops++; }, fill() { ops++; }, stroke() { ops++; },
+    fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt',
+  };
+  drawHardcoreCaveEnemies(mockCtx, hcList, -500, 500, -500, 500, (x) => x * 10, (y) => y * 10, 18, 1.5);
+  assert.ok(ops > 15, 'Hardcore lesser enemies must render cleanly');
 });

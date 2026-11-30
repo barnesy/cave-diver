@@ -39,6 +39,7 @@ export class InputController {
     onSignalWheelToggle,
     onPhotoModeToggle,
     onPauseToggle,
+    onHarpoonToggle,
     onSpearPressStart,
     onSpearRelease,
     onTorchStickTap,
@@ -87,6 +88,7 @@ export class InputController {
     this.onSignalWheelToggle = onSignalWheelToggle;
     this.onPhotoModeToggle = onPhotoModeToggle;
     this.onPauseToggle = onPauseToggle;
+    this.onHarpoonToggle = onHarpoonToggle;
     this.onSpearPressStart = onSpearPressStart;
     this.onSpearRelease = onSpearRelease;
     this.onTorchStickTap = onTorchStickTap;
@@ -150,13 +152,15 @@ export class InputController {
       if (code === 'KeyE' && !e.repeat) {
         if (this.onWreckAction?.()) e.preventDefault();
       }
-      if ((code === 'KeyF' || code === 'Space') && !e.repeat) {
+      if (code === 'KeyF' && !e.repeat) {
+        if (this.onHarpoonToggle?.()) e.preventDefault();
+        else if (this.onWreckAction?.()) e.preventDefault();
+      }
+      if (code === 'Space' && !e.repeat) {
         if (this.onSpearPressStart?.()) {
           this.spearKeyHeld = true;
           e.preventDefault();
-        } else if (code === 'Space' && this.onRecommendedGasSwitch?.()) {
-          e.preventDefault();
-        } else if (code === 'KeyF' && this.onWreckAction?.()) {
+        } else if (this.onRecommendedGasSwitch?.()) {
           e.preventDefault();
         }
       }
@@ -206,7 +210,7 @@ export class InputController {
 
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
-      if (e.code === 'KeyF' || e.code === 'Space') {
+      if (e.code === 'Space') {
         this.spearKeyHeld = false;
         this.onSpearRelease?.();
       }
