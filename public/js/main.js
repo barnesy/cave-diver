@@ -594,7 +594,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=327',
+  mapRasterUrl: './assets/map-expedition.jpg?v=328',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -1666,6 +1666,9 @@ btnHudSpear?.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   fireSpeargunAction({ isTap: true });
 });
+// v328: Reactive touch detection so phones & hybrid tablets (iPad + keyboard/stylus) always show joysticks
+if (navigator.maxTouchPoints > 0 || window.matchMedia?.('(any-pointer: coarse)')?.matches) screenHud?.classList.add('has-touch');
+window.addEventListener('touchstart', () => screenHud?.classList.add('has-touch'), { passive: true, once: true });
 const btnHudWaterDance = document.getElementById('btn-hud-water-dance');
 function triggerWaterDanceAction() {
   if (mode !== 'diving' || !session || divePaused || session.endedState) return false;
@@ -6604,7 +6607,7 @@ function stepSimulation(dt) {
       sessionStepCallbacks.torchAim = rawTorchAim;
     }
     // Twin-stick hold-to-autofire (holding directional aim joystick, mouse button, gamepad RT/R-stick, or [F]/[Space])
-    if (session.secretLair?.combatMode && session.secretLair?.weaponEquipped && !session.secretLair?.bossDefeated && !divePaused && !photoModeState.active && (input.torchStickHeld || _mouseFireHeld || input.spearKeyHeld || input.gpSpearHeld)) {
+    if (session.secretLair?.weaponEquipped && (session.secretLair?.harpoonAlwaysReady || (session.secretLair?.combatMode && !session.secretLair?.bossDefeated)) && !divePaused && !photoModeState.active && (input.torchStickHeld || _mouseFireHeld || input.spearKeyHeld || input.gpSpearHeld)) {
       fireSpeargunAction({ isTap: false });
     }
     sessionStepCallbacks.isBossAuthority = !isMultiplayer || !lan.room || lan.isHost();

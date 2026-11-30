@@ -16040,3 +16040,24 @@ test('v327 Gear-Only Loot, Auto-Regulated Air, Always-On Harpoon, Off-Path Chest
   drawUnderwaterWaterDance(mockCtx, 320, 220, 26, 2.0, sess.diver, { gender: 'female', skinTone: '#e0a878' }, { tankMid: '#38bdf8' }, sess.waterDance, jg);
   assert.ok(ops > 80, 'Underwater merged avatar jiggle & water dance must render cleanly');
 });
+
+test('v328 Mobile & Tablet UX Audit: zero joystick overlap on portrait, hybrid tablet .has-touch visibility & comfortable touch targets', async () => {
+  const fs = await import('node:fs');
+  const css = fs.readFileSync(new URL('../public/css/style.css', import.meta.url), 'utf8');
+  const mainSrc = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
+
+  // 1. Mobile Portrait grid keeps unified Air bar strictly in center col 2 (between left & right joysticks — never col 1 / 4!)
+  const v328Css = css.slice(css.indexOf('/* v328 Mobile Portrait'));
+  assert.ok(v328Css.includes('grid-template-columns: 82px minmax(0, 1fr) 82px;'), 'Mobile portrait dock must reserve dedicated 82px columns for both touch joysticks');
+  assert.ok(v328Css.includes('grid-column: 2;\n    grid-row: 3;') || v328Css.includes('grid-column: 2;\r\n    grid-row: 3;'), 'Unified Air bar must stay in center col 2 between sticks');
+  assert.equal(v328Css.includes('grid-column: 1 / 4;\n    grid-row: 3;') || v328Css.includes('grid-column: 1 / 4;\r\n    grid-row: 3;'), false, 'Air bar must never span across col 1/3 joystick tracks');
+
+  // 2. Hybrid tablets (iPad + keyboard/stylus) always surface touch joysticks via reactive .has-touch class
+  assert.ok(mainSrc.includes("screenHud?.classList.add('has-touch')"), 'main.js must reactively tag touch devices with .has-touch');
+  assert.ok(css.includes('#screen-hud.has-touch #touch-stick'), 'CSS must force joysticks visible on .has-touch devices');
+
+  // 3. Comfortable touch targets on coarse/tablet devices + line budget intact
+  assert.ok(v328Css.includes('min-width: 42px;') && v328Css.includes('min-height: 42px;'), 'Top bar icons must scale to >= 42px touch targets');
+  assert.ok(v328Css.includes('min-height: 38px;'), 'Action buttons must scale to >= 38px touch height');
+  assert.ok(mainSrc.split('\n').length < 7500, 'main.js must stay under 7,500 lines');
+});
