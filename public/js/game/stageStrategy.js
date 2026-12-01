@@ -100,7 +100,9 @@ export function resolveStageTargetGasId(session, cache) {
 export function getRigTargetMaxBar(session, cache, gasId) {
   const mix = session?.diveState?.mixes?.[gasId];
   const baseMax = mix?.startBar || 200;
-  const overBonus = session?.rankProfile?.perks?.overpressureBonusBar || STAGE_OVERPRESSURE_BONUS_BAR;
+  const overBonus =
+    (session?.rankProfile?.perks?.overpressureBonusBar || STAGE_OVERPRESSURE_BONUS_BAR) +
+    (session?.playstyleBuild?.perks?.overpressureBonusBar || 0);
   return cache?.stationType === 'deep-manifold' ? baseMax + overBonus : baseMax;
 }
 
@@ -160,6 +162,7 @@ function _applyControlledEqualizeReward(session, eq, cache, callbacks = {}) {
   if (drew < STAGE_STEADY_LUNGS_MIN_DRAW_BAR && !reachedSeal) return;
 
   session.steadyLungsTimer = Math.max(session.steadyLungsTimer || 0, STAGE_STEADY_LUNGS_DURATION_SEC);
+  if (session.runStats) session.runStats.stageSeals = (session.runStats.stageSeals || 0) + 1;
   diveState.heartRateBpm = Math.max(58, (diveState.heartRateBpm || 75) - 16);
   diveState.panicLevel = Math.max(0, (diveState.panicLevel || 0) - 24);
 
@@ -394,7 +397,7 @@ export function stepStageEqualize(session, dt, callbacks = {}, { headBumpImpulse
   const calmMult = speedMps < 0.75 ? 1.15 : 0.92;
   const coopMult = hasNearbyPeer ? STAGE_COOP_EQUALIZE_MULT : 1.0;
   const rigMult = session.rigPerf?.hatchCrankMult ? Math.min(1.3, 0.85 + session.rigPerf.hatchCrankMult * 0.15) : 1.0;
-  const rankEqMult = session.rankProfile?.perks?.equalizeSpeedMult || 1.0;
+  const rankEqMult = (session.rankProfile?.perks?.equalizeSpeedMult || 1.0) * (session.playstyleBuild?.perks?.equalizeSpeedMult || 1.0);
   const rate = STAGE_BASE_EQUALIZE_BAR_PER_SEC * calmMult * coopMult * rigMult * rankEqMult;
   const stepWanted = Math.min(rate * dt, headroom, rem);
 

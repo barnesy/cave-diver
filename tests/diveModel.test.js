@@ -16633,3 +16633,70 @@ test('v337 Dampened Light & Harpoon Aim Direction (Smooth Underwater Slew Across
   assert.ok(inputSrc.includes('this._gpTorchVec.x * 0.76 + nx * 0.24'), 'Gamepad right stick must apply smooth low-pass damping');
   assert.equal(mainSrc.includes('_lastPointerWorldAngle = ang; session.diver.torchAngle = ang;'), false, 'Mouse pointermove must not hard-snap diver.torchAngle');
 });
+
+test('v338 Distinct Playstyle Builds (Shadow Diver / Apex Hunter / Endurance Tech) & Co-op Duo Accolades', async () => {
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { createDiveSession } = await import('../public/js/game/diveSession.js');
+  const { classifyPlaystyleBuild, computeDiveAccolades, PLAYSTYLE_BUILDS } = await import('../public/js/game/playstyleBuilds.js');
+  const { stepHardcoreCaveEnemies } = await import('../public/js/game/hardcoreEnemies.js');
+  const { getRigTargetMaxBar } = await import('../public/js/game/stageStrategy.js');
+  const { computeProgressionSnapshot } = await import('../public/js/ui/progressionPanel.js');
+
+  // 1. Build classification separates all 4 playstyles cleanly
+  assert.equal(classifyPlaystyleBuild({}).id, 'balanced-explorer');
+  assert.equal(classifyPlaystyleBuild({ stealth: 0.28, siltControlMult: 0.82 }).id, 'shadow-diver');
+  assert.equal(classifyPlaystyleBuild({ spearDamageMult: 1.24, spearFireRateMult: 0.88 }).id, 'apex-hunter');
+  assert.equal(classifyPlaystyleBuild({ bonusStartBar: 25, gasBurnMult: 0.90 }).id, 'endurance-tech');
+
+  // 2. Shadow Diver awards +100 Ghost Evade (vs +75 standard) & cools suspicion faster
+  const shadowSess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true });
+  shadowSess.playstyleBuild = PLAYSTYLE_BUILDS['shadow-diver'];
+  const en = shadowSess.hardcoreEnemies[0];
+  shadowSess.hardcoreEnemies = [en];
+  en.x = 60; en.y = 26; en.alerted = false; en.suspicion = 0; en.state = 'patrol'; en.stealthEvaded = false;
+  shadowSess.diver.torchOn = false; shadowSess.diver.vx = 0.2; shadowSess.diver.vy = 0;
+  shadowSess.diver.x = en.x + 6.0; shadowSess.diver.y = en.y;
+  stepHardcoreCaveEnemies(shadowSess, 0.1);
+  shadowSess.diver.x = en.x + 12.5;
+  stepHardcoreCaveEnemies(shadowSess, 0.1);
+  assert.equal(en.stealthEvaded, true);
+  assert.equal(shadowSess.hardcoreKillScore, 100, 'Shadow Diver must earn +100 Ghost Evade');
+
+  // 3. Apex Hunter gains +25% larger predator Air drops on harpoon defeats
+  const hunterSess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true, alwaysHarpoon: true });
+  hunterSess.playstyleBuild = PLAYSTYLE_BUILDS['apex-hunter'];
+  const target = hunterSess.hardcoreEnemies[0];
+  target.hp = 10;
+  hunterSess.diveState.tanks.EAN32.bar = 120;
+  hunterSess.secretLair.spears.push({ x: target.x, y: target.y, vx: 10, vy: 0, angle: 0, damage: 30, life: 1, piercing: false });
+  stepHardcoreCaveEnemies(hunterSess, 0.016);
+  assert.equal(target.alive, false);
+  assert.ok(hunterSess.diveState.tanks.EAN32.bar >= 137, `Apex Hunter should receive +25% Air drop (got ${hunterSess.diveState.tanks.EAN32.bar})`);
+
+  // 4. Endurance Tech raises Deep Manifold Overpressure ceiling by +10b
+  const techSess = createDiveSession(LEVELS[0], { autoRegulateGas: true });
+  const baseCap = getRigTargetMaxBar(techSess, { stationType: 'deep-manifold' }, 'EAN32');
+  techSess.playstyleBuild = PLAYSTYLE_BUILDS['endurance-tech'];
+  const techCap = getRigTargetMaxBar(techSess, { stationType: 'deep-manifold' }, 'EAN32');
+  assert.equal(techCap, baseCap + 10, 'Endurance Tech must grant +10b extra Overpressure cap');
+
+  // 5. Co-op Duo & Playstyle Accolades + Progression Snapshot Build surfacing
+  const acc = computeDiveAccolades({
+    stealthEvades: 2,
+    hardcoreKills: 3,
+    runStats: { lifesaverShares: 1, duoSyncs: 1, focusHits: 2, stealthAlerts: 0, stageSeals: 1 },
+  });
+  assert.equal(acc.length, 4, 'Debrief accolades must cap cleanly at top 4 badges');
+  assert.equal(acc[0].id, 'lifesaver');
+  assert.equal(acc[1].id, 'sync-partners');
+  assert.equal(acc[2].id, 'cross-beam');
+  assert.equal(acc[3].id, 'shadow-ghost');
+
+  const snap = computeProgressionSnapshot({
+    logbook: {},
+    level: LEVELS[0],
+    levels: LEVELS,
+    rigPerf: { stealth: 0.25, siltControlMult: 0.8 },
+  });
+  assert.equal(snap.build.id, 'shadow-diver', 'Home readiness snapshot must expose active Playstyle Build');
+});

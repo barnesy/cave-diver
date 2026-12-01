@@ -81,6 +81,7 @@ export function stepDuoSynergy(session, dt, peers = [], callbacks = {}) {
         if (!ds.syncBonusAwarded) {
           ds.syncBonusAwarded = true;
           ds.duoBonusScore = (ds.duoBonusScore || 0) + 150;
+          if (session.runStats) session.runStats.duoSyncs = (session.runStats.duoSyncs || 0) + 1;
           callbacks.onDuoSynergy?.('sync');
           callbacks.onToast?.(`💃 DUO WATER DANCE SYNC with ${ds.syncPartnerName}! (+150 pts)`, 2.8);
         }
@@ -143,6 +144,7 @@ export function stepDuoSynergy(session, dt, peers = [], callbacks = {}) {
         if (!tc.beaconRevealed) {
           tc.beaconRevealed = true;
           ds.duoBonusScore = (ds.duoBonusScore || 0) + 50;
+          if (session.runStats) session.runStats.focusReveals = (session.runStats.focusReveals || 0) + 1;
           callbacks.onToast?.('🔦 Cross-Beam Focus illuminated a hidden Treasure Chest! (+50)', 2.4);
         }
       })

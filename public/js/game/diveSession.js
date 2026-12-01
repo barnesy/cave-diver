@@ -67,6 +67,7 @@ import {
 import { spawnHardcoreCaveEnemies, stepHardcoreCaveEnemies } from './hardcoreEnemies.js';
 import { createDuoSynergyState, stepDuoSynergy } from './duoSynergy.js';
 import { stepBuddyWhipShare } from './buddyAirShare.js';
+import { classifyPlaystyleBuild } from './playstyleBuilds.js';
 import {
   initStageReserves,
   startOrToggleStageEqualize,
@@ -898,6 +899,8 @@ export function createDiveSession(
       return lair;
     })(),
     rankProfile: computeDiverRankProfile(careerLogbook),
+    playstyleBuild: classifyPlaystyleBuild(rigPerf),
+    runStats: { duoSyncs: 0, focusHits: 0, focusReveals: 0, lifesaverShares: 0, stealthAlerts: 0, stageSeals: 0 },
     siteIndex: siteIndex !== null && siteIndex !== undefined && Number.isFinite(Number(siteIndex)) ? Number(siteIndex) : null,
     bossVeilBreadcrumb: { active: false, intensity: 0, distM: Infinity, x: 0, y: 0 },
     wingmanDraftActive: false,
@@ -3229,7 +3232,7 @@ function stepBubbles(session, dt, callbacks = {}, exertion = 0) {
       const flowEnvelope = Math.pow(Math.sin(Math.PI * exhaleProgress), 0.72) * (1.18 - 0.32 * exhaleProgress);
       // Calm exhale: ~9-12 bubbles/sec peak (~13-16/breath); Panic/high HR: up to ~34 bubbles/sec dense frothy blast
       const emitRate = (8.5 + profile.drive * 22.0) * flowEnvelope;
-      breath.emitAccum += emitRate * dt;
+      breath.emitAccum += emitRate * (session.playstyleBuild?.perks?.bubbleDensityMult ?? 1.0) * dt;
 
       if (breath.emitAccum >= 1) {
         const { mouthX, mouthY, perpX, perpY } = getDiverMouthPos(diver);
@@ -4693,7 +4696,8 @@ function stepPhysiologyAndObjectives(session, dt, callbacks, ctx) {
         (session.rigPerf?.gasBurnMult || 1.0) *
         ((session.steadyLungsTimer || 0) > 0 ? STAGE_STEADY_LUNGS_BURN_MULT : 1.0) *
         (session.spareStageDropped ? 0.9 : 1.0) *
-        (session.rankProfile?.perks?.gasBurnMult || 1.0),
+        (session.rankProfile?.perks?.gasBurnMult || 1.0) *
+        (diver.y >= 22 ? (session.playstyleBuild?.perks?.deepAirBurnMult ?? 1.0) : 1.0),
       decoOffgasMult:
         (role?.decoClearMult || 1.0) *
         (session.rigPerf?.decoOffgasMult || 1.0) *

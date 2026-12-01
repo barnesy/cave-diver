@@ -17,6 +17,7 @@ import {
   computeDiverRankProfile,
   getNextDocksideBossRumor,
 } from '../game/progressionSkills.js';
+import { classifyPlaystyleBuild } from '../game/playstyleBuilds.js';
 
 const LIVERY_KEY = 'caveDiverLivery_v1';
 
@@ -86,8 +87,10 @@ export function computeProgressionSnapshot({
     }
   }
 
+  const build = classifyPlaystyleBuild(effectivePerf);
   return {
     rank,
+    build,
     siteIndex: idx,
     siteRec,
     rigPower,
@@ -111,11 +114,12 @@ export function renderProgressionReadinessStrip({
   prevRank = null,
   stealthEvades = 0,
   duoBonusScore = 0,
+  accolades = [],
   success = false,
   onDiveNextSite = null,
 } = {}) {
   const snap = computeProgressionSnapshot({ logbook, level, levels, rigPerf, livery });
-  const { rank, siteRec, rigPower, readinessLabel, readinessTone, bossRumor, nextSite } = snap;
+  const { rank, build, siteRec, rigPower, readinessLabel, readinessTone, bossRumor, nextSite } = snap;
 
   if (hostEl) {
     const nextText = rank.nextRank
@@ -134,10 +138,11 @@ export function renderProgressionReadinessStrip({
       `</div>` +
       `<div class="rrs-col rrs-power">` +
         `<div class="rrs-power-row">` +
+          `<span class="rrs-build-pill" style="--bld-col:${escapeHtml(build.color)}" title="${escapeHtml(build.tagline)}">${build.icon} ${escapeHtml(build.name)}</span>` +
           `<span class="rrs-power-val">⚡ Rig <strong>${rigPower.power}</strong> <small>vs ${escapeHtml(siteRec.tierLabel.split('·')[0].trim())} · ${siteRec.recommendedPower}</small></span>` +
           `<span class="rrs-readiness-pill tone-${readinessTone}">${readinessLabel}</span>` +
         `</div>` +
-        `<div class="rrs-stealth-tip">🔦 Cut torch <code>[L]</code> + calm trim to stealth past patrolling fauna</div>` +
+        `<div class="rrs-stealth-tip">${escapeHtml(build.tagline)}</div>` +
       `</div>`;
     hostEl.hidden = false;
   }
@@ -150,6 +155,20 @@ export function renderProgressionReadinessStrip({
     const highlightChips = [];
     if (stealthEvades > 0) highlightChips.push(`<span class="rrs-chip stealth">🕶️ ${stealthEvades} Stealth Evade${stealthEvades > 1 ? 's' : ''}</span>`);
     if (duoBonusScore > 0) highlightChips.push(`<span class="rrs-chip duo">✨ +${duoBonusScore} Duo Synergy</span>`);
+    const accoladesHtml =
+      Array.isArray(accolades) && accolades.length > 0
+        ? `<div class="rrs-accolades-row">` +
+            accolades
+              .map(
+                (a) =>
+                  `<div class="rrs-accolade-badge tone-${escapeHtml(a.tone || 'cyan')}" title="${escapeHtml(a.detail || '')}">` +
+                    `<span class="rrs-acc-icon">${a.icon || '🏅'}</span>` +
+                    `<span class="rrs-acc-copy"><strong>${escapeHtml(a.label || '')}</strong><small>${escapeHtml(a.detail || '')}</small></span>` +
+                  `</div>`
+              )
+              .join('') +
+          `</div>`
+        : '';
     const rumorHtml = bossRumor
       ? `<div class="rrs-rumor">${escapeHtml(bossRumor.hint)}</div>`
       : '';
@@ -166,13 +185,14 @@ export function renderProgressionReadinessStrip({
     debriefEl.innerHTML =
       `<div class="rrs-debrief-head ${rankedUp ? 'ranked-up' : ''}">` +
         `<span class="rrs-rank-badge">${rank.icon} ${rankedUp ? 'RANK UP! ' : ''}Rank ${rank.rank} · ${escapeHtml(rank.title)}</span>` +
-        `<span class="rrs-skill-active">${escapeHtml(rank.skillName)}</span>` +
+        `<span class="rrs-build-pill" style="--bld-col:${escapeHtml(build.color)}">${build.icon} ${escapeHtml(build.name)}</span>` +
         (highlightChips.length > 0 ? `<span class="rrs-chips">${highlightChips.join('')}</span>` : '') +
       `</div>` +
       `<div class="rrs-bar-row">` +
         `<div class="rrs-bar-track"><div class="rrs-bar-fill" style="width:${rank.progressPct}%"></div></div>` +
         `<span class="rrs-next-label">${nextText}</span>` +
       `</div>` +
+      accoladesHtml +
       nextSiteHtml +
       rumorHtml;
     if (success && nextSite && typeof onDiveNextSite === 'function') {

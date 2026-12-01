@@ -299,7 +299,13 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
   let anyAlerted = false;
   let nearbyThreat = false;
   const threatSenseR = session.rankProfile?.perks?.threatSenseRangeM || 12;
-  const rankSpearMult = session.rankProfile?.perks?.spearDamageMult || 1.0;
+  const buildPerks = session.playstyleBuild?.perks || {};
+  const rankSpearMult = (session.rankProfile?.perks?.spearDamageMult || 1.0) * (buildPerks.spearBonusMult || 1.0);
+  const boltRadiusBonus = buildPerks.boltHitRadiusBonus || 0;
+  const enemyAirDropMult = buildPerks.enemyAirDropMult || 1.0;
+  const stealthRadiusMult = buildPerks.stealthRadiusMult || 1.0;
+  const suspDecayMult = buildPerks.suspicionDecayMult || 1.0;
+  const stealthEvadePts = buildPerks.stealthEvadePts || 75;
   const diverTorchOff = diver?.torchOn === false;
   const diverSpeed = Math.hypot(diver?.vx || 0, diver?.vy || 0);
   const diverCalmTrim = diverSpeed < 1.35 && !diver?.dpvThrusting;
@@ -318,8 +324,9 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
       const sp = spears[sIdx];
       if (!sp) continue;
       const dist = Math.hypot(sp.x - en.x, sp.y - en.y);
-      if (dist <= en.radius + 0.55) {
+      if (dist <= en.radius + 0.55 + boltRadiusBonus) {
         const focusMult = isFocusTarget ? 1.2 : 1.0;
+        if (isFocusTarget && session.runStats) session.runStats.focusHits = (session.runStats.focusHits || 0) + 1;
         const dmg = Math.max(12, Math.round((sp.damage || 22) * rankSpearMult * focusMult));
         en.hp = Math.max(0, en.hp - dmg);
         en.hitFlashSec = 0.22;
@@ -350,8 +357,9 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
           const actId = diveState?.activeGasId;
           const tank = actId ? diveState?.tanks?.[actId] : null;
           const mix = actId ? diveState?.mixes?.[actId] : null;
+          const airDropBar = Math.round(spec.airDropBar * enemyAirDropMult);
           if (tank && mix) {
-            tank.bar = Math.min(mix.startBar || 200, tank.bar + spec.airDropBar);
+            tank.bar = Math.min(mix.startBar || 200, tank.bar + airDropBar);
             tank.litersRemaining = tank.bar * (mix.tankVolumeL || 18);
             mirrorUnifiedAirTanks(session, actId);
           }
@@ -365,7 +373,7 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
               duration: 1.4,
             });
           }
-          callbacks.onToast?.(`${spec.icon} ${spec.name} defeated! +${spec.score} pts · +${spec.airDropBar}b Air`, 2.4);
+          callbacks.onToast?.(`${spec.icon} ${spec.name} defeated! +${spec.score} pts · +${airDropBar}b Air`, 2.4);
           break;
         }
       }
@@ -376,7 +384,7 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
     const dx = diver.x - en.x;
     const dy = diver.y - en.y;
     const distToDiver = Math.hypot(dx, dy);
-    const aggroR = computeEnemyDetectionRadius(en, diver, session.rigPerf, session.difficulty || 'standard');
+    const aggroR = computeEnemyDetectionRadius(en, diver, session.rigPerf, session.difficulty || 'standard') * stealthRadiusMult;
     en.lastDetectR = aggroR;
     if (!Number.isFinite(en.suspicion)) en.suspicion = en.alerted ? 1 : 0;
 
@@ -403,7 +411,7 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
       // Outer torch-beam curiosity envelope: builds ? suspicion gently up to 0.78 as a clear warning!
       en.suspicion = Math.min(0.78, en.suspicion + dt * 0.48);
     } else {
-      const coolRate = diverTorchOff && diverCalmTrim ? 0.85 : 0.48;
+      const coolRate = (diverTorchOff && diverCalmTrim ? 0.85 : 0.48) * suspDecayMult;
       en.suspicion = Math.max(0, en.suspicion - dt * coolRate);
       if (distToDiver > aggroR * 1.45 && en.suspicion <= 0.15) {
         en.alerted = false;
@@ -411,6 +419,7 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
       }
     }
     if (!wasAlerted && en.alerted) {
+      if (session.runStats) session.runStats.stealthAlerts = (session.runStats.stealthAlerts || 0) + 1;
       callbacks.onStealthAlert?.(en);
     } else if (!en.alerted && en.suspicion > prevSusp && ((prevSusp < 0.35 && en.suspicion >= 0.35) || (prevSusp < 0.7 && en.suspicion >= 0.7))) {
       callbacks.onStealthSuspicion?.(en.suspicion, en);
@@ -426,9 +435,10 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
         en.stealthEvaded = true;
         stealthEvadedDelta++;
         session.stealthEvades = (session.stealthEvades || 0) + 1;
-        session.hardcoreKillScore = (session.hardcoreKillScore || 0) + 75;
+        session.hardcoreKillScore = (session.hardcoreKillScore || 0) + stealthEvadePts;
         callbacks.onStealthEvade?.(en);
-        callbacks.onToast?.(`🥷 Slipped past ${spec.name} undetected! (+75 Stealth)`, 2.2);
+        const evadeLabel = stealthEvadePts >= 100 ? `+${stealthEvadePts} Ghost Evade` : `+${stealthEvadePts} Stealth`;
+        callbacks.onToast?.(`🥷 Slipped past ${spec.name} undetected! (${evadeLabel})`, 2.2);
       }
     }
 

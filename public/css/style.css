@@ -17775,3 +17775,65 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
 .rrs-next-site-btn:hover {
   filter: brightness(1.08);
 }
+
+/* v338 Active Playstyle Build Pill & Co-op Duo Victory Accolades */
+.rrs-build-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: var(--bld-col, #e2e8f0);
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid color-mix(in srgb, var(--bld-col, #38bdf8) 55%, transparent);
+  white-space: nowrap;
+}
+.rrs-accolades-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+.rrs-accolade-badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+.rrs-accolade-badge.tone-gold {
+  border-color: rgba(251, 191, 36, 0.58);
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.28), rgba(15, 23, 42, 0.84));
+}
+.rrs-accolade-badge.tone-teal {
+  border-color: rgba(45, 212, 191, 0.52);
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.22), rgba(15, 23, 42, 0.84));
+}
+.rrs-accolade-badge.tone-amber {
+  border-color: rgba(245, 158, 11, 0.52);
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.22), rgba(15, 23, 42, 0.84));
+}
+.rrs-acc-icon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.rrs-acc-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.rrs-acc-copy strong {
+  color: #f8fafc;
+  font-size: 0.7rem;
+  line-height: 1.15;
+}
+.rrs-acc-copy small {
+  color: #94a3b8;
+  font-size: 0.61rem;
+  line-height: 1.2;
+}

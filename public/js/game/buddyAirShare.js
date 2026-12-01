@@ -107,7 +107,8 @@ export function stepBuddyWhipShare(session, dt, peers = [], callbacks = {}) {
     return _finishBuddyWhipShare(session, 'reserve-floor', callbacks);
   }
 
-  const stepBar = Math.min(remaining, donorAvail, BUDDY_WHIP_RATE_BAR_PER_SEC * dt);
+  const buildEqMult = session.playstyleBuild?.perks?.equalizeSpeedMult || 1.0;
+  const stepBar = Math.min(remaining, donorAvail, BUDDY_WHIP_RATE_BAR_PER_SEC * buildEqMult * dt);
   if (stepBar > 0.05) {
     // Donate fractional pressure smoothly from donor tank
     const mix = session.diveState.mixes?.[ws.gasId];
@@ -166,6 +167,7 @@ function _finishBuddyWhipShare(session, reason, callbacks = {}) {
     if (session.duoSynergy) {
       session.duoSynergy.duoBonusScore = (session.duoSynergy.duoBonusScore || 0) + BUDDY_LIFESAVER_BONUS_PTS;
     }
+    if (session.runStats) session.runStats.lifesaverShares = (session.runStats.lifesaverShares || 0) + 1;
     callbacks.onLifesaverAirShare?.(true);
     callbacks.onToast?.(
       `✨ LIFESAVER! Equalized +${total}b Air to ${ws.peerName} — Steady Lungs & +${BUDDY_LIFESAVER_BONUS_PTS} pts!`,
