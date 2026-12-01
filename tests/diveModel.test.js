@@ -16700,3 +16700,122 @@ test('v338 Distinct Playstyle Builds (Shadow Diver / Apex Hunter / Endurance Tec
   });
   assert.equal(snap.build.id, 'shadow-diver', 'Home readiness snapshot must expose active Playstyle Build');
 });
+
+test('v339 Subtle Environmental Storytelling (Explorer Chalk Tells & Boss Veil Bioluminescent Scars) & Crisp Thermocline Clarity Shifts', async () => {
+  const fs = await import('node:fs');
+  const { LEVELS, getAscentConfig } = await import('../public/js/levels/index.js');
+  const { createDiveSession } = await import('../public/js/game/diveSession.js');
+  const {
+    resolveDeepZoneThermoclineDepthM,
+    computeThermoclineState,
+    buildEnvironmentalTellsForLevel,
+    drawEnvironmentalRockTells,
+    drawEnvironmentalEmissiveAndThermocline,
+  } = await import('../public/js/game/renderers/environmentalTellsRenderer.js');
+
+  const lvl1 = LEVELS[0];
+  const sess = createDiveSession(lvl1, { difficulty: 'standard', autoRegulateGas: true });
+
+  // 1. Crisp Thermocline State aligns with DEEP CAVERN ZONE depthMarker (33.7m on Level 1)
+  const thermoDepth = resolveDeepZoneThermoclineDepthM(lvl1, getAscentConfig(lvl1));
+  assert.ok(Number.isFinite(thermoDepth) && Math.abs(thermoDepth - 33.7) < 0.2, `Expected ~33.7m thermocline on Level 1, got ${thermoDepth}`);
+
+  const shallow = computeThermoclineState(lvl1, 15.0, getAscentConfig(lvl1));
+  const crossing = computeThermoclineState(lvl1, thermoDepth, getAscentConfig(lvl1));
+  const deep = computeThermoclineState(lvl1, 44.0, getAscentConfig(lvl1));
+  assert.equal(shallow.enabled, true);
+  assert.equal(shallow.clarityFactor, 0, 'Above thermocline must have 0 deep clarity shift');
+  assert.equal(shallow.deepZoneEntered, false);
+  assert.ok(crossing.bandProximity > 0.95 && crossing.clarityFactor > 0.4 && crossing.clarityFactor < 0.6, 'Exact thermocline depth must peak bandProximity & sit mid-transition');
+  assert.equal(deep.clarityFactor, 1, 'Below thermocline must reach full crisp deep-zone clarity');
+  assert.equal(deep.deepZoneEntered, true);
+  assert.ok(deep.waterTempC < shallow.waterTempC - 4, `Deep water temp (${deep.waterTempC}C) must be crisply colder than shallow (${shallow.waterTempC}C)`);
+
+  // 2. Deterministic Environmental Tells: explorer chalk markings near chests/caches, veil claw scars near sealed Boss Veil, deep carvings
+  const tells = buildEnvironmentalTellsForLevel(lvl1, {
+    treasureChests: sess.treasureChests,
+    worldGearCaches: sess.worldGearCaches,
+    secretLair: sess.secretLair,
+  });
+  assert.ok(tells.explorerMarks.length >= 1, 'Level 1 must generate subtle explorer chalk markings near off-path alcoves/chests');
+  for (const m of tells.explorerMarks) {
+    assert.ok(Number.isFinite(m.x) && Number.isFinite(m.y) && Number.isFinite(m.pointAngle));
+    // Verify the chevron roughly points toward its target alcove
+    const expectedAngle = Math.atan2(m.targetY - m.y, m.targetX - m.x);
+    assert.ok(Math.abs(Math.sin(m.pointAngle - expectedAngle)) < 0.01, 'Explorer mark must point accurately toward its alcove target');
+  }
+  assert.ok(tells.veilScars.some((s) => s.kind === 'veil-seam'), 'Sealed secret lair must place a bioluminescent veil-seam seepage tell');
+  assert.ok(tells.veilScars.filter((s) => s.kind === 'claw-gouge').length >= 3, 'Sealed secret lair must place triple-claw wall scars near approach');
+  assert.ok(tells.depthCarvings.length >= 1, 'Deep caverns must include sparse ancient depth-tally chisel carvings');
+
+  // 3. Smoke-test both pre-lighting rock tells & post-lighting emissive/thermocline passes on mock canvas
+  let strokeCalls = 0;
+  let fillCalls = 0;
+  const mockCtx = new Proxy(
+    {
+      createLinearGradient: () => ({ addColorStop() {} }),
+      createRadialGradient: () => ({ addColorStop() {} }),
+      stroke: () => { strokeCalls++; },
+      fill: () => { fillCalls++; },
+      fillRect: () => { fillCalls++; },
+    },
+    { get: (t, p) => (p in t ? t[p] : () => {}), set: (t, p, v) => ((t[p] = v), true) }
+  );
+  const toX = (x) => 640 + (x - sess.secretLair.spec.veil.x) * 26;
+  const toY = (y) => 360 + (y - sess.secretLair.spec.veil.y) * 26;
+  const vb = { x0: -20, x1: 220, y0: -10, y1: 80 };
+
+  drawEnvironmentalRockTells(mockCtx, tells, vb, toX, toY, 26, 4.2, {
+    collectedIds: sess.collectedIds,
+    hazards: sess.hazards,
+    secretLair: sess.secretLair,
+  });
+  const rockStrokes = strokeCalls;
+  assert.ok(rockStrokes >= 10, `Rock tells pass should etch chalk chevrons, claw gouges & depth carvings (got ${rockStrokes} strokes)`);
+
+  // Post-lighting pass with unbreached veil & diver crossing thermocline
+  drawEnvironmentalEmissiveAndThermocline(mockCtx, {
+    tells,
+    thermoState: crossing,
+    level: lvl1,
+    diver: { x: sess.secretLair.spec.veil.x - 4, y: sess.secretLair.spec.veil.y, angle: 0, torchAngle: 0, torchOn: true },
+    secretLair: sess.secretLair,
+    collectedIds: sess.collectedIds,
+    hazards: sess.hazards,
+    cw: 1280,
+    ch: 720,
+    viewBounds: vb,
+    camX: sess.secretLair.spec.veil.x,
+    camY: thermoDepth,
+    toScreenX: toX,
+    toScreenY: (y) => 360 + (y - thermoDepth) * 26,
+    scale: 26,
+    timeSec: 4.2,
+  });
+  const sealedEmissiveStrokes = strokeCalls - rockStrokes;
+  assert.ok(sealedEmissiveStrokes >= 8 && fillCalls >= 10, 'Emissive & thermocline pass must draw bioluminescent seepage + refractive ribbon + deep motes');
+
+  // Once veil is breached, veil seepage strokes must stop
+  const beforeBreached = strokeCalls;
+  drawEnvironmentalEmissiveAndThermocline(mockCtx, {
+    tells: { explorerMarks: [], veilScars: tells.veilScars, depthCarvings: [] },
+    thermoState: { enabled: false },
+    level: lvl1,
+    diver: { x: sess.secretLair.spec.veil.x - 4, y: sess.secretLair.spec.veil.y, angle: 0, torchOn: true },
+    secretLair: { ...sess.secretLair, veilBreached: true },
+    cw: 1280,
+    ch: 720,
+    viewBounds: vb,
+    toScreenX: toX,
+    toScreenY: toY,
+    scale: 26,
+    timeSec: 5.0,
+  });
+  assert.equal(strokeCalls, beforeBreached, 'Breached Boss Veil must suppress sealed bioluminescent seepage');
+
+  // 4. Enforce strict file line-count guardrails
+  const rendererLines = fs.readFileSync(new URL('../public/js/game/renderer.js', import.meta.url), 'utf8').split('\n').length;
+  const mainLines = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8').split('\n').length;
+  assert.ok(rendererLines < 4000, `renderer.js must stay < 4000 lines (got ${rendererLines})`);
+  assert.ok(mainLines < 7500, `main.js must stay < 7500 lines (got ${mainLines})`);
+});

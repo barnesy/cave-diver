@@ -600,7 +600,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=338',
+  mapRasterUrl: './assets/map-expedition.jpg?v=339',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -1650,7 +1650,7 @@ function fireSpeargunAction({ aimAngle = null, isTap = false } = {}) {
   const resolvedAngle = usingStickAim
     ? computeTouchAimMagnetAngle(session, rawAngle, 0.15, { chargeFactor })
     : rawAngle;
-  // Blend smoothly toward tap/shot angle rather than snapping 180° in one frame (v338 aim damping)
+  // Blend smoothly toward tap/shot angle rather than snapping 180° in one frame (v339 aim damping)
   const curAim = Number.isFinite(session.diver.torchAngle) ? session.diver.torchAngle : (session.diver.angle || 0);
   let aimDelta = resolvedAngle - curAim;
   while (aimDelta > Math.PI) aimDelta -= Math.PI * 2;

@@ -1,6 +1,12 @@
 import { evaluateCaveSDF } from './collision.js';
 import { getAvatarDiveLaunchState } from './playerAvatar.js';
 import { drawSubmergedStories } from './renderers/submergedStoriesRenderer.js';
+import {
+  buildEnvironmentalTellsForLevel,
+  computeThermoclineState,
+  drawEnvironmentalRockTells,
+  drawEnvironmentalEmissiveAndThermocline,
+} from './renderers/environmentalTellsRenderer.js';
 import { drawHardcoreCaveEnemies } from './hardcoreEnemies.js';
 import { drawDuoSynergyOverlay } from './duoSynergy.js';
 import { drawBuddyWhipShareOverlay } from './buddyAirShare.js';
@@ -154,6 +160,8 @@ export class CaveRenderer {
     this._stalactiteCache = null;
     this._haloclineStamp = null;
     this._haloclineStampKey = '';
+    this._envTellsCache = null;
+    this._envTellsKey = '';
     this._biolumMotes = null;
     this._shallowBiolumMotes = null;
     this._activeWeather = null;
@@ -315,6 +323,8 @@ export class CaveRenderer {
     this._stalactiteCache = null;
     this._haloclineStamp = null;
     this._haloclineStampKey = '';
+    this._envTellsCache = null;
+    this._envTellsKey = '';
     this._biolumMotes = null;
     this._shallowBiolumMotes = null;
     this._activeWeather = null;
@@ -1132,6 +1142,17 @@ export class CaveRenderer {
     // 8. High-Res Bitmap Cutaway Cave Limestone Walls (2D vertical+horizontal tiles, mobile VRAM-capped)
     this._drawChunks(ctx, this.rockChunks, this._rockPxPerM || CACHE_PX_PER_M, yMin, visX0, visY0, visX1, visY1, toScreenX, toScreenY, scale);
     this._drawInfiniteRockMargin(ctx, viewWorldLeft, viewWorldRight, xMin, xMax, yMin, yMax, toScreenX, toScreenY, scale);
+    const envTellsKey = `${this.level?.id || ''}|${hazards?.treasureChests?.length || 0}|${hazards?.worldGearCaches?.length || 0}|${secretLair?.spec?.id || ''}`;
+    if (this._envTellsKey !== envTellsKey) {
+      this._envTellsKey = envTellsKey;
+      this._envTellsCache = buildEnvironmentalTellsForLevel(this.level, {
+        treasureChests: hazards?.treasureChests,
+        worldGearCaches: hazards?.worldGearCaches,
+        secretLair,
+      });
+    }
+    const envViewBounds = { x0: visX0, x1: visX1, y0: visY0, y1: visY1 };
+    drawEnvironmentalRockTells(ctx, this._envTellsCache, envViewBounds, toScreenX, toScreenY, scale, timeSec, { collectedIds, hazards, secretLair });
 
     // 8a. Top-Level Surface Environment: Full-width jungle/cypress ridge, cenote rims, stairways & docks
     if (visY0 < 18 && diver) {
@@ -1352,6 +1373,26 @@ export class CaveRenderer {
     this._drawShallowRefractionBands?.(ctx, cw, ch, surfY, diver?.y, weatherCaustics, timeSec);
     this._drawVolumetricSkylightBeams?.(ctx, cw, ch, surfY, diver?.y, weatherCaustics, timeSec, toScreenX, scale);
     this._drawParallaxMarineSnow?.(ctx, cw, ch, effCamX, effCamY, surfY, scale, timeSec);
+    const thermoState = computeThermoclineState(this.level, diver?.y, getAscentConfig(this.level));
+    drawEnvironmentalEmissiveAndThermocline(ctx, {
+      tells: this._envTellsCache,
+      thermoState,
+      level: this.level,
+      diver,
+      secretLair,
+      collectedIds,
+      hazards,
+      sonarPulse,
+      cw,
+      ch,
+      viewBounds: envViewBounds,
+      camX: effCamX,
+      camY: effCamY,
+      toScreenX,
+      toScreenY,
+      scale,
+      timeSec,
+    });
     this._drawBossPhaseAtmosphere?.(ctx, cw, ch, secretLair, timeSec);
     if (!this.level.isWreck) {
       this._drawCaveInteractiveBeacons(ctx, viewWorldLeft, viewWorldRight, viewWorldTop, viewWorldBottom, toScreenX, toScreenY, scale, timeSec, wreckState);
