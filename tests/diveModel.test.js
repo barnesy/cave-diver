@@ -16598,3 +16598,38 @@ test('v336 Atmospheric Audio Cues (Stealth, Duo Synergy, Boss Veil Thrum, Stage 
   const mockCtx = { save() {}, restore() {}, beginPath() {}, moveTo() {}, quadraticCurveTo() {}, stroke() {}, arc() {}, fill() {}, fillText() {} };
   drawBuddyWhipShareOverlay(mockCtx, { active: true, toX: 14, toY: 14, transferredBar: 18, isLifesaver: true }, sess.diver, (x) => x, (y) => y, 20, 1.0);
 });
+
+test('v337 Dampened Light & Harpoon Aim Direction (Smooth Underwater Slew Across Mouse, Touch & Gamepad)', async () => {
+  const fs = await import('node:fs');
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { createDiveSession, stepDiveSession, toggleHarpoonMode } = await import('../public/js/game/diveSession.js');
+
+  // 1. Exploring flashlight sweep is smoothly capped (<= 3.2 rad/s, never whips 180° in one tick)
+  const sess = createDiveSession(LEVELS[0], { alwaysHarpoon: true, autoRegulateGas: true });
+  sess.diver.angle = 0;
+  sess.diver.torchAngle = 0;
+  stepDiveSession(sess, { x: 0, y: 0 }, 0.05, { torchAim: { active: true, angle: Math.PI } });
+  const expStep = Math.abs(sess.diver.torchAngle);
+  assert.ok(expStep > 0.05 && expStep <= 3.4 * 0.05 + 0.01, `Exploration torch sweep should be smoothly dampened (got ${expStep.toFixed(3)} rad in 50ms)`);
+
+  // 2. Armed Harpoon aim is slightly quicker yet still calmly dampened (<= 6.2 rad/s vs old wild 18 rad/s!)
+  toggleHarpoonMode(sess, true);
+  sess.diver.torchAngle = 0;
+  stepDiveSession(sess, { x: 0, y: 0 }, 0.05, { torchAim: { active: true, angle: Math.PI } });
+  const armedStep = Math.abs(sess.diver.torchAngle);
+  assert.ok(armedStep > expStep && armedStep <= 6.2 * 0.05 + 0.01, `Armed harpoon aim should stay calmly dampened (got ${armedStep.toFixed(3)} rad in 50ms)`);
+
+  // 3. Releasing stick glides smoothly back toward diver heading (<= 3.8 rad/s)
+  sess.diver.angle = 0;
+  sess.diver.torchAngle = 1.6;
+  stepDiveSession(sess, { x: 0, y: 0 }, 0.05, { torchAim: { active: false, angle: null } });
+  const retDelta = Math.abs(1.6 - sess.diver.torchAngle);
+  assert.ok(retDelta > 0.05 && retDelta <= 3.8 * 0.05 + 0.01, `Torch auto-return should glide smoothly (got ${retDelta.toFixed(3)} rad)`);
+
+  // 4. Touch/Gamepad stick low-pass damping & no raw pointermove instant snap in main.js
+  const inputSrc = fs.readFileSync(new URL('../public/js/game/input.js', import.meta.url), 'utf8');
+  const mainSrc = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
+  assert.ok(inputSrc.includes('this.torchVec.x * 0.78 + nextX * 0.22'), 'Touch aim stick must use weighted 0.78/0.22 damping');
+  assert.ok(inputSrc.includes('this._gpTorchVec.x * 0.76 + nx * 0.24'), 'Gamepad right stick must apply smooth low-pass damping');
+  assert.equal(mainSrc.includes('_lastPointerWorldAngle = ang; session.diver.torchAngle = ang;'), false, 'Mouse pointermove must not hard-snap diver.torchAngle');
+});

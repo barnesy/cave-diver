@@ -329,7 +329,7 @@ export class InputController {
 
       this.torchStickKnobEl.style.transform = `translate(${kx}px, ${ky}px)`;
       const rawNorm = this.torchMaxRadius > 0 ? clamped / this.torchMaxRadius : 0;
-      const torchDeadzone = Math.max(DEADZONE, 0.2);
+      const torchDeadzone = Math.max(DEADZONE, 0.22);
       if (rawNorm <= torchDeadzone) {
         this.torchVec.x = 0;
         this.torchVec.y = 0;
@@ -341,9 +341,9 @@ export class InputController {
       const nextX = Math.cos(angle);
       const nextY = Math.sin(angle);
       if (this.torchVec.active) {
-        // Dampen micro-jitter while dragging thumb across the torch stick
-        const bx = this.torchVec.x * 0.52 + nextX * 0.48;
-        const by = this.torchVec.y * 0.52 + nextY * 0.48;
+        // Weighted underwater damping absorbs thumb micro-jitter while keeping 360° sweeps silky
+        const bx = this.torchVec.x * 0.78 + nextX * 0.22;
+        const by = this.torchVec.y * 0.78 + nextY * 0.22;
         const bm = Math.hypot(bx, by) || 1;
         this.torchVec.x = bx / bm;
         this.torchVec.y = by / bm;
@@ -497,9 +497,19 @@ export class InputController {
     const rx = gp.axes?.[2] || 0;
     const ry = gp.axes?.[3] || 0;
     const rMag = Math.hypot(rx, ry);
-    if (rMag > 0.22) {
-      this._gpTorchVec.x = rx / rMag;
-      this._gpTorchVec.y = ry / rMag;
+    if (rMag > 0.24) {
+      const nx = rx / rMag;
+      const ny = ry / rMag;
+      if (this._gpTorchVec.active) {
+        const bx = this._gpTorchVec.x * 0.76 + nx * 0.24;
+        const by = this._gpTorchVec.y * 0.76 + ny * 0.24;
+        const bm = Math.hypot(bx, by) || 1;
+        this._gpTorchVec.x = bx / bm;
+        this._gpTorchVec.y = by / bm;
+      } else {
+        this._gpTorchVec.x = nx;
+        this._gpTorchVec.y = ny;
+      }
       this._gpTorchVec.active = true;
       this._setInputMode('gamepad');
     } else {

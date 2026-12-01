@@ -4325,16 +4325,18 @@ function stepHydrodynamicsAndSilt(session, thrust, dt, callbacks, ctx) {
   diver.angVel = (diver.angVel + diff * turnStiffness * dt) * Math.exp(-6.5 * dt);
   diver.angle += diver.angVel * dt;
 
-  // Flashlight / Mounted-Speargun aim direction: snappy & crisp in Combat Mode, deliberate underwater sweep outside
+  // Flashlight / Mounted-Speargun aim direction: smooth, weighted underwater damping (no twitchy snapping)
   const torchAim = callbacks.torchAim;
-  const inCombat = Boolean(session.secretLair?.combatMode);
+  const armedOrCombat = Boolean(session.secretLair?.weaponEquipped || session.secretLair?.combatMode);
   const curTorchAng = Number.isFinite(diver.torchAngle) ? diver.torchAngle : diver.angle;
   if (torchAim?.active && Number.isFinite(torchAim.angle)) {
     let tDiff = torchAim.angle - curTorchAng;
     while (tDiff > Math.PI) tDiff -= Math.PI * 2;
     while (tDiff < -Math.PI) tDiff += Math.PI * 2;
-    const step = tDiff * (1 - Math.exp(-(inCombat ? 18.0 : 6.2) * dt));
-    const maxStep = (inCombat ? 18.0 : 4.8) * dt;
+    const stiffness = armedOrCombat ? 7.6 : 4.8;
+    const maxRate = armedOrCombat ? 6.2 : 3.4;
+    const step = tDiff * (1 - Math.exp(-stiffness * dt));
+    const maxStep = maxRate * dt;
     diver.torchAngle = curTorchAng + Math.max(-maxStep, Math.min(maxStep, step));
     diver.torchManualAim = true;
   } else {
@@ -4351,7 +4353,9 @@ function stepHydrodynamicsAndSilt(session, thrust, dt, callbacks, ctx) {
     let tDiff = targetAng - curTorchAng;
     while (tDiff > Math.PI) tDiff -= Math.PI * 2;
     while (tDiff < -Math.PI) tDiff += Math.PI * 2;
-    diver.torchAngle = curTorchAng + tDiff * (1 - Math.exp(-7.5 * dt));
+    const retStep = tDiff * (1 - Math.exp(-4.5 * dt));
+    const maxRet = 3.8 * dt;
+    diver.torchAngle = curTorchAng + Math.max(-maxRet, Math.min(maxRet, retStep));
     diver.torchManualAim = false;
   }
 

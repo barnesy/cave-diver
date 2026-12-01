@@ -599,7 +599,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=336',
+  mapRasterUrl: './assets/map-expedition.jpg?v=337',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -1649,10 +1649,18 @@ function fireSpeargunAction({ aimAngle = null, isTap = false } = {}) {
   const resolvedAngle = usingStickAim
     ? computeTouchAimMagnetAngle(session, rawAngle, 0.15, { chargeFactor })
     : rawAngle;
-  session.diver.torchAngle = resolvedAngle;
+  // Blend smoothly toward tap/shot angle rather than snapping 180° in one frame (v337 aim damping)
+  const curAim = Number.isFinite(session.diver.torchAngle) ? session.diver.torchAngle : (session.diver.angle || 0);
+  let aimDelta = resolvedAngle - curAim;
+  while (aimDelta > Math.PI) aimDelta -= Math.PI * 2;
+  while (aimDelta < -Math.PI) aimDelta += Math.PI * 2;
+  const fireAngle = isTap
+    ? curAim + Math.max(-0.42, Math.min(0.42, aimDelta))
+    : curAim + Math.max(-0.22, Math.min(0.22, aimDelta));
+  session.diver.torchAngle = fireAngle;
   const res = fireSpeargun(
     session,
-    { aimAngle: resolvedAngle, isTap, ownerId: lan.clientId || 'local', isLocal: true },
+    { aimAngle: fireAngle, isTap, ownerId: lan.clientId || 'local', isLocal: true },
     sessionStepCallbacks
   );
   if (res.ok && isMultiplayer && lan.room) {
@@ -1705,7 +1713,7 @@ canvas?.addEventListener('pointermove', (e) => {
   const lair = session?.secretLair;
   if (mode !== 'diving' || !session?.diver || !lair?.weaponEquipped || e.pointerType !== 'mouse') return;
   const ang = computeMouseWorldAimAngle(e.clientX, e.clientY);
-  if (Number.isFinite(ang)) { _lastPointerWorldAngle = ang; session.diver.torchAngle = ang; }
+  if (Number.isFinite(ang)) _lastPointerWorldAngle = ang;
 });
 canvas?.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || e.pointerType !== 'mouse') return;
@@ -6508,7 +6516,7 @@ function stepSimulation(dt) {
     }
     sessionStepCallbacks.peers = getActivePeers();
     const rawTorchAim = input.getTorchAim();
-    if (!rawTorchAim.active && session.secretLair?.combatMode && session.secretLair?.weaponEquipped && !session.secretLair?.bossDefeated && Number.isFinite(_lastPointerWorldAngle)) {
+    if (!rawTorchAim.active && session.secretLair?.weaponEquipped && !session.secretLair?.bossDefeated && Number.isFinite(_lastPointerWorldAngle)) {
       sessionStepCallbacks.torchAim = {
         active: true,
         angle: _lastPointerWorldAngle,
