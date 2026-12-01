@@ -386,6 +386,8 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
       if (en.alerted || distToDiver <= aggroR + 2.2) nearbyHostile = true;
     }
 
+    const wasAlerted = Boolean(en.alerted);
+    const prevSusp = Number(en.suspicion) || 0;
     if (submergedAlive && distToDiver <= Math.max(2.6, en.radius + 1.55)) {
       en.suspicion = 1;
       en.alerted = true;
@@ -408,6 +410,11 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
         en.state = 'patrol';
       }
     }
+    if (!wasAlerted && en.alerted) {
+      callbacks.onStealthAlert?.(en);
+    } else if (!en.alerted && en.suspicion > prevSusp && ((prevSusp < 0.35 && en.suspicion >= 0.35) || (prevSusp < 0.7 && en.suspicion >= 0.7))) {
+      callbacks.onStealthSuspicion?.(en.suspicion, en);
+    }
     if (en.alerted) anyAlerted = true;
     if (en.suspicion > highestSuspicion) highestSuspicion = en.suspicion;
 
@@ -420,6 +427,7 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
         stealthEvadedDelta++;
         session.stealthEvades = (session.stealthEvades || 0) + 1;
         session.hardcoreKillScore = (session.hardcoreKillScore || 0) + 75;
+        callbacks.onStealthEvade?.(en);
         callbacks.onToast?.(`🥷 Slipped past ${spec.name} undetected! (+75 Stealth)`, 2.2);
       }
     }

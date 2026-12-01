@@ -202,6 +202,7 @@ export function finishStageEqualize(session, reason = 'uncoupled', callbacks = {
 
   if (drew >= 1) {
     _applyControlledEqualizeReward(session, eq, cache, callbacks);
+    callbacks.onStageEqualize?.('complete', { overpressured: Boolean(eq.overpressured), drawnBar: drew });
     callbacks.onStageRefill?.(cache, drew);
     if (cache) {
       callbacks.onWreckSync?.('stage-draw', `${cache.id}|${Math.round(rem)}`);
@@ -327,6 +328,7 @@ export function startOrToggleStageEqualize(session, callbacks = {}) {
     return { handled: true, kind: 'refill-stage', targetId: cache.id, gasId, addedBar: fin.drawnBar, remainingBar: fin.remainingBar };
   }
 
+  callbacks.onStageEqualize?.('start', { stationType: cache.stationType || 'bailout' });
   callbacks.onToast?.(`⛽ Equalizing ${cache.stationType === 'deep-manifold' ? 'Deep Manifold' : 'Bailout Stage'}... hold steady or swim away to sip!`, 2.2);
   return {
     handled: true,
@@ -403,6 +405,7 @@ export function stepStageEqualize(session, dt, callbacks = {}, { headBumpImpulse
   eq.drawnBar = (eq.drawnBar || 0) + added;
   eq.elapsedSec = (eq.elapsedSec || 0) + dt;
   eq.progress = eq.targetDrawBar > 0.5 ? Math.min(1, eq.drawnBar / eq.targetDrawBar) : 1;
+  callbacks.onStageEqualize?.('tick', { progress: eq.progress });
 
   // Periodic vent bubbles along the manifold whip
   eq.bubbleAccum = (eq.bubbleAccum || 0) + dt;

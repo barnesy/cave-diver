@@ -32,6 +32,7 @@ import { createLeaderboardController } from './ui/leaderboardController.js';
 import { createSiteBrowserController, retriggerAnim } from './ui/siteBrowserController.js';
 import { renderProgressionReadinessStrip } from './ui/progressionPanel.js';
 import { syncTechGearHudView } from './ui/hudUnifiedAir.js';
+import { startBuddyWhipShare, applyIncomingBuddyAir } from './game/buddyAirShare.js';
 import { createLiveryWorkshopController } from './ui/liveryWorkshopController.js';
 import { createLogbookModalController } from './ui/logbookModalController.js';
 import { createSandboxAndProceduralController } from './ui/sandboxAndProceduralController.js';
@@ -598,7 +599,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=335',
+  mapRasterUrl: './assets/map-expedition.jpg?v=336',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -5940,42 +5941,11 @@ lan.on('peer_body_recovered', (msg) => {
 
 function shareGasWithTargetPeer(targetPeer, preferredGasId = '') {
   if (!session || !targetPeer || targetPeer.alive === false || targetPeer.surfaced) return false;
-  const targetGas = preferredGasId || targetPeer.gasId || session.diveState.activeGasId;
-  const targetName = targetPeer.name || 'Buddy';
-  const candidate = getShareableGasCandidate(session.diveState, targetGas, 25, session.diveState.depthM);
-  if (!candidate) {
-    showToast('No safe gas cylinder with enough reserve to share here.', 2.2);
-    return false;
-  }
-  const donation = donateGasFromState(session.diveState, candidate.gasId, candidate.donatedBar);
-  if (!donation) {
-    showToast('Reserve too low to share gas safely.', 2.0);
-    return false;
-  }
-  if (targetPeer.isAiBuddy) {
-    if (session?.rescueDrillMeta) session.rescueDrillMeta.sharedGasWithBuddy = true;
-  receiveGasForAiBuddy(targetPeer, donation.donatedBar, donation.gasId, session, performance.now(), {
-      onBuddyIssueResolved: (buddy, issue, info) => {
-        audio.playDrillClear?.();
-        showToast(
-          `🏅 Rescued ${buddy.name} from ${issue.title} via long hose (+${info.bonusPts} Leadership pts)!`,
-          3.8
-        );
-      },
-    });
-  } else if (isMultiplayer) {
-    lan.sendGasShare(targetPeer.id, donation.gasId, donation.donatedBar);
-  }
-  pushAirShareBeam(session, {
-    peerId: targetPeer.id,
-    peerName: targetName,
-    fromSelf: true,
-    gasId: donation.gasId,
-    amountBar: donation.donatedBar,
+  const res = startBuddyWhipShare(session, targetPeer, {
+    preferredGasId,
+    callbacks: sessionStepCallbacks,
   });
-  audio.playGasShare();
-  showToast(`🎁 Shared +${donation.donatedBar} bar ${getActiveGasName(donation.gasId)} with ${targetName}!`, 2.8);
-  return true;
+  return Boolean(res?.ok);
 }
 
 function attachBuddyTow(peer) {
@@ -6030,18 +6000,27 @@ lan.on('peer_buddy_rescue', (msg) => {
 
 lan.on('peer_gas_share', (msg) => {
   if (!session || mode !== 'diving' || !msg?.amountBar) return;
-  const added = receiveGasIntoState(session.diveState, msg.gasId, msg.amountBar);
-  if (added > 0) {
+  const res = applyIncomingBuddyAir(
+    session,
+    { gasId: msg.gasId, amountBar: msg.amountBar, fromName: msg.fromName || 'Buddy' },
+    sessionStepCallbacks
+  );
+  if (res.added > 0) {
     pushAirShareBeam(session, {
       peerId: msg.fromId || '',
       peerName: msg.fromName || 'Buddy',
       fromSelf: false,
-      gasId: msg.gasId,
-      amountBar: added,
+      gasId: res.targetGasId,
+      amountBar: res.added,
     });
-    audio.playGasShare();
-    const gName = getActiveGasName(msg.gasId);
-    showToast(`🎁 ${msg.fromName || 'Buddy'} shared +${Math.round(added)}b ${gName}`, 2.4, { critical: true });
+    const gLabel = session.autoRegulateGas ? 'Air' : getActiveGasName(res.targetGasId);
+    showToast(
+      res.isLifesaver
+        ? `✨ LIFESAVER! ${msg.fromName || 'Buddy'} equalized +${Math.round(res.added)}b ${gLabel} (+Steady Lungs!)`
+        : `🫧 ${msg.fromName || 'Buddy'} equalized +${Math.round(res.added)}b ${gLabel}`,
+      2.6,
+      { critical: true }
+    );
   }
 });
 
@@ -6110,6 +6089,26 @@ const sessionStepCallbacks = {
   onLineCut: () => audio.playLineCut(),
   onClipLine: (clipped) => audio.playClipLine(clipped),
   onStageRefill: () => audio.playGasShare(),
+  onStageEqualize: (phase, opts) => audio.playStageEqualizeCue?.(phase, opts),
+  onStealthSuspicion: (lvl) => audio.playStealthSuspicionTick?.(lvl),
+  onStealthAlert: () => audio.playStealthAlertSnap?.(),
+  onStealthEvade: () => audio.playStealthEvadeChime?.(),
+  onDuoSynergy: (kind) => audio.playDuoSynergyChord?.(kind),
+  onLifesaverAirShare: (isLife) => audio.playLifesaverAirShare?.(isLife),
+  onBuddyAirChunk: ({ peer, peerId, gasId, amountBar }) => {
+    if (!session || !amountBar) return;
+    if (peer?.isAiBuddy) {
+      if (session?.rescueDrillMeta) session.rescueDrillMeta.sharedGasWithBuddy = true;
+      receiveGasForAiBuddy(peer, amountBar, gasId, session, performance.now(), {
+        onBuddyIssueResolved: (buddy, issue, info) => {
+          audio.playDrillClear?.();
+          showToast(`🏅 Rescued ${buddy.name} from ${issue.title} via whip-hose (+${info.bonusPts} pts)!`, 3.6);
+        },
+      });
+    } else if (isMultiplayer && peerId) {
+      lan.sendGasShare(peerId, gasId, amountBar);
+    }
+  },
   onMarkerPlaced: () => audio.playClipLine(true),
   onVeilShatter: (_veil, opts) => {
     audio.playVeilShatter?.();
@@ -6563,6 +6562,7 @@ function stepSimulation(dt) {
         topsideHype: getTopsideHypeEnergy(renderer, session.simTimeSec || 0),
         topsideCheer: consumeTopsideCheerSound(renderer),
       });
+      audio.stepBossVeilThrum?.(dt, session.bossVeilBreadcrumb?.active ? session.bossVeilBreadcrumb.intensity : 0);
     }
     syncWreckActionHud(session.wreckActionPrompt);
     syncTechGearHud(session);
@@ -6721,7 +6721,10 @@ function stepSimulation(dt) {
       btnShareGas.dataset.targetId = needyPeer.id || '';
       btnShareGas.dataset.targetGas = shareCand.gasId;
       btnShareGas.dataset.targetName = needyPeer.name || 'Buddy';
-      btnShareGas.textContent = `🎁 +${shareCand.donatedBar}b ${shareCand.gasName}`;
+      const isCrit = (needyPeer.activeBar ?? 200) <= 45;
+      btnShareGas.textContent = session.autoRegulateGas
+        ? (isCrit ? '🛟 LIFESAVER AIR' : '🫧 SHARE AIR')
+        : `🎁 +${shareCand.donatedBar}b ${shareCand.gasName}`;
     } else {
       btnShareGas.hidden = true;
     }
@@ -7149,7 +7152,7 @@ function frame(nowMs) {
       salvage: session.salvage || null,
       mechFx: session.mechFx || null,
       stories: session.stories || null,
-      secretLair: session.secretLair || null, hardcoreEnemies: session.hardcoreEnemies || null, duoSynergy: session.duoSynergy || null,
+      secretLair: session.secretLair || null, hardcoreEnemies: session.hardcoreEnemies || null, duoSynergy: session.duoSynergy || null, buddyWhipShare: session.buddyWhipShare || null,
       cameraShake: session.cameraShake || 0,
       cameraKickX: session.cameraKickX || 0,
       cameraKickY: session.cameraKickY || 0,

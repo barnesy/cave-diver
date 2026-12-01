@@ -66,6 +66,7 @@ import {
 } from './renderers/waterAvatarRenderer.js';
 import { spawnHardcoreCaveEnemies, stepHardcoreCaveEnemies } from './hardcoreEnemies.js';
 import { createDuoSynergyState, stepDuoSynergy } from './duoSynergy.js';
+import { stepBuddyWhipShare } from './buddyAirShare.js';
 import {
   initStageReserves,
   startOrToggleStageEqualize,
@@ -905,6 +906,7 @@ export function createDiveSession(
     hardcoreKillScore: 0,
     stealthEvades: 0,
     duoSynergy: createDuoSynergyState(),
+    buddyWhipShare: null,
     nearbyHostile: false,
     _hcHitIframesSec: 0,
     gearOnlyLoot: Boolean(gearOnlyLoot),
@@ -5373,6 +5375,7 @@ export function stepDiveSession(session, thrust, dt, callbacks = {}) {
   stepUnderwaterJuice(session, simDt);
   const activePeers = callbacks.getPeers ? callbacks.getPeers() : [];
   stepDuoSynergy(session, simDt, activePeers, callbacks);
+  stepBuddyWhipShare(session, simDt, activePeers, callbacks);
   if (session.secretLair) {
     const bossBefore = session.secretLair.boss && !session.secretLair.boss.defeated ? session.secretLair.boss.hp : null;
     stepSecretLairEncounter(

@@ -4,6 +4,7 @@
  */
 
 import { AquaticRadio } from './aquaticRadio.js';
+import { installAudioCuesV336 } from './audioCuesV336.js';
 
 /**
  * Named mobile haptic feedback vibration patterns (ms) — v133.
@@ -2598,3 +2599,5 @@ export class DiveAudio {
     }
   }
 }
+
+installAudioCuesV336(DiveAudio);

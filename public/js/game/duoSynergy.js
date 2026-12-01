@@ -81,6 +81,7 @@ export function stepDuoSynergy(session, dt, peers = [], callbacks = {}) {
         if (!ds.syncBonusAwarded) {
           ds.syncBonusAwarded = true;
           ds.duoBonusScore = (ds.duoBonusScore || 0) + 150;
+          callbacks.onDuoSynergy?.('sync');
           callbacks.onToast?.(`💃 DUO WATER DANCE SYNC with ${ds.syncPartnerName}! (+150 pts)`, 2.8);
         }
         break;
@@ -96,6 +97,7 @@ export function stepDuoSynergy(session, dt, peers = [], callbacks = {}) {
   const myAng = Number.isFinite(diver.torchAngle) ? diver.torchAngle : (diver.angle || 0);
   const myRange = 17.5 * (session.rigPerf?.torchRangeMult || 1.0);
 
+  const prevFocusId = ds._prevFocusTargetId || '';
   const checkTarget = (tx, ty, kind, id, onReveal = null) => {
     if (!_pointInTorchCone(diver.x, diver.y, myAng, tx, ty, myRange)) return false;
     for (let i = 0; i < livePeers.length; i++) {
@@ -110,6 +112,10 @@ export function stepDuoSynergy(session, dt, peers = [], callbacks = {}) {
         ds.focusY = ty;
         ds.focusPartnerX = p.x;
         ds.focusPartnerY = p.y;
+        if (prevFocusId !== id) {
+          callbacks.onDuoSynergy?.('focus', { kind, id });
+        }
+        ds._prevFocusTargetId = id;
         onReveal?.();
         return true;
       }

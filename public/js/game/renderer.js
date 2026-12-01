@@ -3,6 +3,7 @@ import { getAvatarDiveLaunchState } from './playerAvatar.js';
 import { drawSubmergedStories } from './renderers/submergedStoriesRenderer.js';
 import { drawHardcoreCaveEnemies } from './hardcoreEnemies.js';
 import { drawDuoSynergyOverlay } from './duoSynergy.js';
+import { drawBuddyWhipShareOverlay } from './buddyAirShare.js';
 import { drawTopsideAtmosphereExtras, drawMenuBackdropDiorama, preloadDefaultMenuBackdrop } from './renderers/topsideAtmosphereRenderer.js';
 import { syncTopsideHypeFromDive } from './renderers/topsidePropsRenderer.js';
 import { preloadHyperRealSprites } from './hyperRealSprites.js';
@@ -800,6 +801,7 @@ export class CaveRenderer {
     secretLair = null,
     hardcoreEnemies = null,
     duoSynergy = null,
+    buddyWhipShare = null,
     reelingActive = false,
     bioWake = null,
     surfaceRipples = null,
@@ -1123,9 +1125,6 @@ export class CaveRenderer {
     if (hardcoreEnemies && hardcoreEnemies.length > 0) {
       drawHardcoreCaveEnemies(ctx, hardcoreEnemies, viewWorldLeft, viewWorldRight, viewWorldTop, viewWorldBottom, toScreenX, toScreenY, scale, timeSec);
     }
-    if (duoSynergy) {
-      drawDuoSynergyOverlay(ctx, duoSynergy, diver, toScreenX, toScreenY, scale, timeSec);
-    }
 
     // 7. Bubbles
     this._drawBubbles(ctx, cw, ch, toScreenX, toScreenY, scale, bubbles);
@@ -1358,6 +1357,12 @@ export class CaveRenderer {
       this._drawCaveInteractiveBeacons(ctx, viewWorldLeft, viewWorldRight, viewWorldTop, viewWorldBottom, toScreenX, toScreenY, scale, timeSec, wreckState);
     }
     this._drawDiverSignals(ctx, diver, peerList, toScreenX, toScreenY, scale, timeSec, cw, ch);
+    if (duoSynergy) {
+      drawDuoSynergyOverlay(ctx, duoSynergy, diver, toScreenX, toScreenY, scale, timeSec);
+    }
+    if (buddyWhipShare?.active) {
+      drawBuddyWhipShareOverlay(ctx, buddyWhipShare, diver, toScreenX, toScreenY, scale, timeSec);
+    }
     if (buddyPing && typeof this._drawBuddyLocatePing === 'function') {
       this._drawBuddyLocatePing(ctx, diver, buddyPing, toScreenX, toScreenY, scale, timeSec, cw, ch);
     }

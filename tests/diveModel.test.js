@@ -16510,3 +16510,91 @@ test('v335 Diver Ambient Backscatter Lighting Behind Flashlight (Local & Co-op B
   assert.ok(lightSrc.includes('drawDiverTorchBackscatter'), 'Lighting renderer must cast soft ambient flashlight backscatter onto diver');
   assert.ok(lightSrc.includes('bodyBackX') && lightSrc.includes('spillCutoutStamp'), 'Diver body cutout must span torso/pelvis behind the flashlight using wide spillCutoutStamp');
 });
+
+test('v336 Atmospheric Audio Cues (Stealth, Duo Synergy, Boss Veil Thrum, Stage Equalize) & Live Whip-Hose Buddy Air-Share', async () => {
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { createDiveSession, triggerWaterDance } = await import('../public/js/game/diveSession.js');
+  const { DiveAudio } = await import('../public/js/game/audio.js');
+  const { stepHardcoreCaveEnemies } = await import('../public/js/game/hardcoreEnemies.js');
+  const { stepDuoSynergy } = await import('../public/js/game/duoSynergy.js');
+  const {
+    startBuddyWhipShare,
+    stepBuddyWhipShare,
+    applyIncomingBuddyAir,
+    drawBuddyWhipShareOverlay,
+    BUDDY_LIFESAVER_BONUS_PTS,
+  } = await import('../public/js/game/buddyAirShare.js');
+
+  // 1. DiveAudio exposes all v336 procedural cues cleanly (safe no-op when unmuted/muted without AudioContext)
+  const audio = new DiveAudio();
+  for (const fn of [
+    'playStealthSuspicionTick',
+    'playStealthAlertSnap',
+    'playStealthEvadeChime',
+    'playDuoSynergyChord',
+    'playStageEqualizeCue',
+    'playLifesaverAirShare',
+    'stepBossVeilThrum',
+  ]) {
+    assert.equal(typeof audio[fn], 'function', `DiveAudio must expose ${fn}`);
+  }
+  assert.equal(audio.stepBossVeilThrum(0.016, 0.8), 0, 'Graceful no-op without WebAudio context');
+
+  // 2. Stealth 2.0 & Duo Synergy fire audio callbacks on exact state transitions
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true });
+  const fired = [];
+  const cbs = {
+    onStealthSuspicion: () => fired.push('suspicion'),
+    onStealthAlert: () => fired.push('alert'),
+    onStealthEvade: () => fired.push('evade'),
+    onDuoSynergy: (k) => fired.push(`duo:${k}`),
+    onStageEqualize: (p) => fired.push(`stage:${p}`),
+    onLifesaverAirShare: (l) => fired.push(`lifesaver:${l}`),
+    onBuddyAirChunk: (ch) => chunks.push(ch),
+  };
+  const chunks = [];
+  const en = sess.hardcoreEnemies[0];
+  en.x = 60; en.y = 26; en.homeX = 60; en.homeY = 26; en.alerted = false; en.suspicion = 0; en.state = 'patrol';
+  sess.diver.torchOn = true; sess.diver.x = 47; sess.diver.y = 26; sess.diver.vx = 1.5;
+  stepHardcoreCaveEnemies(sess, 0.9, cbs);
+  assert.ok(fired.includes('suspicion'), 'Crossing 0.35 suspicion must trigger onStealthSuspicion');
+  sess.diver.x = 58.5;
+  stepHardcoreCaveEnemies(sess, 0.1, cbs);
+  assert.ok(fired.includes('alert'), 'Flipping to ! alerted must trigger onStealthAlert');
+
+  // Duo Sync chord callback
+  const buddy = { id: 'p2', name: 'Maya', x: sess.diver.x + 3, y: sess.diver.y, alive: true, activeBar: 32, torchOn: true, waterDanceActive: true, waterDanceMove: 'aqua-twirl' };
+  triggerWaterDance(sess, 'aqua-twirl');
+  stepDuoSynergy(sess, 0.05, [buddy], cbs);
+  assert.ok(fired.includes('duo:sync'), 'Synced underwater dance must trigger duo:sync audio cue');
+
+  // 3. Heroic Live Whip-Hose Buddy Air-Share: streams bar-by-bar, protects 55b donor floor, awards Lifesaver Steady Lungs + 200 pts!
+  const startBar = sess.diveState.tanks[sess.diveState.activeGasId].bar;
+  const startRes = startBuddyWhipShare(sess, buddy, { callbacks: cbs });
+  assert.equal(startRes.ok, true);
+  assert.equal(startRes.isLifesaver, true, 'Sharing with buddy at 32b (<=45b) must flag Lifesaver');
+  assert.ok(fired.includes('stage:start'));
+
+  for (let i = 0; i < 35; i++) {
+    stepBuddyWhipShare(sess, 0.1, [buddy], cbs);
+  }
+  assert.equal(sess.buddyWhipShare.active, false, 'Whip-hose stream must finish cleanly');
+  const totalChunked = chunks.reduce((s, c) => s + c.amountBar, 0);
+  assert.ok(totalChunked >= 25, `Expected >= 25b streamed via chunks, got ${totalChunked}`);
+  assert.ok(sess.diveState.tanks[sess.diveState.activeGasId].bar < startBar - 20, 'Donor tank must drop cleanly');
+  assert.ok(sess.steadyLungsTimer >= 14, 'Lifesaver whip-hose must grant donor Steady Lungs');
+  assert.ok(sess.duoSynergy.duoBonusScore >= 150 + BUDDY_LIFESAVER_BONUS_PTS, 'Lifesaver must award +200 Heroic Rescue bonus');
+  assert.ok(fired.includes('lifesaver:true'));
+
+  // Receiver side: applyIncomingBuddyAir mirrors unified Air + grants receiver Lifesaver Steady Lungs!
+  const recvSess = createDiveSession(LEVELS[0], { autoRegulateGas: true });
+  recvSess.diveState.tanks.EAN32.bar = 30;
+  const rec = applyIncomingBuddyAir(recvSess, { gasId: 'EAN32', amountBar: 30, fromName: 'Host' });
+  assert.equal(rec.isLifesaver, true);
+  assert.ok(recvSess.diveState.tanks.EAN32.bar >= 59);
+  assert.ok(recvSess.steadyLungsTimer >= 14, 'Receiver saved below 45b must also gain Steady Lungs');
+
+  // Overlay canvas smoke test
+  const mockCtx = { save() {}, restore() {}, beginPath() {}, moveTo() {}, quadraticCurveTo() {}, stroke() {}, arc() {}, fill() {}, fillText() {} };
+  drawBuddyWhipShareOverlay(mockCtx, { active: true, toX: 14, toY: 14, transferredBar: 18, isLifesaver: true }, sess.diver, (x) => x, (y) => y, 20, 1.0);
+});
