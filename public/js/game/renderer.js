@@ -10,6 +10,7 @@ import {
 import { drawHardcoreCaveEnemies } from './hardcoreEnemies.js';
 import { drawDuoSynergyOverlay } from './duoSynergy.js';
 import { drawBuddyWhipShareOverlay } from './buddyAirShare.js';
+import { drawCraftedSupplyBeacon } from './tacticalPickups.js';
 import { drawTopsideAtmosphereExtras, drawMenuBackdropDiorama, preloadDefaultMenuBackdrop } from './renderers/topsideAtmosphereRenderer.js';
 import { syncTopsideHypeFromDive } from './renderers/topsidePropsRenderer.js';
 import { preloadHyperRealSprites } from './hyperRealSprites.js';
@@ -1349,7 +1350,7 @@ export class CaveRenderer {
       this._drawCameraFlash(ctx, cameraFlash, toScreenX, toScreenY, scale);
     }
     if (encounters && typeof this._drawDynamicEncounters === 'function') {
-      this._drawDynamicEncounters(ctx, encounters, visX0 - 10, visX1 + 10, visY0 - 6, visY1 + 6, toScreenX, toScreenY, scale, timeSec, 'emissive');
+      this._drawDynamicEncounters(ctx, encounters, visX0 - 10, visX1 + 10, visY0 - 6, visY1 + 6, toScreenX, toScreenY, scale, timeSec, 'emissive', diver);
     }
     if (stories && typeof this._drawSubmergedStories === 'function') {
       this._drawSubmergedStories(ctx, stories, visX0 - 8, visX1 + 8, visY0 - 8, visY1 + 8, toScreenX, toScreenY, scale, timeSec, 'emissive');
@@ -3722,7 +3723,7 @@ export class CaveRenderer {
     ctx.restore();
   }
 
-  _drawDynamicEncounters(ctx, encounters, xMin, xMax, yMin, yMax, toScreenX, toScreenY, scale, timeSec, pass = 'world') {
+  _drawDynamicEncounters(ctx, encounters, xMin, xMax, yMin, yMax, toScreenX, toScreenY, scale, timeSec, pass = 'world', diver = null) {
     if (!encounters) return;
     ctx.save();
 
@@ -3820,47 +3821,11 @@ export class CaveRenderer {
         ctx.restore();
       }
 
-      // Optional Survey / Emergency Distress Beacon with rhythmic amber-cyan strobe pulse
+      // Emergency Supply & Sonar Beacon (crafted hydro-supply buoy + mini pony cylinder, v341)
       const bc = encounters.beacon;
       if (bc && !bc.claimed && bc.x >= xMin && bc.x <= xMax && bc.y >= yMin && bc.y <= yMax) {
         const bob = Math.sin(timeSec * 2.2 + bc.pingPhase) * 0.16;
-        const bx = toScreenX(bc.x);
-        const by = toScreenY(bc.y + bob);
-        const ringT = (timeSec * 0.85) % 1;
-
-        // Expanding acoustic transponder strobe ring
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = `rgba(251, 191, 36, ${((1 - ringT) * 0.78).toFixed(3)})`;
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.arc(bx, by, (0.45 + ringT * 2.4) * scale, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Transponder buoy canister + antenna + blinking LED
-        ctx.globalCompositeOperation = 'source-over';
-        const r = Math.max(5.5, 0.28 * scale);
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(bx, by - r);
-        ctx.lineTo(bx, by - r * 2.4);
-        ctx.stroke();
-
-        ctx.fillStyle = '#f59e0b';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.roundRect ? ctx.roundRect(bx - r * 0.85, by - r, r * 1.7, r * 2.0, 4) : ctx.rect(bx - r * 0.85, by - r, r * 1.7, r * 2.0);
-        ctx.fill();
-        ctx.stroke();
-
-        const blink = Math.sin(timeSec * 7.0) > 0.15;
-        ctx.fillStyle = blink ? '#38bdf8' : '#fef08a';
-        ctx.beginPath();
-        ctx.arc(bx, by - r * 2.4, Math.max(2.8, r * 0.45), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        drawCraftedSupplyBeacon(ctx, bc, toScreenX(bc.x), toScreenY(bc.y + bob), scale, timeSec, diver);
       }
     }
 

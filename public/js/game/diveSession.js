@@ -55,6 +55,11 @@ import {
   stepSecretLairEncounter,
 } from './secretLairs.js';
 import { steerHeldHarpoons } from './harpoonAim.js';
+import {
+  applySurveyBeaconRewards,
+  applyBlackBoxIntelRewards,
+  applyPowerRelaySurge,
+} from './tacticalPickups.js';
 
 function createOpenWaterHarpoonState() {
   return { isOpenWaterHarpoon: true, harpoonAlwaysReady: true, harpoonArmed: false, weaponEquipped: false, combatMode: false, bossDefeated: false, veilBreached: true, veilRevealed: false, veilRevealPulse: 0, arenaEntered: false, boss: null, minions: [], stalactites: [], stages: [], pillarCrystals: [], spears: [], enemyProjectiles: [], healOrbs: [], batteryCells: [], weaponUpgrades: [], sparks: [], hitSparks: [], shockwaves: [], dashTrail: [], weaponMods: {}, reloadSec: 0, tapCooldownSec: 0, recoilSec: 0, muzzleFlashSec: 0, charging: false, chargeSec: 0, shotCounter: 0, _spearSeq: 0, spec: null };
@@ -285,10 +290,13 @@ export function activatePowerRelay(session, relayId = null, callbacks = {}) {
     label: `${target.label} Lit`,
     depthM: target.y,
   });
+  const surge = applyPowerRelaySurge(session, target);
   callbacks.onPowerRelay?.(target, pts);
   callbacks.onWreckSync?.('relay', target.id);
-  callbacks.onToast?.(`⚡ ${target.label} restored! Emergency floodlights online (+${pts} pts)`, 3.4);
-  return { ok: true, relay: target, points: pts };
+  const stunTxt = surge.stunnedEnemies > 0 ? ` · ⚡ ${surge.stunnedEnemies} predator${surge.stunnedEnemies > 1 ? 's' : ''} stunned` : '';
+  const dpvTxt = surge.dpvAddedPct > 0 ? ` · +${surge.dpvAddedPct}% DPV` : '';
+  callbacks.onToast?.(`⚡ ${target.label} restored! 17m floodlights${stunTxt}${dpvTxt}`, 3.6);
+  return { ok: true, relay: target, points: pts, ...surge };
 }
 
 /**
@@ -481,16 +489,19 @@ export function recoverBlackBox(session, callbacks = {}) {
   if (session.mechFx) {
     recordMechanicalEvent(session.mechFx, 'claim-beacon', { x: bb.x, y: bb.y, targetId: bb.id });
   }
+  const intel = applyBlackBoxIntelRewards(session, bb, { revealVeilFn: revealSecretLairVeil, callbacks });
   callbacks.onBlackBoxRecovered?.(bb, pts);
   recordDiveHighlight(session, {
     kind: 'blackbox',
     icon: '📟',
-    label: bb.isWreck ? 'Black Box Recovered' : 'Hydro-Probe Recovered',
+    label: bb.isWreck ? 'Black Box Intel Unlocked' : 'Hydro-Probe Intel Unlocked',
     depthM: bb.y,
   });
   callbacks.onWreckSync?.('blackbox', bb.id);
-  callbacks.onToast?.(`📟 ${bb.label} recovered! (+${pts} pts · 18m acoustic scan)`, 3.6);
-  return { ok: true, blackBox: bb, points: pts };
+  const chestTxt = intel.revealedChests > 0 ? ` · ${intel.revealedChests} chests mapped` : '';
+  const veilTxt = intel.veilMarked ? ' · Secret Veil located' : '';
+  callbacks.onToast?.(`📟 ${bb.label} synced! +20% Harpoon · +25% Sonar${chestTxt}${veilTxt}`, 4.0);
+  return { ok: true, blackBox: bb, points: pts, ...intel };
 }
 
 /**
@@ -1016,7 +1027,7 @@ export function toggleDpvScooter(session) {
  * Emit a 360-degree Cave Sonar hydrophone pulse (28m range, 9s cooldown).
  * Maps rock-wall echo contours & highlights nearby relics, hatches, stage caches, markers & targets through darkness/silt.
  */
-export function triggerSonarPing(session, callbacks = {}, { passive = false } = {}) {
+export function triggerSonarPing(session, callbacks = {}, { passive = false, rangeBoostM = 0 } = {}) {
   if (!session?.sonar || !session.diveState?.alive || session.surfaced) {
     return { ok: false, reason: 'unavailable' };
   }
@@ -1026,13 +1037,15 @@ export function triggerSonarPing(session, callbacks = {}, { passive = false } = 
 
   const { level, diver } = session;
   const hasPassiveVisor = Boolean(session.rigPerf?.passiveSonar);
-  const isUpgradedSonar = Boolean(session.sonar.equipped || hasPassiveVisor);
-  const baseRadiusM = isUpgradedSonar ? 28.0 : 16.0;
+  const hasIntelCore = Boolean(session.intelBuffActive);
+  const isUpgradedSonar = Boolean(session.sonar.equipped || hasPassiveVisor || hasIntelCore);
+  const baseRadiusM = (isUpgradedSonar ? 28.0 : 16.0) + (Number(rangeBoostM) || 0);
   const maxRadiusM =
     baseRadiusM *
     (session.crewRole?.sonarRangeMult || 1.0) *
     (session.rigPerf?.sonarRangeMult || 1.0) *
-    (session.rankProfile?.perks?.sonarRangeMult || 1.0);
+    (session.rankProfile?.perks?.sonarRangeMult || 1.0) *
+    (hasIntelCore ? (session.intelSonarMult || 1.25) : 1.0);
   const rayCount = passive ? 36 : (isUpgradedSonar ? 48 : 32);
   const wallHits = [];
   for (let i = 0; i < rayCount; i++) {
@@ -1465,19 +1478,21 @@ export function claimSurveyBeacon(session, callbacks = {}) {
     MAX_ENCOUNTER_BONUS,
     (session.encounters.encounterBonusScore || 0) + pts
   );
-  // Clip spare pony reserve (+18 bar) onto active cylinder if not already full
-  let addedBar = 0;
-  const activeGas = session.diveState?.activeGasId;
-  if (activeGas && session.diveState?.tanks?.[activeGas]?.bar < 185) {
-    addedBar = receiveGasIntoState(session.diveState, activeGas, 18);
-  }
-  // Wide 15m acoustic telemetry sweep reveals surrounding passages on the Sonar Minimap
+  // Purposeful Supply Beacon rewards: +30b Air (up to 215b), +35% DPV, +25% Shield & live 30m scan (v341)
+  const reward = applySurveyBeaconRewards(session, bc, {
+    receiveGasFn: receiveGasIntoState,
+    mirrorUnifiedAirFn: mirrorUnifiedAirTanks,
+    triggerSonarFn: (s, cb) => triggerSonarPing(s, cb, { passive: true, rangeBoostM: 10 }),
+    callbacks,
+  });
+  const addedBar = reward.addedBar;
+  // Wide 18m acoustic telemetry sweep reveals surrounding passages on the Sonar Minimap
   const newlyMapped = markExploredAround(
     session.exploreCells,
     session.exploredCells,
     bc.x,
     bc.y,
-    15.0,
+    18.0,
     session.exploredGrid
   );
   if (newlyMapped > 0 && session.exploreCells?.length > 0) {
@@ -1496,9 +1511,11 @@ export function claimSurveyBeacon(session, callbacks = {}) {
   callbacks.onBeaconClaimed?.(bc, addedBar);
   if (session.mechFx) recordMechanicalEvent(session.mechFx, 'claim-beacon', { x: bc.x, y: bc.y, targetId: bc.id });
   callbacks.onWreckSync?.('beacon', bc.id || 'beacon');
-  const gasTxt = addedBar >= 1 ? ` · +${Math.round(addedBar)}b reserve` : '';
-  callbacks.onToast?.(`📡 ${bc.label} salvaged! (+${pts} pts · 15m sonar map${gasTxt})`, 3.4);
-  return { ok: true, beacon: bc, points: pts, addedBar };
+  const gasTxt = addedBar >= 1 ? `+${addedBar}b Air` : 'Air Full';
+  const dpvTxt = reward.dpvAddedPct > 0 ? ` · +${reward.dpvAddedPct}% DPV` : '';
+  const scanTxt = reward.revealedChests > 0 ? ` · ${reward.revealedChests} chest${reward.revealedChests > 1 ? 's' : ''} pinged` : ' · 30m Sonar Scan';
+  callbacks.onToast?.(`📡 Supply Beacon claimed! ${gasTxt}${dpvTxt}${scanTxt}`, 3.6);
+  return { ok: true, beacon: bc, points: pts, ...reward };
 }
 
 /**
@@ -4187,14 +4204,14 @@ function stepWreckAndCaveInteractives(session, dt, callbacks, ctx) {
     session.wreckActionPrompt = {
       kind: 'power-relay',
       label: '⚡ RESTORE AUX POWER [E]',
-      detail: `${nearRelay.label} · 17m Emergency Floodlights (+${nearRelay.points || POWER_RELAY_BONUS_PTS})`,
+      detail: `${nearRelay.label} · 17m Floodlights · Stuns Predators · +40% DPV`,
       progress: 0,
     };
   } else if (session.blackBox && !session.blackBox.recovered && Math.hypot(diver.x - session.blackBox.x, diver.y - session.blackBox.y) <= 3.8) {
     session.wreckActionPrompt = {
       kind: 'recover-blackbox',
       label: `📟 RECOVER ${session.blackBox.isWreck ? 'BLACK BOX' : 'HYDRO-PROBE'} [E]`,
-      detail: `+${session.blackBox.points || BLACK_BOX_BONUS_PTS} pts · 18m Acoustic Scan`,
+      detail: '+20% Harpoon · +25% Sonar · Reveals Site Chests & Veil',
       progress: 0,
     };
   } else if (Array.isArray(session.treasureMaps) && session.treasureMaps.some((tm) => tm && !tm.claimed && Math.hypot(diver.x - tm.x, diver.y - tm.y) <= 3.6)) {
@@ -4216,8 +4233,8 @@ function stepWreckAndCaveInteractives(session, dt, callbacks, ctx) {
   } else if (nearBeacon) {
     session.wreckActionPrompt = {
       kind: 'claim-beacon',
-      label: `📡 SALVAGE BEACON [E]`,
-      detail: `+${bc.points || MAX_ENCOUNTER_BONUS} pts · 15m Sonar & Reserve`,
+      label: '📡 SUPPLY BEACON [E]',
+      detail: '+30b Air · +35% DPV · 30m Loot & Threat Scan',
       progress: 0,
     };
   } else if (session.clippedToShotLine) {

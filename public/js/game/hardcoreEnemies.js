@@ -326,22 +326,24 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
       const dist = Math.hypot(sp.x - en.x, sp.y - en.y);
       if (dist <= en.radius + 0.55 + boltRadiusBonus) {
         const focusMult = isFocusTarget ? 1.2 : 1.0;
+        const intelMult = session.intelBuffActive ? (session.intelHarpoonMult || 1.2) : 1.0;
         if (isFocusTarget && session.runStats) session.runStats.focusHits = (session.runStats.focusHits || 0) + 1;
-        const dmg = Math.max(12, Math.round((sp.damage || 22) * rankSpearMult * focusMult));
+        const dmg = Math.max(12, Math.round((sp.damage || 22) * rankSpearMult * focusMult * intelMult));
         en.hp = Math.max(0, en.hp - dmg);
         en.hitFlashSec = 0.22;
         en.alerted = true;
         en.vx += Math.cos(sp.angle || 0) * 2.2;
         en.vy += Math.sin(sp.angle || 0) * 2.2;
         if (Array.isArray(lair?.hitSparks)) {
+          const hitTag = isFocusTarget ? `⚡-${dmg}` : intelMult > 1 ? `📡-${dmg}` : `-${dmg}`;
           lair.hitSparks.push({
             x: en.x,
             y: en.y,
-            color: isFocusTarget ? '#fbbf24' : sp.piercing ? '#fde047' : '#38bdf8',
+            color: isFocusTarget ? '#fbbf24' : sp.piercing ? '#fde047' : intelMult > 1 ? '#67e8f9' : '#38bdf8',
             size: sp.piercing || isFocusTarget ? 0.24 : 0.16,
             life: 0.55,
             maxLife: 0.55,
-            text: isFocusTarget ? `⚡-${dmg}` : `-${dmg}`,
+            text: hitTag,
             crit: Boolean(sp.piercing || isFocusTarget),
           });
         }
@@ -379,6 +381,17 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
       }
     }
     if (!en.alive) continue;
+    // Tungsten Power-Relay flash stun: predator recoils harmlessly until stun expires (v341)
+    if ((en.stunTimer || 0) > 0) {
+      en.stunTimer = Math.max(0, en.stunTimer - dt);
+      en.alerted = false;
+      en.suspicion = 0;
+      en.vx = (en.vx || 0) * Math.exp(-3.4 * dt);
+      en.vy = (en.vy || 0) * Math.exp(-3.4 * dt);
+      en.x += en.vx * dt;
+      en.y += en.vy * dt;
+      continue;
+    }
 
     // 2. Stealth 2.0: 2-Stage Awareness (? Suspicious -> ! Alerted) & Patrol / Telegraph / Lunge AI
     const dx = diver.x - en.x;

@@ -5,6 +5,7 @@ import { getTorchOptic } from '../rigLivery.js';
 import { sampleSiltDensity } from '../silt.js';
 import { drawEmbeddedChest3D, drawEmbeddedGearCache3D } from './chestAndSalvageRenderer.js';
 import { getHyperRealSprite } from '../hyperRealSprites.js';
+import { drawCraftedIntelCore } from '../tacticalPickups.js';
 
 const _nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 
@@ -1904,19 +1905,19 @@ export const lightingAndFxMethods = {
         ctx.fill();
         ctx.restore();
 
-        // Unmistakable Skill Badge floating above the Treasure Map!
+        // Clean diegetic Skill Badge reveals gently as diver approaches (reduces distant HUD clutter, v341)
         const distM = diver ? Math.hypot(diver.x - tm.x, diver.y - tm.y) : 99;
-        if (distM <= 15 + rigGlowBonus) {
-          const label = `🗺️ MAP · ${tm.skillIcon} ${tm.skillShort}`;
+        if (distM <= 8.5 + rigGlowBonus * 0.4) {
+          const label = `🗺️ ${tm.skillIcon} ${tm.skillShort} VAULT MAP`;
           ctx.save();
-          ctx.font = '800 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-          const tw = ctx.measureText(label).width + 14;
-          const ly = sy - Math.max(15, 0.65 * scale);
-          ctx.fillStyle = 'rgba(10, 16, 28, 0.92)';
-          ctx.strokeStyle = hex;
-          ctx.lineWidth = 1.25;
+          ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+          const tw = ctx.measureText(label).width + 12;
+          const ly = sy - Math.max(14, 0.62 * scale);
+          ctx.fillStyle = 'rgba(8, 15, 30, 0.80)';
+          ctx.strokeStyle = `rgba(${rgb}, 0.65)`;
+          ctx.lineWidth = 1.1;
           ctx.beginPath();
-          ctx.roundRect?.(sx - tw * 0.5, ly - 9, tw, 18, 8) ?? ctx.rect(sx - tw * 0.5, ly - 9, tw, 18);
+          ctx.roundRect?.(sx - tw * 0.5, ly - 8, tw, 16, 7) ?? ctx.rect(sx - tw * 0.5, ly - 8, tw, 16);
           ctx.fill();
           ctx.stroke();
           ctx.fillStyle = '#fef9c3';
@@ -2035,51 +2036,7 @@ export const lightingAndFxMethods = {
     ctx.save();
 
     if (blackBox && !blackBox.recovered) {
-      const bx = toScreenX(blackBox.x);
-      const by = toScreenY(blackBox.y);
-      const distM = diver ? Math.hypot(diver.x - blackBox.x, diver.y - blackBox.y) : 99;
-      const pulse = Math.max(0, Math.min(1, blackBox.pingPulse || 0));
-
-      if (pulse > 0.02 && (distM <= 28 || sonarActive)) {
-        const expand = 1 - pulse;
-        const ringR = (0.9 + expand * 7.5) * scale;
-        ctx.strokeStyle = blackBox.isWreck
-          ? `rgba(251, 146, 60, ${(pulse * 0.72).toFixed(3)})`
-          : `rgba(250, 204, 21, ${(pulse * 0.72).toFixed(3)})`;
-        ctx.lineWidth = Math.max(1.5, 0.08 * scale);
-        ctx.beginPath();
-        ctx.arc(bx, by, ringR, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      if (distM <= 18 || sonarActive) {
-        const boxW = Math.max(10, 0.56 * scale);
-        const boxH = Math.max(7, 0.36 * scale);
-        ctx.fillStyle = blackBox.isWreck ? '#f97316' : '#eab308';
-        ctx.strokeStyle = '#fff7ed';
-        ctx.lineWidth = Math.max(1.2, 0.055 * scale);
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') {
-          ctx.roundRect(bx - boxW * 0.5, by - boxH * 0.5, boxW, boxH, Math.max(2, 0.08 * scale));
-        } else {
-          ctx.rect(bx - boxW * 0.5, by - boxH * 0.5, boxW, boxH);
-        }
-        ctx.fill();
-        ctx.stroke();
-
-        const ledOn = Math.sin(timeSec * 6.5) > 0;
-        ctx.fillStyle = ledOn ? '#38bdf8' : '#7dd3fc';
-        ctx.beginPath();
-        ctx.arc(bx + boxW * 0.28, by - boxH * 0.12, Math.max(2, 0.09 * scale), 0, Math.PI * 2);
-        ctx.fill();
-
-        if (distM <= 9.5) {
-          ctx.font = `800 ${Math.max(9, Math.round(scale * 0.34))}px ui-monospace, monospace`;
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#fed7aa';
-          ctx.fillText(`📟 ${blackBox.isWreck ? 'BLACK BOX' : 'HYDRO-PROBE'}`, bx, by - boxH - Math.max(4, 0.18 * scale));
-        }
-      }
+      drawCraftedIntelCore(ctx, blackBox, toScreenX(blackBox.x), toScreenY(blackBox.y), scale, timeSec, diver, sonarActive);
     }
 
     if (Array.isArray(lineCookies) && lineCookies.length > 0) {

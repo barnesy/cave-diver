@@ -10656,6 +10656,10 @@ test('v201 37-Site Atlas, 12-Guardian Pantheon (Yonaguni & SMS Markgraf), Intera
   const lvl1 = getLevelById('cenote-el-abismo');
   const baseSess = createDiveSession(lvl1, { diverName: 'Base', modifiers: [] });
   const ironSess = createDiveSession(lvl1, { diverName: 'Iron', modifiers: ['iron-lung', 'surge-tide'] });
+  baseSess.hardcoreEnemies = [];
+  ironSess.hardcoreEnemies = [];
+  baseSess.treasureChests = [];
+  ironSess.treasureChests = [];
   baseSess.diver.y = 12;
   ironSess.diver.y = 12;
   for (let s = 0; s < 80; s++) {
@@ -16888,4 +16892,111 @@ test('v340 Facing-First Harpoon Firing & Tap-and-Hold Stick Redirection', async 
   assert.ok(inputSrc.includes('this.onTorchStickTap?.(null);'), 'Right touch stick tap must pass null so initial tap shoots in facing direction');
   const mainLines = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8').split('\n').length;
   assert.ok(mainLines < 7500, `main.js must stay < 7500 lines (got ${mainLines})`);
+});
+
+test('v341 Purposeful Field Interactives: Supply Beacon (+Air/DPV/Scan), Intel Core (+20% Harpoon/+25% Sonar/Chests) & Power Relay Predator Stun', async () => {
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const {
+    createDiveSession,
+    claimSurveyBeacon,
+    recoverBlackBox,
+    activatePowerRelay,
+    triggerSonarPing,
+  } = await import('../public/js/game/diveSession.js');
+  const { stepHardcoreCaveEnemies } = await import('../public/js/game/hardcoreEnemies.js');
+  const { drawCraftedSupplyBeacon, drawCraftedIntelCore } = await import('../public/js/game/tacticalPickups.js');
+
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', autoRegulateGas: true, alwaysHarpoon: true });
+
+  // 1. Supply Beacon gives meaningful Air boost (up to 215b even from 192b!), +35% DPV, +25% Shield & live sonar wave
+  sess.diveState.tanks.EAN32.bar = 192;
+  sess.diveState.tanks.EAN32.litersRemaining = 192 * sess.diveState.tanks.EAN32.volumeL;
+  sess.dpv.batteryPct = 40;
+  sess.diver.maxShield = 40;
+  sess.diver.shield = 10;
+  const bcRes = claimSurveyBeacon(sess, {});
+  assert.equal(bcRes.ok, true);
+  assert.ok(bcRes.addedBar >= 20, `Supply beacon must top up Air even above 185b (added ${bcRes.addedBar}b)`);
+  assert.equal(Math.round(sess.diveState.tanks.EAN32.bar), 215, 'Supply beacon should overpressure cap cleanly at 215b');
+  assert.equal(sess.dpv.batteryPct, 75, 'Supply beacon must restore +35% DPV battery');
+  assert.equal(sess.diver.shield, 20, 'Supply beacon must restore +25% Hydro-Shield');
+  assert.ok(sess.sonar.activePulse, 'Supply beacon must fire a live expanding sonar scan');
+
+  // 2. Abyssal Intel Core (Hydro-Probe / Black Box) unlocks +20% Harpoon damage, +25% Sonar range & reveals all site chests + Boss Veil
+  sess.sonar.cooldownSec = 0;
+  const pingBefore = triggerSonarPing(sess, {}, { passive: true });
+  sess.diveState.health = 70;
+  const bbRes = recoverBlackBox(sess, {});
+  assert.equal(bbRes.ok, true);
+  assert.equal(bbRes.intelUnlocked, true);
+  assert.equal(sess.intelBuffActive, true);
+  assert.equal(sess.diveState.health, 90, 'Intel Core must restore +20 health');
+  assert.equal(sess.secretLair.veilRevealed, true, 'Intel Core must reveal the site Secret Boss Veil');
+  for (const tc of sess.treasureChests || []) {
+    if (!tc.opened) assert.equal(tc.beaconRevealed, true, 'Intel Core must reveal all unopened site chests');
+  }
+  const pingAfter = triggerSonarPing(sess, {}, { passive: true });
+  assert.ok(
+    pingAfter.pulse.maxRadiusM > pingBefore.pulse.maxRadiusM * 1.2,
+    `Intel Core must expand Sonar range by >=25% (${pingBefore.pulse.maxRadiusM}m -> ${pingAfter.pulse.maxRadiusM}m)`
+  );
+
+  // Verify +20% Harpoon damage against cave predators
+  const en = sess.hardcoreEnemies[0];
+  sess.hardcoreEnemies = [en];
+  en.hp = 100;
+  en.alive = true;
+  sess.secretLair.spears.push({ x: en.x, y: en.y, vx: 12, vy: 0, angle: 0, damage: 25, life: 1, piercing: false });
+  stepHardcoreCaveEnemies(sess, 0.016);
+  assert.ok(en.hp <= 70, `Intel Core +20% Harpoon buff should deal >=30 dmg from 25 base (remaining hp ${en.hp})`);
+
+  // 3. Emergency Hull Power Relay tungsten surge stuns & repels nearby cave predators + restores +40% DPV
+  const wreck = LEVELS.find((l) => l.isWreck);
+  const wSess = createDiveSession(wreck, { difficulty: 'standard', autoRegulateGas: true });
+  const relay = wSess.powerRelays[0];
+  assert.ok(relay, 'Wreck must have an Emergency Power Relay');
+  wSess.dpv.batteryPct = 30;
+  const wEnemy = {
+    id: 'test-moray',
+    kind: 'cave-moray',
+    x: relay.x + 5,
+    y: relay.y,
+    vx: 0,
+    vy: 0,
+    hp: 60,
+    radius: 0.8,
+    alive: true,
+    alerted: true,
+    suspicion: 1,
+    state: 'chase',
+    phase: 0,
+  };
+  wSess.hardcoreEnemies = [wEnemy];
+  const rRes = activatePowerRelay(wSess, relay.id, {});
+  assert.equal(rRes.ok, true);
+  assert.equal(rRes.stunnedEnemies, 1, 'Power Relay flash must stun nearby predators');
+  assert.ok(wEnemy.stunTimer >= 5.0 && wEnemy.alerted === false, 'Stunned predator must lose alert and freeze');
+  assert.equal(wSess.dpv.batteryPct, 70, 'Power Relay must recharge +40% DPV battery');
+
+  // Step stunned enemy — must remain unalerted & stunned
+  wSess.diver.x = wEnemy.x + 2;
+  wSess.diver.y = wEnemy.y;
+  stepHardcoreCaveEnemies(wSess, 0.1);
+  assert.equal(wEnemy.alerted, false);
+
+  // 4. Smoke-test crafted visual renderers on mock canvas
+  const texts = [];
+  const mockCtx = new Proxy(
+    {
+      createLinearGradient: () => ({ addColorStop() {} }),
+      createRadialGradient: () => ({ addColorStop() {} }),
+      measureText: (t) => ({ width: String(t || '').length * 7 }),
+      fillText: (t) => texts.push(String(t)),
+    },
+    { get: (t, p) => (p in t ? t[p] : () => {}), set: (t, p, v) => ((t[p] = v), true) }
+  );
+  drawCraftedSupplyBeacon(mockCtx, { x: 10, y: 15, claimed: false, pingPhase: 0 }, 300, 200, 26, 2.0, { x: 12, y: 15 });
+  drawCraftedIntelCore(mockCtx, { x: 10, y: 15, isWreck: false, recovered: false, pingPulse: 0.6 }, 400, 200, 26, 2.0, { x: 12, y: 15 }, true);
+  assert.ok(texts.some((t) => t.includes('SUPPLY BEACON')), 'Crafted Supply Beacon must draw clear proximity caption');
+  assert.ok(texts.some((t) => t.includes('HYDRO-PROBE') && t.includes('+20% HARPOON')), 'Crafted Intel Core must surface +20% HARPOON benefit');
 });

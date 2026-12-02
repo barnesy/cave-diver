@@ -601,7 +601,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=340',
+  mapRasterUrl: './assets/map-expedition.jpg?v=341',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -1723,7 +1723,7 @@ canvas?.addEventListener('pointerdown', (e) => {
   _mouseFireHeld = true;
   _mouseAimDragged = false;
   _mouseDownPt = { x: e.clientX, y: e.clientY };
-  // Tap fires straight in the direction the diver is facing; hold & drag redirects (v340)
+  // Tap fires straight in the direction the diver is facing; hold & drag redirects (v341)
   fireSpeargunAction({ aimAngle: null, isTap: true });
 });
 window.addEventListener('pointerup', (e) => {
