@@ -566,9 +566,9 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
       en.stateTimer = 1.15;
       callbacks.onToast?.(
         en.stealthAvoidable
-          ? `${spec.icon} ${spec.name} strike! Cut Torch [L] for stealth or arm Harpoon [F]!`
-          : `${spec.icon} ${spec.name} strike! Arm Harpoon [F] to fight back!`,
-        2.3,
+          ? `${spec.icon} ${spec.name} hit! Stealth [L] or Harpoon [F]`
+          : `${spec.icon} ${spec.name} hit! Arm Harpoon [F]`,
+        2.1,
         { critical: true }
       );
     }

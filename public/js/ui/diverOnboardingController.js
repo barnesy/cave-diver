@@ -229,7 +229,7 @@ export function createDiverOnboardingController({
     const cb = pendingCallback;
     pendingCallback = null;
     onComplete?.({ callsign, avatar: savedAvatar });
-    showToast?.(`🤿 Welcome aboard, ${callsign}! Ready to dive.`, 2.8);
+    showToast?.(`🤿 Welcome, ${callsign}!`, 2.4);
     cb?.(callsign, savedAvatar);
   }
 

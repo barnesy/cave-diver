@@ -17260,3 +17260,44 @@ test('v346 L15 U-1206 return clearance, Unified Air deep deco washout & calibrat
   const boyBulok = LEVELS.find((l) => l.id === 'boy-bulok-asian-sump');
   assert.ok(u1206.parTimeSec <= 260 && strytan.parTimeSec <= 360 && boyBulok.parTimeSec <= 480);
 });
+
+test('v347 Level unlock progression feedback & crisp low-radius top notifications', async () => {
+  // 1. Clearing L1 unlocks L2 cleanly via recordDiveInLogbook -> computeUnlockedLevelIds
+  const { computeUnlockedLevelIds } = await import('../public/js/game/levelProgression.js');
+  const emptyBook = createEmptyLogbook();
+  const pre = computeUnlockedLevelIds(emptyBook, LEVELS).unlockedIds;
+  assert.equal(pre.has(LEVELS[0].id), true);
+  assert.equal(pre.has(LEVELS[1].id), false);
+
+  const postBook = recordDiveInLogbook(emptyBook, {
+    levelId: LEVELS[0].id,
+    success: true,
+    score: 3600,
+    grade: 'S+',
+    maxDepthM: 50,
+    diveTimeSec: 95,
+  });
+  const post = computeUnlockedLevelIds(postBook, LEVELS).unlockedIds;
+  assert.equal(post.has(LEVELS[1].id), true, 'Clearing L1 must unlock L2');
+
+  // 2. Debrief progression strip renders celebratory SITE UNLOCKED banner when newlyUnlockedLevel is passed
+  const { renderProgressionReadinessStrip } = await import('../public/js/ui/progressionPanel.js');
+  const fakeDebriefEl = { innerHTML: '', hidden: true };
+  renderProgressionReadinessStrip({
+    logbook: postBook,
+    level: LEVELS[0],
+    levels: LEVELS,
+    debriefEl: fakeDebriefEl,
+    prevRank: 1,
+    newlyUnlockedLevel: LEVELS[1],
+    success: true,
+  });
+  assert.ok(fakeDebriefEl.innerHTML.includes('rrs-unlock-banner'), 'Debrief must show site unlock banner');
+  assert.ok(fakeDebriefEl.innerHTML.includes(LEVELS[1].name), 'Debrief unlock banner must name the newly unlocked site');
+
+  // 3. .game-toast CSS uses low-radius card styling (no 999px pill overrides)
+  const fs = await import('node:fs');
+  const css = fs.readFileSync(new URL('../public/css/style.css', import.meta.url), 'utf8');
+  assert.ok(!/\.game-toast[^{]*\{[^}]*border-radius:\s*999px/s.test(css), '.game-toast must not use 999px pill border-radius');
+  assert.ok(css.includes('.rrs-unlock-banner'), 'CSS must style the debrief unlock banner');
+});

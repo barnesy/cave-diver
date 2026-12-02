@@ -15870,10 +15870,15 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   transform: translateY(-1.5px);
 }
 
-/* Smooth Toast IN & OUT */
+/* Smooth Toast IN & OUT — crisp low-radius card */
 .game-toast {
-  border-radius: 999px;
-  padding: 9px 18px;
+  border-radius: 8px;
+  padding: 7px 13px;
+  max-width: min(92vw, 380px);
+  font-size: 0.78rem;
+  line-height: 1.32;
+  text-align: center;
+  text-wrap: balance;
   transform: translate(-50%, 16px) scale(0.97);
   transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -16050,9 +16055,10 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   background: rgba(24, 52, 86, 0.78);
 }
 .game-toast {
-  border: none !important;
-  background: rgba(6, 18, 34, 0.9);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  border: 1px solid rgba(56, 189, 248, 0.34) !important;
+  border-radius: 8px !important;
+  background: rgba(6, 18, 34, 0.92);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
 }
 .lb-stats-modal .lb-stats-card,
 .debrief-card,
@@ -16522,14 +16528,43 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   top: max(92px, calc(env(safe-area-inset-top) + 86px)) !important;
   bottom: auto !important;
   transform: none !important;
-  max-width: min(340px, 66vw);
+  max-width: min(300px, 76vw);
   padding: 6px 11px;
-  font-size: 0.72rem;
-  border-radius: 999px;
-  background: rgba(6, 18, 34, 0.80);
-  border: 1px solid rgba(56, 189, 248, 0.32);
+  font-size: 0.74rem;
+  line-height: 1.3;
+  text-align: left;
+  border-radius: 7px !important;
+  background: rgba(6, 18, 34, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.34) !important;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
   pointer-events: none;
+}
+
+/* Celebratory Site Unlock Banner on Win Screen (v347) */
+.rrs-unlock-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: linear-gradient(95deg, rgba(16, 185, 129, 0.24), rgba(14, 165, 233, 0.18));
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #ecfdf5;
+}
+.rrs-unlock-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #6ee7b7;
+  white-space: nowrap;
+}
+.rrs-unlock-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #f0fdf4;
+  text-align: right;
 }
 
 /* De-overlap desktop Co-op Comms (SHARE GAS / TOW BUDDY) away from top-right Sonar & Shearwater */

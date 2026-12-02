@@ -165,7 +165,7 @@ import {
   triggerWaterDance,
   toggleHarpoonMode,
 } from './game/diveSession.js';
-import { isLevelUnlocked, getUnlockRequirementForLevel } from './game/levelProgression.js';
+import { computeUnlockedLevelIds, isLevelUnlocked, getUnlockRequirementForLevel } from './game/levelProgression.js';
 import { computeDiverRankProfile, getNextDocksideBossRumor } from './game/progressionSkills.js';
 import { createDiverOnboardingController, needsDiverOnboarding } from './ui/diverOnboardingController.js';
 import {
@@ -241,7 +241,7 @@ const github = new GitHubClient();
 
 // Career Logbook storage helpers (initialized early so startup Gear Workshop & Tech Gear unlocks never hit TDZ)
 const CAREER_LOGBOOK_KEY = 'caveDiverLogbook_v1';
-let _cachedLogbook = null;
+let _cachedLogbook = null; let lastUnlockedLevelId = '';
 
 function invalidateCareerLogbookCache() {
   _cachedLogbook = null;
@@ -509,6 +509,8 @@ const nextUiTick = () =>
 const toastQueue = [];
 function showToast(text, duration = 2.6, { critical = false } = {}) {
   if (!gameToastEl || !text) return;
+  const _r = String(text).trim(), _c = _r.length > 64 && _r.includes(' — ') ? _r.split(' — ')[0].trim() : _r;
+  text = _c.length > 74 ? `${_c.slice(0, 71).trimEnd()}…` : _c;
   if (mode === 'diving' && !critical) return;
   const inDive = mode === 'diving';
   gameToastEl.classList.toggle('dive-whisper', inDive);
@@ -599,7 +601,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=346',
+  mapRasterUrl: './assets/map-expedition.jpg?v=347',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -1676,7 +1678,7 @@ function fireSpeargunAction({ aimAngle = null, isTap = false } = {}) {
 function toggleHarpoonModeAction() {
   if (mode !== 'diving' || !session || divePaused || session.endedState) return false;
   const res = toggleHarpoonMode(session);
-  if (res.ok) { screenHud?.classList.toggle('harpoon-armed', res.armed); lastGearHudKey = ''; syncTechGearHud(session); showToast(res.armed ? '🔱 Harpoon ARMED — Tap to fire forward · Hold & steer stick to redirect!' : '🔦 Harpoon HOLSTERED', 2.2, { critical: true }); }
+  if (res.ok) { screenHud?.classList.toggle('harpoon-armed', res.armed); lastGearHudKey = ''; syncTechGearHud(session); showToast(res.armed ? '🔱 Harpoon armed' : '🔦 Harpoon holstered', 1.8, { critical: true }); }
   return Boolean(res.ok);
 }
 btnHudSpear?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); btnHudSpear.blur?.(); toggleHarpoonModeAction(); });
@@ -3396,6 +3398,7 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
   const preBook = loadCareerLogbook();
   const preDoubloons = preBook.doubloons || 0;
   const preGearUnlocks = computeUnlockedGear(preBook, LEVELS).unlockedIds;
+  const preLevelUnlocks = computeUnlockedLevelIds(preBook, LEVELS).unlockedIds;
   let updatedLogbook = recordDiveInLogbook(preBook, {
     levelId: level.id,
     success,
@@ -3444,26 +3447,22 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
     }
   }
   if (autoEquippedAny) saveGearLoadout();
+  const postLevelUnlocks = computeUnlockedLevelIds(updatedLogbook, LEVELS).unlockedIds;
+  const newlyUnlockedLevel = success ? LEVELS.find((l) => postLevelUnlocks.has(l.id) && !preLevelUnlocks.has(l.id)) || null : null;
+  lastUnlockedLevelId = newlyUnlockedLevel?.id || '';
   renderProgressionReadinessStrip({
-    logbook: updatedLogbook,
-    level,
-    levels: LEVELS,
-    rigPerf: session.rigPerf || null,
-    livery: liveryWorkshop?.getActiveRigLivery?.() || null,
-    debriefEl: document.getElementById('debrief-rank-strip'),
-    prevRank: session.rankProfile?.rank || 1,
-    stealthEvades: session.stealthEvades || 0,
-    duoBonusScore: session.duoSynergy?.duoBonusScore || 0,
-    doubloonsEarned: Math.max(0, (updatedLogbook.doubloons || 0) - preDoubloons),
-    accolades: computeDiveAccolades(session),
-    success,
-    onDiveNextSite: () => btnNextLevel?.click(),
+    logbook: updatedLogbook, level, levels: LEVELS, rigPerf: session.rigPerf || null,
+    livery: liveryWorkshop?.getActiveRigLivery?.() || null, debriefEl: document.getElementById('debrief-rank-strip'),
+    prevRank: session.rankProfile?.rank || 1, newlyUnlockedLevel, stealthEvades: session.stealthEvades || 0,
+    duoBonusScore: session.duoSynergy?.duoBonusScore || 0, doubloonsEarned: Math.max(0, (updatedLogbook.doubloons || 0) - preDoubloons),
+    accolades: computeDiveAccolades(session), success, onDiveNextSite: () => btnNextLevel?.click(),
   });
-  if (success) { const prevR = session.rankProfile?.rank || 1; const nextR = computeDiverRankProfile(updatedLogbook); const rumor = getNextDocksideBossRumor(updatedLogbook, LEVELS); if (nextR.rank > prevR) showToast(`${nextR.icon} RANK UP: ${nextR.title} · Unlocked ${nextR.skillName}!`, 4.2, { critical: true }); else if (rumor && !claimedBoss) showToast(rumor.hint, 5.2); }
-  renderTechGearDock();
-  renderDailyChallengeCard();
-  renderCareerSummary();
-  renderDebriefCertifications(updatedLogbook);
+  if (success) {
+    const prevR = session.rankProfile?.rank || 1, nextR = computeDiverRankProfile(updatedLogbook);
+    if (newlyUnlockedLevel) showToast(`🔓 Unlocked L${LEVELS.findIndex((l) => l.id === newlyUnlockedLevel.id) + 1}: ${newlyUnlockedLevel.name}`, 3.8, { critical: true });
+    else if (nextR.rank > prevR) showToast(`${nextR.icon} Rank ${nextR.rank} · ${nextR.title}`, 3.6, { critical: true });
+  }
+  renderLevelCards(); renderTechGearDock(); renderDailyChallengeCard(); renderCareerSummary(); renderDebriefCertifications(updatedLogbook);
   liveryWorkshop.celebrateNewUnlocks(session?._preDiveUnlocks);
   if (debriefDailyBadgeEl) {
     if (session.dailyDateKey) {
@@ -4020,7 +4019,7 @@ async function selectAndLoadLevel(chosenId, { focusMap = true } = {}) {
   }
   if (!isLevelUnlocked(chosenId, loadCareerLogbook(), LEVELS)) {
     const req = getUnlockRequirementForLevel(chosenId, LEVELS);
-    showToast(`🔒 Clear ${req?.prevLevelName || 'the previous site'} first to unlock!`, 2.6);
+    showToast(`🔒 Clear L${req?.prevIndex || 1} first to unlock`, 2.4);
     return;
   }
   if (menuBgBakeTimer) { clearTimeout(menuBgBakeTimer); menuBgBakeTimer = null; }
@@ -5396,6 +5395,7 @@ btnNextLevel?.addEventListener('click', async () => {
   const curIdx = LEVELS.findIndex((l) => l.id === activeLevel.id);
   if (curIdx < 0 || curIdx + 1 >= LEVELS.length) return;
   const nextLvl = LEVELS[curIdx + 1];
+  lastUnlockedLevelId = '';
   btnNextLevel.disabled = true;
   try {
     cancelDebriefAnimations();
@@ -5474,11 +5474,8 @@ document.getElementById('btn-menu').addEventListener('click', () => {
     resetLobbyUiState(prevCode ? `Left co-op room ${prevCode}.` : 'Left co-op room.');
     if (prevCode && roomCodeInput) roomCodeInput.value = prevCode;
   }
-  syncWakeLockFn?.();
-  reconcileSiteFilterOnMenuReturn();
-  renderRoomsList();
-  renderLevelCards();
-  renderDailyChallengeCard();
+  syncWakeLockFn?.(); reconcileSiteFilterOnMenuReturn(); renderRoomsList(); renderLevelCards(); renderDailyChallengeCard();
+  if (lastUnlockedLevelId && isLevelUnlocked(lastUnlockedLevelId, loadCareerLogbook(), LEVELS)) { const nid = lastUnlockedLevelId; lastUnlockedLevelId = ''; selectAndLoadLevel(nid, { focusMap: true }); }
 });
 
 lan.on('host_promoted', ({ code }) => {

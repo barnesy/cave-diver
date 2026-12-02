@@ -112,6 +112,7 @@ export function renderProgressionReadinessStrip({
   hostEl = null,
   debriefEl = null,
   prevRank = null,
+  newlyUnlockedLevel = null,
   stealthEvades = 0,
   duoBonusScore = 0,
   doubloonsEarned = 0,
@@ -169,10 +170,20 @@ export function renderProgressionReadinessStrip({
               .join('') +
           `</div>`
         : '';
+    const unlockIdx = newlyUnlockedLevel
+      ? Math.max(0, (Array.isArray(levels) ? levels : []).findIndex((l) => l.id === newlyUnlockedLevel.id))
+      : -1;
+    const unlockBannerHtml = newlyUnlockedLevel
+      ? `<div class="rrs-unlock-banner">` +
+          `<span class="rrs-unlock-tag">🔓 SITE UNLOCKED</span>` +
+          `<strong class="rrs-unlock-name">L${unlockIdx + 1} · ${escapeHtml(newlyUnlockedLevel.name || newlyUnlockedLevel.id)}</strong>` +
+        `</div>`
+      : '';
     const rumorHtml = bossRumor
       ? `<div class="rrs-rumor">${escapeHtml(bossRumor.hint)}</div>`
       : '';
     debriefEl.innerHTML =
+      unlockBannerHtml +
       `<div class="rrs-debrief-head ${rankedUp ? 'ranked-up' : ''}">` +
         `<span class="rrs-rank-badge">${rank.icon} ${rankedUp ? 'RANK UP! ' : ''}Rank ${rank.rank} · ${escapeHtml(rank.title)}</span>` +
         (highlightChips.length > 0 ? `<span class="rrs-chips">${highlightChips.join('')}</span>` : '') +
