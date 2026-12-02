@@ -16819,3 +16819,73 @@ test('v339 Subtle Environmental Storytelling (Explorer Chalk Tells & Boss Veil B
   assert.ok(rendererLines < 4000, `renderer.js must stay < 4000 lines (got ${rendererLines})`);
   assert.ok(mainLines < 7500, `main.js must stay < 7500 lines (got ${mainLines})`);
 });
+
+test('v340 Facing-First Harpoon Firing & Tap-and-Hold Stick Redirection', async () => {
+  const fs = await import('node:fs');
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { createDiveSession, stepDiveSession, toggleHarpoonMode } = await import('../public/js/game/diveSession.js');
+  const { fireSpeargun } = await import('../public/js/game/secretLairs.js');
+  const { resolveHarpoonFireAngle, steerHeldHarpoons } = await import('../public/js/game/harpoonAim.js');
+
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', autoRegulateGas: true, alwaysHarpoon: true });
+  toggleHarpoonMode(sess, true);
+  sess.diver.angle = 0.45;
+  // Even if diver.torchAngle was pointing elsewhere earlier, a default tap shot must fire in diver.angle (facing direction)!
+  sess.diver.torchAngle = -2.2;
+
+  // 1. Default tap shot (no hold-redirect active) shoots strictly in the direction the player is facing
+  const tapRes = resolveHarpoonFireAngle(sess, {
+    torchAim: { active: false, angle: null },
+    isHoldRedirect: false,
+    isTap: true,
+  });
+  assert.equal(tapRes.redirected, false);
+  assert.equal(tapRes.fireAngle, 0.45, 'Default harpoon shot must shoot in the direction the player is facing');
+
+  // Even if torchAim has an angle, when isHoldRedirect is false it must still fire in facing direction
+  const noHoldRes = resolveHarpoonFireAngle(sess, {
+    torchAim: { active: true, angle: Math.PI },
+    isHoldRedirect: false,
+    isTap: true,
+  });
+  assert.equal(noHoldRes.fireAngle, 0.45);
+
+  // 2. Tap-and-hold with active stick redirect smoothly turns fireAngle toward stick angle
+  sess.diver.torchAngle = 0.45;
+  const holdRes = resolveHarpoonFireAngle(sess, {
+    torchAim: { active: true, angle: Math.PI * 0.85 },
+    isHoldRedirect: true,
+    isTap: false,
+  });
+  assert.equal(holdRes.redirected, true);
+  assert.ok(holdRes.fireAngle > 0.45 && holdRes.fireAngle <= 0.45 + 0.29, `Hold-redirect fireAngle should steer smoothly toward stick (got ${holdRes.fireAngle.toFixed(3)})`);
+
+  // 3. Tap-and-hold steers active local harpoon in flight smoothly toward stick direction while preserving speed
+  const shot = fireSpeargun(sess, { aimAngle: 0, isTap: true, isLocal: true });
+  assert.equal(shot.ok, true);
+  const spear = sess.secretLair.spears[sess.secretLair.spears.length - 1];
+  const initSpeed = Math.hypot(spear.vx, spear.vy);
+  assert.ok(Math.abs(spear.angle) < 0.01);
+
+  // Without hold-redirect, spear flies straight
+  const steeredOff = steerHeldHarpoons(sess, 0.05, { active: true, angle: Math.PI * 0.5 }, false);
+  assert.equal(steeredOff, 0);
+  assert.ok(Math.abs(spear.angle) < 0.01);
+
+  // While holding & steering stick downward (+PI/2), stepDiveSession redirects the in-flight harpoon!
+  for (let i = 0; i < 6; i++) {
+    stepDiveSession(sess, { x: 0, y: 0 }, 0.05, {
+      torchAim: { active: true, angle: Math.PI * 0.5 },
+      harpoonHoldRedirect: true,
+    });
+  }
+  assert.ok(spear.angle > 0.4 && spear.angle <= Math.PI * 0.5 + 0.02, `Held stick should redirect harpoon in flight toward +PI/2 (got ${spear.angle.toFixed(3)})`);
+  assert.ok(Math.abs(Math.hypot(spear.vx, spear.vy) - initSpeed) < 0.5, 'Redirected harpoon must preserve projectile speed');
+  assert.equal(spear.stickRedirected, true);
+
+  // 4. Touch right stick anchors on touch-down and fires facing-first (null) on initial tap
+  const inputSrc = fs.readFileSync(new URL('../public/js/game/input.js', import.meta.url), 'utf8');
+  assert.ok(inputSrc.includes('this.onTorchStickTap?.(null);'), 'Right touch stick tap must pass null so initial tap shoots in facing direction');
+  const mainLines = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8').split('\n').length;
+  assert.ok(mainLines < 7500, `main.js must stay < 7500 lines (got ${mainLines})`);
+});

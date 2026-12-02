@@ -54,6 +54,7 @@ import {
   getSecretLairActionPrompt,
   stepSecretLairEncounter,
 } from './secretLairs.js';
+import { steerHeldHarpoons } from './harpoonAim.js';
 
 function createOpenWaterHarpoonState() {
   return { isOpenWaterHarpoon: true, harpoonAlwaysReady: true, harpoonArmed: false, weaponEquipped: false, combatMode: false, bossDefeated: false, veilBreached: true, veilRevealed: false, veilRevealPulse: 0, arenaEntered: false, boss: null, minions: [], stalactites: [], stages: [], pillarCrystals: [], spears: [], enemyProjectiles: [], healOrbs: [], batteryCells: [], weaponUpgrades: [], sparks: [], hitSparks: [], shockwaves: [], dashTrail: [], weaponMods: {}, reloadSec: 0, tapCooldownSec: 0, recoilSec: 0, muzzleFlashSec: 0, charging: false, chargeSec: 0, shotCounter: 0, _spearSeq: 0, spec: null };
@@ -5385,6 +5386,9 @@ export function stepDiveSession(session, thrust, dt, callbacks = {}) {
   stepDuoSynergy(session, simDt, activePeers, callbacks);
   stepBuddyWhipShare(session, simDt, activePeers, callbacks);
   if (session.secretLair) {
+    if (callbacks.harpoonHoldRedirect && callbacks.torchAim?.active) {
+      steerHeldHarpoons(session, simDt, callbacks.torchAim, true);
+    }
     const bossBefore = session.secretLair.boss && !session.secretLair.boss.defeated ? session.secretLair.boss.hp : null;
     stepSecretLairEncounter(
       session,

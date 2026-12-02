@@ -82,6 +82,7 @@ import {
   serializeSecretLairNetState,
   applyRemoteBossEvent,
 } from './game/secretLairs.js';
+import { resolveHarpoonFireAngle } from './game/harpoonAim.js';
 import {
   createEmptyLogbook,
   recordDiveInLogbook,
@@ -600,7 +601,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=339',
+  mapRasterUrl: './assets/map-expedition.jpg?v=340',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -1552,6 +1553,8 @@ function handleSonarPing() {
 
 let _lastPointerWorldAngle = null;
 let _mouseFireHeld = false;
+let _mouseAimDragged = false;
+let _mouseDownPt = null;
 const hudCombatBarEl = document.getElementById('hud-combat-bar');
 const combatHpSegsEl = document.getElementById('combat-hp-segs');
 const combatHpValEl = document.getElementById('combat-hp-val');
@@ -1637,27 +1640,18 @@ function fireSpeargunAction({ aimAngle = null, isTap = false } = {}) {
   if (!lair?.weaponEquipped || (!lair.harpoonAlwaysReady && (!lair.combatMode || lair.bossDefeated)) || !session.diveState?.alive) return false;
   audio.unlock();
   const torchAim = input.getTorchAim();
-  const rawAngle = Number.isFinite(aimAngle)
-    ? aimAngle
-    : torchAim.active && Number.isFinite(torchAim.angle)
-      ? torchAim.angle
-      : Number.isFinite(_lastPointerWorldAngle)
-        ? _lastPointerWorldAngle
-        : (session.diver?.torchAngle ?? session.diver?.angle ?? 0);
-  // Apply gentle ±8.5°–11° aim magnetism when aiming via touch stick or gamepad right-stick (v192 / v264)
-  const usingStickAim = Number.isFinite(aimAngle) || Boolean(torchAim.active) || Boolean(input?.gamepadActive);
+  const stickRedirect = Boolean(torchAim.active && (input.torchStickHeld || input.gpSpearHeld || input.spearKeyHeld || input.gamepadActive));
+  const mouseRedirect = Boolean(_mouseFireHeld && _mouseAimDragged && Number.isFinite(_lastPointerWorldAngle));
+  const isHoldRedirect = stickRedirect || mouseRedirect || Number.isFinite(aimAngle);
   const chargeFactor = Math.max(0, Math.min(1, (lair.chargeSec || 0) / Math.max(0.1, SPEARGUN_MAX_CHARGE_SEC)));
-  const resolvedAngle = usingStickAim
-    ? computeTouchAimMagnetAngle(session, rawAngle, 0.15, { chargeFactor })
-    : rawAngle;
-  // Blend smoothly toward tap/shot angle rather than snapping 180° in one frame (v339 aim damping)
-  const curAim = Number.isFinite(session.diver.torchAngle) ? session.diver.torchAngle : (session.diver.angle || 0);
-  let aimDelta = resolvedAngle - curAim;
-  while (aimDelta > Math.PI) aimDelta -= Math.PI * 2;
-  while (aimDelta < -Math.PI) aimDelta += Math.PI * 2;
-  const fireAngle = isTap
-    ? curAim + Math.max(-0.42, Math.min(0.42, aimDelta))
-    : curAim + Math.max(-0.22, Math.min(0.22, aimDelta));
+  const { fireAngle } = resolveHarpoonFireAngle(session, {
+    explicitAimAngle: Number.isFinite(aimAngle) ? aimAngle : (mouseRedirect ? _lastPointerWorldAngle : null),
+    torchAim,
+    isHoldRedirect,
+    isTap,
+    magnetFn: (stickRedirect || Number.isFinite(aimAngle)) ? computeTouchAimMagnetAngle : null,
+    chargeFactor,
+  });
   session.diver.torchAngle = fireAngle;
   const res = fireSpeargun(
     session,
@@ -1679,7 +1673,7 @@ function fireSpeargunAction({ aimAngle = null, isTap = false } = {}) {
 function toggleHarpoonModeAction() {
   if (mode !== 'diving' || !session || divePaused || session.endedState) return false;
   const res = toggleHarpoonMode(session);
-  if (res.ok) { screenHud?.classList.toggle('harpoon-armed', res.armed); lastGearHudKey = ''; syncTechGearHud(session); showToast(res.armed ? '🔱 Harpoon ARMED — Click / [Space] / Aim Stick to fire!' : '🔦 Harpoon HOLSTERED', 1.9, { critical: true }); }
+  if (res.ok) { screenHud?.classList.toggle('harpoon-armed', res.armed); lastGearHudKey = ''; syncTechGearHud(session); showToast(res.armed ? '🔱 Harpoon ARMED — Tap to fire forward · Hold & steer stick to redirect!' : '🔦 Harpoon HOLSTERED', 2.2, { critical: true }); }
   return Boolean(res.ok);
 }
 btnHudSpear?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); btnHudSpear.blur?.(); toggleHarpoonModeAction(); });
@@ -1713,24 +1707,31 @@ function computeMouseWorldAimAngle(clientX, clientY) {
 canvas?.addEventListener('pointermove', (e) => {
   const lair = session?.secretLair;
   if (mode !== 'diving' || !session?.diver || !lair?.weaponEquipped || e.pointerType !== 'mouse') return;
-  const ang = computeMouseWorldAimAngle(e.clientX, e.clientY);
-  if (Number.isFinite(ang)) _lastPointerWorldAngle = ang;
+  if (!_mouseFireHeld) return;
+  if (_mouseDownPt && !_mouseAimDragged && Math.hypot(e.clientX - _mouseDownPt.x, e.clientY - _mouseDownPt.y) > 10) {
+    _mouseAimDragged = true;
+  }
+  if (_mouseAimDragged) {
+    const ang = computeMouseWorldAimAngle(e.clientX, e.clientY);
+    if (Number.isFinite(ang)) _lastPointerWorldAngle = ang;
+  }
 });
 canvas?.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || e.pointerType !== 'mouse') return;
   const lair = session?.secretLair;
   if (mode !== 'diving' || !lair?.weaponEquipped || divePaused || photoModeState.active) return;
-  const ang = computeMouseWorldAimAngle(e.clientX, e.clientY);
-  if (Number.isFinite(ang)) _lastPointerWorldAngle = ang;
   _mouseFireHeld = true;
-  fireSpeargunAction({ aimAngle: _lastPointerWorldAngle, isTap: true });
+  _mouseAimDragged = false;
+  _mouseDownPt = { x: e.clientX, y: e.clientY };
+  // Tap fires straight in the direction the diver is facing; hold & drag redirects (v340)
+  fireSpeargunAction({ aimAngle: null, isTap: true });
 });
 window.addEventListener('pointerup', (e) => {
   if (e.button !== 0 || e.pointerType !== 'mouse') return;
-  _mouseFireHeld = false;
+  _mouseFireHeld = false; _mouseAimDragged = false; _mouseDownPt = null;
 });
 window.addEventListener('blur', () => {
-  _mouseFireHeld = false;
+  _mouseFireHeld = false; _mouseAimDragged = false; _mouseDownPt = null;
 });
 
 function handleDpvToggle() {
@@ -2883,7 +2884,7 @@ function startDiveRun(multiplayer = false, restoredState = null) {
   screenHud.classList.remove('hud-team-hold');
   screenHud.classList.remove('combat-mode', 'combat-armed');
   combatHudController.reset();
-  _mouseFireHeld = false;
+  _mouseFireHeld = false; _mouseAimDragged = false; _mouseDownPt = null;
   if (hudCombatBarEl) hudCombatBarEl.hidden = true;
   if (btnCombatPauseEl) btnCombatPauseEl.hidden = true;
   screenHud.hidden = false;
@@ -2920,7 +2921,7 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
   screenHud.classList.remove('hud-team-hold');
   screenHud.classList.remove('combat-mode', 'combat-armed');
   combatHudController.reset();
-  _mouseFireHeld = false;
+  _mouseFireHeld = false; _mouseAimDragged = false; _mouseDownPt = null;
   if (hudCombatBarEl) hudCombatBarEl.hidden = true;
   if (btnCombatPauseEl) btnCombatPauseEl.hidden = true;
   screenHud.hidden = true;
@@ -5315,7 +5316,7 @@ function abortActiveDiveToMenu() {
   screenHud.classList.remove('hud-team-hold');
   screenHud.classList.remove('combat-mode', 'combat-armed');
   combatHudController.reset();
-  _mouseFireHeld = false;
+  _mouseFireHeld = false; _mouseAimDragged = false; _mouseDownPt = null;
   if (hudCombatBarEl) hudCombatBarEl.hidden = true;
   if (btnCombatPauseEl) btnCombatPauseEl.hidden = true;
   toggleShearwaterComputer(false);
@@ -6518,7 +6519,8 @@ function stepSimulation(dt) {
     }
     sessionStepCallbacks.peers = getActivePeers();
     const rawTorchAim = input.getTorchAim();
-    if (!rawTorchAim.active && session.secretLair?.weaponEquipped && !session.secretLair?.bossDefeated && Number.isFinite(_lastPointerWorldAngle)) {
+    const mouseHoldRedirect = Boolean(_mouseFireHeld && _mouseAimDragged && Number.isFinite(_lastPointerWorldAngle));
+    if (!rawTorchAim.active && mouseHoldRedirect && session.secretLair?.weaponEquipped && !session.secretLair?.bossDefeated) {
       sessionStepCallbacks.torchAim = {
         active: true,
         angle: _lastPointerWorldAngle,
@@ -6528,6 +6530,12 @@ function stepSimulation(dt) {
     } else {
       sessionStepCallbacks.torchAim = rawTorchAim;
     }
+    sessionStepCallbacks.harpoonHoldRedirect = Boolean(
+      (input.torchStickHeld && rawTorchAim.active) ||
+      (input.gpSpearHeld && rawTorchAim.active) ||
+      (input.spearKeyHeld && rawTorchAim.active) ||
+      mouseHoldRedirect
+    );
     // Twin-stick hold-to-autofire (holding directional aim joystick, mouse button, gamepad RT/R-stick, or [F]/[Space])
     if (session.secretLair?.weaponEquipped && (session.secretLair?.harpoonAlwaysReady || (session.secretLair?.combatMode && !session.secretLair?.bossDefeated)) && !divePaused && !photoModeState.active && (input.torchStickHeld || _mouseFireHeld || input.spearKeyHeld || input.gpSpearHeld)) {
       fireSpeargunAction({ isTap: false });

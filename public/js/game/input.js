@@ -358,6 +358,7 @@ export class InputController {
 
     this.torchStickBaseEl.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      this._setInputMode('touch');
       if (this.torchPointerId !== null) return;
       this.torchPointerId = e.pointerId;
       try { this.torchStickBaseEl.setPointerCapture(e.pointerId); } catch {}
@@ -368,23 +369,30 @@ export class InputController {
       const offX = e.clientX - boxCx;
       const offY = e.clientY - boxCy;
       const offD = Math.hypot(offX, offY);
-      // In Combat Mode, keep stick center anchored to ring center so tapping/holding immediately registers direction!
-      const maxShift = this.combatModeActive ? 0 : this.torchMaxRadius * 0.36;
+      // Anchor drag origin at the touch-down point so a simple tap fires in the diver's facing direction,
+      // while holding & dragging past the deadzone smoothly redirects the harpoon with the stick (v340)!
+      const maxShift = this.torchMaxRadius * 0.42;
       const shiftRatio = maxShift > 0 && offD > 0 ? (offD > maxShift ? maxShift / offD : 1) : 0;
       const sx = offX * shiftRatio;
       const sy = offY * shiftRatio;
       this._torchAnchorShift = { x: sx, y: sy };
       this.torchCenter = {
-        x: boxCx + sx,
-        y: boxCy + sy,
+        x: e.clientX,
+        y: e.clientY,
       };
       if (this.torchStickRingEl) {
         this.torchStickRingEl.style.transform = `translate(${sx}px, ${sy}px)`;
       }
+      if (this.torchStickKnobEl) {
+        this.torchStickKnobEl.style.transform = `translate(${sx}px, ${sy}px)`;
+      }
+      this.torchVec.x = 0;
+      this.torchVec.y = 0;
+      this.torchVec.active = false;
+      this.torchStickBaseEl.classList.remove('aiming');
+      clearStickAimArc(this.torchStickBaseEl);
       this.torchStickHeld = true;
-      updateTorch(e.clientX, e.clientY);
-      const tapAng = offD > 4 ? Math.atan2(offY, offX) : (this.torchVec.active ? Math.atan2(this.torchVec.y, this.torchVec.x) : null);
-      this.onTorchStickTap?.(tapAng);
+      this.onTorchStickTap?.(null);
     });
 
     this.torchStickBaseEl.addEventListener('pointermove', (e) => {
