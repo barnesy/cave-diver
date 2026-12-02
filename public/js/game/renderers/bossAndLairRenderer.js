@@ -2206,7 +2206,7 @@ export const bossAndLairMethods = {
         if (!isFiring) {
           // Pulsing sighting laser + inward energy particles at beak
           const prog = Math.max(0, Math.min(1, 1 - Math.max(0, boss.stateTimer) / Math.max(0.1, boss.stateMaxTimer || 1.25)));
-          ctx.strokeStyle = boss.phase === 3 ? 'rgba(251, 113, 133, 0.85)' : 'rgba(103, 232, 249, 0.85)';
+          ctx.strokeStyle = boss.phase >= 4 ? 'rgba(253, 224, 71, 0.94)' : boss.phase >= 3 ? 'rgba(251, 113, 133, 0.85)' : 'rgba(103, 232, 249, 0.85)';
           ctx.lineWidth = Math.max(1.8, (0.06 + prog * 0.14) * scale);
           ctx.setLineDash([10, 7]);
           ctx.beginPath();
@@ -2230,8 +2230,8 @@ export const bossAndLairMethods = {
           ctx.stroke();
         } else {
           // 3-Layer Roaring Bioluminescent Plasma Beam occluded cleanly at cover pillars!
-          const beamCol = boss.phase === 3 ? '#f43f5e' : '#a855f7';
-          const midCol = boss.phase === 3 ? '#fda4af' : '#67e8f9';
+          const beamCol = boss.phase >= 4 ? '#f59e0b' : boss.phase >= 3 ? '#f43f5e' : '#a855f7';
+          const midCol = boss.phase >= 4 ? '#fef08a' : boss.phase >= 3 ? '#fda4af' : '#67e8f9';
           const wobble = 1 + Math.sin(timeSec * 42) * 0.14;
           ctx.lineCap = 'round';
           ctx.globalCompositeOperation = 'screen';
@@ -3359,7 +3359,13 @@ export const bossAndLairMethods = {
 
       ctx.save();
       ctx.fillStyle = 'rgba(4, 12, 26, 0.86)';
-      ctx.strokeStyle = boss.aiState === 'stunned' ? 'rgba(250, 204, 21, 0.9)' : boss.phase === 3 ? 'rgba(244, 63, 94, 0.85)' : 'rgba(56, 189, 248, 0.65)';
+      ctx.strokeStyle = boss.aiState === 'stunned'
+        ? 'rgba(250, 204, 21, 0.9)'
+        : (boss.aegisHp || 0) > 0
+          ? 'rgba(253, 224, 71, 0.95)'
+          : boss.phase >= 3
+            ? 'rgba(244, 63, 94, 0.88)'
+            : 'rgba(56, 189, 248, 0.65)';
       ctx.lineWidth = Math.max(1.2, 1.4 * dpr);
       ctx.beginPath();
       if (typeof ctx.roundRect === 'function') {
@@ -3374,11 +3380,16 @@ export const bossAndLairMethods = {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#f8fafc';
+      const totalPhases = boss.maxPhases || (boss.isFinalBoss ? 4 : 3);
       const statusTag = boss.aiState === 'stunned'
         ? ' · ⚡ STUNNED (2× DMG)!'
         : boss.aiState === 'awakening'
           ? ' · AWAKENING...'
-          : ` · PHASE ${boss.phase}/3`;
+          : (boss.aegisHp || 0) > 0
+            ? ` · PHASE ${boss.phase}/${totalPhases} · 🛡️ AEGIS ${Math.ceil(boss.aegisHp)}`
+            : boss.phase >= 4
+              ? ` · PHASE 4/4 · APOCALYPSE!`
+              : ` · PHASE ${boss.phase}/${totalPhases}`;
       ctx.fillText(`${spec.boss.icon || '🐙'} ${boss.name}${statusTag}`, bx, by - 11 * dpr);
       ctx.textAlign = 'right';
       ctx.fillStyle = '#fde68a';
@@ -3438,8 +3449,23 @@ export const bossAndLairMethods = {
         ctx.fillRect(bx + trackR * 0.5, by + 1.5 * dpr, Math.max(0, fillW - trackR), barH * 0.32);
       }
 
-      // Phase threshold diamond markers at 33% & 66%
-      for (const mark of [0.33, 0.66]) {
+      // Phase IV Abyssal Aegis Golden-Crimson Barrier Overlay on HP Bar (v348)
+      if ((boss.aegisHp || 0) > 0 && (boss.aegisMaxHp || 0) > 0) {
+        const aegisFrac = Math.max(0, Math.min(1, boss.aegisHp / boss.aegisMaxHp));
+        const aegisW = Math.max(0, barW * aegisFrac);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(bx, by, aegisW, barH, trackR);
+        } else {
+          ctx.rect(bx, by, aegisW, barH);
+        }
+        ctx.fill();
+      }
+
+      // Phase threshold diamond markers (3-phase or 4-phase Final Boss)
+      const phaseMarks = boss.isFinalBoss || (boss.maxPhases || 3) >= 4 ? [0.18, 0.42, 0.72] : [0.33, 0.66];
+      for (const mark of phaseMarks) {
         const mx = bx + barW * mark;
         const my = by + barH * 0.5;
         ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';

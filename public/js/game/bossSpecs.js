@@ -517,9 +517,7 @@ export const SECRET_LAIRS = Object.freeze({
       ]),
       gasCaches: Object.freeze([
         Object.freeze({ id: 'kru-stage-1', x: 337.5, y: 181.5, label: 'Abyssal Rim Stage (West)' }),
-        Object.freeze({ id: 'kru-stage-2', x: 357.0, y: 193.0, label: 'Abyssal Rim Stage (South)' }),
         Object.freeze({ id: 'kru-stage-3', x: 378.0, y: 184.5, label: 'Abyssal Rim Stage (East)' }),
-        Object.freeze({ id: 'kru-stage-4', x: 361.0, y: 174.2, label: 'Abyssal Rim Stage (North)' }),
       ]),
       midStage: Object.freeze({ id: 'kru-corridor-stage', x: 278.0, y: 190.5, label: 'Abyssal Rift Bailout Stage' }),
       pickupPads: Object.freeze([
@@ -547,27 +545,30 @@ export const SECRET_LAIRS = Object.freeze({
       }),
     }),
     minions: Object.freeze([
-      Object.freeze({ id: 'kru-m1', kind: 'moray', name: 'Onyx Rift Moray', x: 249.0, y: 194.8, hp: 122, radius: 1.24, dropOrb: true }),
-      Object.freeze({ id: 'kru-m2', kind: 'swarmer', name: 'Royal Void Spitter', x: 264.0, y: 192.8, hp: 96, radius: 1.02, dropOrb: false }),
-      Object.freeze({ id: 'kru-m3', kind: 'swarmer', name: 'Royal Void Spitter', x: 274.0, y: 191.2, hp: 98, radius: 1.02, dropOrb: true }),
-      Object.freeze({ id: 'kru-m4', kind: 'moray', name: 'Onyx Rift Moray', x: 290.0, y: 188.5, hp: 128, radius: 1.24, dropOrb: false }),
-      Object.freeze({ id: 'kru-m5', kind: 'stalker', name: 'Empress Royal Guard', x: 306.0, y: 186.2, hp: 245, radius: 1.56, dropOrb: true }),
-      Object.freeze({ id: 'kru-m6', kind: 'stalker', name: 'Empress Royal Guard', x: 318.0, y: 185.0, hp: 255, radius: 1.56, dropOrb: true }),
+      Object.freeze({ id: 'kru-m1', kind: 'moray', name: 'Onyx Rift Moray', x: 249.0, y: 194.8, hp: 165, radius: 1.24, dropOrb: true }),
+      Object.freeze({ id: 'kru-m2', kind: 'swarmer', name: 'Royal Void Spitter', x: 264.0, y: 192.8, hp: 128, radius: 1.02, dropOrb: false }),
+      Object.freeze({ id: 'kru-m3', kind: 'swarmer', name: 'Royal Void Spitter', x: 274.0, y: 191.2, hp: 130, radius: 1.02, dropOrb: true }),
+      Object.freeze({ id: 'kru-m4', kind: 'moray', name: 'Onyx Rift Moray', x: 290.0, y: 188.5, hp: 172, radius: 1.24, dropOrb: false }),
+      Object.freeze({ id: 'kru-m5', kind: 'stalker', name: 'Empress Royal Guard', x: 306.0, y: 186.2, hp: 330, radius: 1.56, dropOrb: true }),
+      Object.freeze({ id: 'kru-m6', kind: 'stalker', name: 'Empress Royal Guard', x: 318.0, y: 185.0, hp: 345, radius: 1.56, dropOrb: true }),
     ]),
     boss: Object.freeze({
       id: 'boss-abyssal-empress',
       kind: 'abyssal-empress',
+      isFinalBoss: true,
+      endgameTier: 3,
+      maxPhases: 4,
       musicTheme: 'empress',
       icon: '👑',
       name: 'ABYSSAL EMPRESS',
-      title: 'Sovereign Bioluminescent Manta-Hydra Queen',
+      title: 'FINAL BOSS · Sovereign Hadal Manta-Hydra Queen',
       x: 365.0,
       y: 184.0,
       radius: 4.8,
-      baseHp: 5200,
+      baseHp: 13600,
       trophyRelicId: 'krubera-empress-diadem',
       trophyName: 'Abyssal Empress Diadem',
-      bonusPoints: 4000,
+      bonusPoints: 10000,
     }),
   }),
 
@@ -797,13 +798,14 @@ export const SECRET_LAIRS = Object.freeze({
       icon: '🌋',
       name: 'HYDROTHERMAL NAUTILUS',
       title: 'Armored Volcanic Smectite Spire Titan',
+      endgameTier: 1,
       x: 423.0,
       y: 98.0,
       radius: 4.6,
-      baseHp: 4850,
+      baseHp: 6200,
       trophyRelicId: 'strytan-magma-pearl',
       trophyName: 'Heart of the Thermal Spire',
-      bonusPoints: 3500,
+      bonusPoints: 4600,
     }),
   }),
 
@@ -1615,13 +1617,14 @@ export const SECRET_LAIRS = Object.freeze({
       icon: '⚡',
       name: 'VOLTAIC EMPEROR EEL',
       title: 'High-Voltage Brazilian Sinkhole Electric Eel',
+      endgameTier: 2,
       x: 405.0,
       y: 170.0,
       radius: 4.5,
-      baseHp: 4700,
+      baseHp: 7400,
       trophyRelicId: 'lagoa-voltaic-cell',
       trophyName: 'Voltaic Abyssal Organ',
-      bonusPoints: 3300,
+      bonusPoints: 5500,
     }),
   }),
 
@@ -1958,13 +1961,14 @@ export const SECRET_LAIRS = Object.freeze({
       icon: '🐋',
       name: 'AURORA ORCA MATRIARCH',
       title: 'Sovereign Subglacial Killer Whale of the Rift',
+      endgameTier: 1,
       x: 386.0,
       y: 124.0,
       radius: 4.9,
-      baseHp: 4950,
+      baseHp: 5400,
       trophyRelicId: 'silfra-orca-fluke',
       trophyName: 'Aurora Orca Fluke Charm',
-      bonusPoints: 3550,
+      bonusPoints: 4200,
     }),
   }),
 
@@ -2424,3 +2428,214 @@ export const SECRET_LAIRS = Object.freeze({
     }),
   }),
 });
+
+export function getSecretLairForLevel(levelId) {
+  return (levelId && SECRET_LAIRS[levelId]) || null;
+}
+
+export function isPointInArena(arena, x, y, padM = 0) {
+  if (!arena || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+  const rx = Math.max(4, (arena.rx || 24) + padM);
+  const ry = Math.max(4, (arena.ry || 12) + padM);
+  const dx = (x - arena.cx) / rx;
+  const dy = (y - arena.cy) / ry;
+  return dx * dx + dy * dy <= 1.0;
+}
+
+/**
+ * Minimum distance from point (px, py) to segment (ax, ay) -> (bx, by).
+ */
+export function distPointToSegment(px, py, ax, ay, bx, by) {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const lenSq = vx * vx + vy * vy;
+  if (lenSq <= 1e-8) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / lenSq));
+  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+}
+
+/**
+ * Exact ray-circle intersection for checking whether a cover pillar shelters a diver from
+ * Vortex suction or the Sweeping Bioluminescent Beam.
+ */
+export function isShelteredByPillar(diverX, diverY, bossX, bossY, pillars, padRadius = 0.65) {
+  if (!Array.isArray(pillars) || pillars.length === 0) return null;
+  const dx = bossX - diverX;
+  const dy = bossY - diverY;
+  const totalLen = Math.hypot(dx, dy);
+  if (totalLen <= 0.5) return null;
+  const ux = dx / totalLen;
+  const uy = dy / totalLen;
+  for (let i = 0; i < pillars.length; i++) {
+    const p = pillars[i];
+    const px = p.x - diverX;
+    const py = p.y - diverY;
+    const proj = px * ux + py * uy;
+    if (proj <= 0.1 || proj >= totalLen - 0.5) continue;
+    const perpSq = Math.max(0, px * px + py * py - proj * proj);
+    const effR = (p.radius || 2.0) + padRadius;
+    if (perpSq <= effR * effR) return p;
+  }
+  return null;
+}
+
+/**
+ * Compute where a Sweeping Abyssal Beam terminates against the 3 cover pillars or maxRange.
+ */
+export function computeBeamEndPoint(originX, originY, angle, maxRange, pillars, padRadius = 0.2) {
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  let bestT = maxRange;
+  let hitPillar = null;
+  if (Array.isArray(pillars)) {
+    for (let i = 0; i < pillars.length; i++) {
+      const p = pillars[i];
+      const fx = originX - p.x;
+      const fy = originY - p.y;
+      const r = (p.radius || 2.0) + padRadius;
+      const b = 2 * (fx * ux + fy * uy);
+      const c = fx * fx + fy * fy - r * r;
+      const disc = b * b - 4 * c;
+      if (disc < 0) continue;
+      const sqrtD = Math.sqrt(disc);
+      const t = (-b - sqrtD) * 0.5;
+      if (t > 0.5 && t < bestT) {
+        bestT = t;
+        hitPillar = p;
+      }
+    }
+  }
+  return { x: originX + ux * bestT, y: originY + uy * bestT, dist: bestT, hitPillar };
+}
+
+/**
+ * Tune boss HP, recovery cadence, reinforcements & arena bailout stages to active diver count (1–4).
+ */
+export function computeBossDifficultyScale(humanDivers = 1, aiWingmen = 0) {
+  const humans = Math.max(1, Math.min(4, Math.round(Number(humanDivers) || 1)));
+  const ai = Math.max(0, Math.min(3, Math.round(Number(aiWingmen) || 0)));
+  const totalDivers = Math.max(1, Math.min(4, humans + ai));
+  const effWeight = Math.max(1, Math.min(4, humans + ai * 0.28));
+  const hpMult = Math.round((1 + (effWeight - 1) * 0.80) * 100) / 100;
+  const attackRateMult = Math.round((1 + (effWeight - 1) * 0.12) * 100) / 100;
+  const damageMult = Math.round((1 + (effWeight - 1) * 0.06) * 100) / 100;
+  const phase2Adds = effWeight >= 2.8 ? 3 : effWeight >= 1.65 ? 2 : 1;
+  const activeStageCount = effWeight >= 3.0 ? 4 : effWeight >= 1.7 ? 3 : 2;
+  return {
+    humans, ai, totalDivers, effWeight, hpMult, attackRateMult, damageMult,
+    phase2Adds, activeStageCount, label: `${totalDivers}-DIVER · ${hpMult.toFixed(2)}×`,
+  };
+}
+
+/**
+ * Endgame & Final Boss difficulty multipliers (v348).
+ * Tier V bosses escalate steadily (L28/L29 -> L35 -> L37 Final Boss), culminating in
+ * the 4-phase nightmare Abyssal Empress at 198m Krubera-Voronya.
+ */
+export function computeEndgameBossModifiers(bossSpec = null) {
+  const isFinal = Boolean(bossSpec?.isFinalBoss);
+  const tier = isFinal ? 3 : Math.max(0, Math.min(3, Math.round(Number(bossSpec?.endgameTier) || 0)));
+  if (isFinal || tier >= 3) {
+    return {
+      isFinalBoss: true, endgameTier: 3, maxPhases: 4,
+      damageMult: 1.62, attackRateMult: 1.55, windupMult: 0.72, stunMult: 0.58,
+      lungeSpeed: 31.0, projSpeedBonus: 3.8, beamSpeedBonus: 0.36, maxStarOrbs: 4, noPhaseHealOrbs: true,
+    };
+  }
+  if (tier === 2) {
+    return {
+      isFinalBoss: false, endgameTier: 2, maxPhases: 3,
+      damageMult: 1.30, attackRateMult: 1.28, windupMult: 0.86, stunMult: 0.82,
+      lungeSpeed: 26.5, projSpeedBonus: 2.2, beamSpeedBonus: 0.16, maxStarOrbs: 3, noPhaseHealOrbs: false,
+    };
+  }
+  if (tier === 1) {
+    return {
+      isFinalBoss: false, endgameTier: 1, maxPhases: 3,
+      damageMult: 1.16, attackRateMult: 1.15, windupMult: 0.92, stunMult: 0.90,
+      lungeSpeed: 24.8, projSpeedBonus: 1.2, beamSpeedBonus: 0.08, maxStarOrbs: 3, noPhaseHealOrbs: false,
+    };
+  }
+  return {
+    isFinalBoss: false, endgameTier: 0, maxPhases: 3,
+    damageMult: 1.0, attackRateMult: 1.0, windupMult: 1.0, stunMult: 1.0,
+    lungeSpeed: 23.0, projSpeedBonus: 0, beamSpeedBonus: 0, maxStarOrbs: 3, noPhaseHealOrbs: false,
+  };
+}
+
+export function makeMinionInstance(spec, hpMult = 1) {
+  const scaledHp = Math.round((spec.hp || 80) * (1.0 + (hpMult - 1) * 0.36));
+  return {
+    id: spec.id, kind: spec.kind, name: spec.name,
+    homeX: spec.x, homeY: spec.y, x: spec.x, y: spec.y, vx: 0, vy: 0, angle: Math.PI,
+    radius: spec.radius || 1.1, hp: scaledHp, maxHp: scaledHp, alive: true, aggro: false,
+    state: 'idle', stateTimer: 0, cooldown: spec.kind === 'swarmer' ? 0.38 : 0.55,
+    hitFlash: 0, wigglePhase: Math.random() * Math.PI * 2, lungeDirX: -1, lungeDirY: 0,
+    dropOrb: spec.dropOrb !== undefined ? Boolean(spec.dropOrb) : true, isBossAdd: Boolean(spec.isBossAdd),
+  };
+}
+
+export function makePillarCrystals(pillars = []) {
+  return pillars.map((p) => ({
+    id: p.id, x: p.x, y: p.y, radius: p.radius, charge: 0, maxCharge: RESONANCE_MAX_CHARGE,
+    cooldownSec: 0, dischargeAnimSec: 0, flashSec: 0, arcTargetX: 0, arcTargetY: 0,
+  }));
+}
+
+export function makeStalactites(specs = []) {
+  return specs.map((st) => ({
+    id: st.id, x: st.x, homeY: st.y, y: st.y, floorY: st.floorY || st.y + 22, vy: 0,
+    style: st.style || 'limestone', hp: STALACTITE_MAX_HP, maxHp: STALACTITE_MAX_HP,
+    state: 'hanging', respawnSec: 0, flashSec: 0,
+  }));
+}
+
+/**
+ * Gentle Touch & Gamepad Right-Stick Aim Magnetism (~8.5°–11° soft lock cone onto nearest boss weakpoint,
+ * Resonance Crystal pillar, minion, mine, orb, or stalactite, with smooth charged-shot pull) (v192 / v264).
+ */
+export function computeTouchAimMagnetAngle(session, rawAngle, maxConeRad = 0.15, { chargeFactor = 0 } = {}) {
+  const lair = session?.secretLair;
+  const diver = session?.diver;
+  if (!lair?.combatMode || !diver || !Number.isFinite(rawAngle)) return rawAngle;
+  const ox = diver.x;
+  const oy = diver.y;
+  const effCone = maxConeRad + Math.max(0, Math.min(1, chargeFactor)) * 0.045;
+  const candidates = [];
+  if (lair.boss?.active && !lair.boss.defeated) {
+    const b = lair.boss;
+    candidates.push({ x: b.x + Math.cos(b.weakAngle) * (b.radius * 1.05), y: b.y + Math.sin(b.weakAngle) * (b.radius * 1.05), prio: 1.05 });
+    candidates.push({ x: b.x, y: b.y, prio: 0.9 });
+  }
+  for (const p of lair.pillars || []) {
+    if ((p.cooldownSec || 0) <= 0.05) candidates.push({ x: p.x, y: p.y, prio: 0.92 });
+  }
+  for (const m of lair.minions || []) {
+    if (m.alive) candidates.push({ x: m.x, y: m.y, prio: 0.85 });
+  }
+  for (const hz of lair.bossHazards || []) {
+    if (hz.kind === 'naval-mine' || hz.kind === 'star-orb' || hz.kind === 'vent-geyser' || hz.kind === 'sun-lance' || hz.kind === 'crystal-prism' || hz.kind === 'homing-torpedo' || hz.kind === 'sun-obelisk' || (hz.kind === 'ore-gate' && !hz.dropping)) {
+      candidates.push({ x: hz.x, y: hz.y, prio: 0.95 });
+    }
+  }
+  for (const st of lair.stalactites || []) {
+    if (st.state === 'hanging') candidates.push({ x: st.x, y: st.y + 1.1, prio: 0.82 });
+  }
+  let bestAng = rawAngle;
+  let bestScore = Infinity;
+  let found = false;
+  for (const c of candidates) {
+    const d = Math.hypot(c.x - ox, c.y - oy);
+    if (d < 1.2 || d > 28) continue;
+    const ang = Math.atan2(c.y - oy, c.x - ox);
+    const diff = Math.abs(Math.atan2(Math.sin(ang - rawAngle), Math.cos(ang - rawAngle)));
+    if (diff <= effCone) {
+      const score = diff / (c.prio || 1);
+      if (score < bestScore) { bestScore = score; bestAng = ang; found = true; }
+    }
+  }
+  if (!found) return rawAngle;
+  const pull = chargeFactor > 0.35 ? 0.95 : 0.86;
+  const delta = Math.atan2(Math.sin(bestAng - rawAngle), Math.cos(bestAng - rawAngle));
+  return rawAngle + delta * pull;
+}

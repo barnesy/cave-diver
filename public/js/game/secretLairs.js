@@ -49,6 +49,17 @@ import {
   BOSS_WEAPON_UPGRADE_ORDER,
   BOSS_WEAPON_UPGRADES,
   SECRET_LAIRS,
+  getSecretLairForLevel,
+  isPointInArena,
+  distPointToSegment,
+  isShelteredByPillar,
+  computeBeamEndPoint,
+  computeBossDifficultyScale,
+  computeEndgameBossModifiers,
+  makeMinionInstance,
+  makePillarCrystals,
+  makeStalactites,
+  computeTouchAimMagnetAngle,
 } from './bossSpecs.js';
 export {
   SPEARGUN_AUTOFIRE_SEC,
@@ -75,95 +86,15 @@ export {
   BOSS_WEAPON_UPGRADE_ORDER,
   BOSS_WEAPON_UPGRADES,
   SECRET_LAIRS,
+  getSecretLairForLevel,
+  isPointInArena,
+  distPointToSegment,
+  isShelteredByPillar,
+  computeBeamEndPoint,
+  computeBossDifficultyScale,
+  computeEndgameBossModifiers,
+  computeTouchAimMagnetAngle,
 };
-
-export function getSecretLairForLevel(levelId) {
-  return (levelId && SECRET_LAIRS[levelId]) || null;
-}
-
-export function isPointInArena(arena, x, y, padM = 0) {
-  if (!arena || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-  const rx = Math.max(4, (arena.rx || 24) + padM);
-  const ry = Math.max(4, (arena.ry || 12) + padM);
-  const dx = (x - arena.cx) / rx;
-  const dy = (y - arena.cy) / ry;
-  return dx * dx + dy * dy <= 1.0;
-}
-
-/**
- * Minimum distance from point (px, py) to segment (ax, ay) -> (bx, by).
- */
-export function distPointToSegment(px, py, ax, ay, bx, by) {
-  const vx = bx - ax;
-  const vy = by - ay;
-  const lenSq = vx * vx + vy * vy;
-  if (lenSq <= 1e-8) return Math.hypot(px - ax, py - ay);
-  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / lenSq));
-  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
-}
-
-/**
- * Exact ray-circle intersection for checking whether a cover pillar shelters a diver from the Kraken's
- * Vortex suction or Sweeping Bioluminescent Beam!
- * Returns the sheltering pillar object, or null if exposed.
- */
-export function isShelteredByPillar(diverX, diverY, bossX, bossY, pillars, padRadius = 0.65) {
-  if (!Array.isArray(pillars) || pillars.length === 0) return null;
-  const dx = bossX - diverX;
-  const dy = bossY - diverY;
-  const totalLen = Math.hypot(dx, dy);
-  if (totalLen <= 0.5) return null;
-  const ux = dx / totalLen;
-  const uy = dy / totalLen;
-  for (let i = 0; i < pillars.length; i++) {
-    const p = pillars[i];
-    const px = p.x - diverX;
-    const py = p.y - diverY;
-    const proj = px * ux + py * uy;
-    // Pillar must strictly lie between diver and boss!
-    if (proj <= 0.1 || proj >= totalLen - 0.5) continue;
-    const perpSq = Math.max(0, px * px + py * py - proj * proj);
-    const effR = (p.radius || 2.0) + padRadius;
-    if (perpSq <= effR * effR) {
-      return p;
-    }
-  }
-  return null;
-}
-
-/**
- * Compute where the Kraken's Sweeping Abyssal Beam terminates against the 3 cover pillars or maxRange.
- */
-export function computeBeamEndPoint(originX, originY, angle, maxRange, pillars, padRadius = 0.2) {
-  const ux = Math.cos(angle);
-  const uy = Math.sin(angle);
-  let bestT = maxRange;
-  let hitPillar = null;
-  if (Array.isArray(pillars)) {
-    for (let i = 0; i < pillars.length; i++) {
-      const p = pillars[i];
-      const fx = originX - p.x;
-      const fy = originY - p.y;
-      const r = (p.radius || 2.0) + padRadius;
-      const b = 2 * (fx * ux + fy * uy);
-      const c = fx * fx + fy * fy - r * r;
-      const disc = b * b - 4 * c;
-      if (disc < 0) continue;
-      const sqrtD = Math.sqrt(disc);
-      const t = (-b - sqrtD) * 0.5;
-      if (t > 0.5 && t < bestT) {
-        bestT = t;
-        hitPillar = p;
-      }
-    }
-  }
-  return {
-    x: originX + ux * bestT,
-    y: originY + uy * bestT,
-    dist: bestT,
-    hitPillar,
-  };
-}
 
 function hasLineOfSight(level, ax, ay, bx, by, pillars = []) {
   const dx = bx - ax;
@@ -184,98 +115,6 @@ function hasLineOfSight(level, ax, ay, bx, by, pillars = []) {
   return true;
 }
 
-/**
- * Tune boss HP, recovery cadence, reinforcements & arena bailout stages to active diver count (1–4).
- * Human divers contribute 1.0 weight; AI wingmen contribute 0.28 weight so bringing AI buddies helps cleanly!
- */
-export function computeBossDifficultyScale(humanDivers = 1, aiWingmen = 0) {
-  const humans = Math.max(1, Math.min(4, Math.round(Number(humanDivers) || 1)));
-  const ai = Math.max(0, Math.min(3, Math.round(Number(aiWingmen) || 0)));
-  const totalDivers = Math.max(1, Math.min(4, humans + ai));
-  const effWeight = Math.max(1, Math.min(4, humans + ai * 0.28));
-  const hpMult = Math.round((1 + (effWeight - 1) * 0.80) * 100) / 100;
-  // Note: attackRateMult speeds up IDLE recovery ONLY — telegraphs stay crisp & fair at every squad size!
-  const attackRateMult = Math.round((1 + (effWeight - 1) * 0.12) * 100) / 100;
-  const damageMult = Math.round((1 + (effWeight - 1) * 0.06) * 100) / 100;
-  const phase2Adds = effWeight >= 2.8 ? 3 : effWeight >= 1.65 ? 2 : 1;
-  const activeStageCount = effWeight >= 3.0 ? 4 : effWeight >= 1.7 ? 3 : 2;
-  return {
-    humans,
-    ai,
-    totalDivers,
-    effWeight,
-    hpMult,
-    attackRateMult,
-    damageMult,
-    phase2Adds,
-    activeStageCount,
-    label: `${totalDivers}-DIVER · ${hpMult.toFixed(2)}×`,
-  };
-}
-
-function makeMinionInstance(spec, hpMult = 1) {
-  const scaledHp = Math.round((spec.hp || 80) * (1.0 + (hpMult - 1) * 0.36));
-  return {
-    id: spec.id,
-    kind: spec.kind,
-    name: spec.name,
-    homeX: spec.x,
-    homeY: spec.y,
-    x: spec.x,
-    y: spec.y,
-    vx: 0,
-    vy: 0,
-    angle: Math.PI,
-    radius: spec.radius || 1.1,
-    hp: scaledHp,
-    maxHp: scaledHp,
-    alive: true,
-    aggro: false,
-    state: 'idle',
-    stateTimer: 0,
-    cooldown: spec.kind === 'swarmer' ? 0.38 : 0.55,
-    hitFlash: 0,
-    wigglePhase: Math.random() * Math.PI * 2,
-    lungeDirX: -1,
-    lungeDirY: 0,
-    dropOrb: spec.dropOrb !== undefined ? Boolean(spec.dropOrb) : true,
-    isBossAdd: Boolean(spec.isBossAdd),
-  };
-}
-
-function makePillarCrystals(pillars = []) {
-  return pillars.map((p) => ({
-    id: p.id,
-    x: p.x,
-    y: p.y,
-    radius: p.radius,
-    charge: 0,
-    maxCharge: RESONANCE_MAX_CHARGE,
-    cooldownSec: 0,
-    dischargeAnimSec: 0,
-    flashSec: 0,
-    arcTargetX: 0,
-    arcTargetY: 0,
-  }));
-}
-
-function makeStalactites(specs = []) {
-  return specs.map((st) => ({
-    id: st.id,
-    x: st.x,
-    homeY: st.y,
-    y: st.y,
-    floorY: st.floorY || st.y + 22,
-    vy: 0,
-    style: st.style || 'limestone',
-    hp: STALACTITE_MAX_HP,
-    maxHp: STALACTITE_MAX_HP,
-    state: 'hanging', // 'hanging' | 'falling' | 'broken'
-    respawnSec: 0,
-    flashSec: 0,
-  }));
-}
-
 function _stepOpenWaterSpears(lair, level, dt) {
   for (let i = (lair?.spears?.length || 0) - 1; i >= 0; i--) {
     const sp = lair.spears[i]; sp.prevX = sp.x; sp.prevY = sp.y; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.life = (sp.life ?? 1.4) - dt;
@@ -287,7 +126,21 @@ function _stepOpenWaterSpears(lair, level, dt) {
 export function createSecretLairState(level, { humanDivers = 1, aiWingmen = 0 } = {}) {
   const spec = getSecretLairForLevel(level?.id);
   if (!spec) return null;
-  const scaling = computeBossDifficultyScale(humanDivers, aiWingmen);
+  const baseScaling = computeBossDifficultyScale(humanDivers, aiWingmen);
+  const endgame = computeEndgameBossModifiers(spec.boss);
+  const scaling = {
+    ...baseScaling,
+    damageMult: Math.round(baseScaling.damageMult * endgame.damageMult * 100) / 100,
+    attackRateMult: Math.round(baseScaling.attackRateMult * endgame.attackRateMult * 100) / 100,
+    phase2Adds: endgame.isFinalBoss ? Math.max(2, baseScaling.phase2Adds + 1) : baseScaling.phase2Adds,
+    endgame,
+    isFinalBoss: endgame.isFinalBoss,
+    label: endgame.isFinalBoss
+      ? (baseScaling.totalDivers > 1 ? `👑 FINAL BOSS · ${baseScaling.totalDivers}-DIVER` : '👑 FINAL BOSS · APEX')
+      : endgame.endgameTier >= 2
+        ? `⚡ APEX TIER V · ${baseScaling.label}`
+        : baseScaling.label,
+  };
   const bossMaxHp = Math.round(spec.boss.baseHp * scaling.hpMult);
   const stages = [
     { ...spec.arena.midStage, used: false, cooldownSec: 0 },
@@ -413,6 +266,13 @@ export function createSecretLairState(level, { humanDivers = 1, aiWingmen = 0 } 
       hp: bossMaxHp,
       maxHp: bossMaxHp,
       phase: 1,
+      maxPhases: endgame.maxPhases,
+      isFinalBoss: endgame.isFinalBoss,
+      endgameTier: endgame.endgameTier,
+      aegisHp: 0,
+      aegisMaxHp: 0,
+      phase4Triggered: false,
+      beamReversed: false,
       active: false,
       defeated: false,
       defeatAnimSec: 0,
@@ -482,7 +342,21 @@ export function createSecretLairState(level, { humanDivers = 1, aiWingmen = 0 } 
  */
 export function rescaleSecretLairForSquad(lair, humanDivers, aiWingmen) {
   if (!lair || !lair.boss || lair.boss.defeated) return;
-  const next = computeBossDifficultyScale(humanDivers, aiWingmen);
+  const baseNext = computeBossDifficultyScale(humanDivers, aiWingmen);
+  const endgame = computeEndgameBossModifiers(lair.spec?.boss);
+  const next = {
+    ...baseNext,
+    damageMult: Math.round(baseNext.damageMult * endgame.damageMult * 100) / 100,
+    attackRateMult: Math.round(baseNext.attackRateMult * endgame.attackRateMult * 100) / 100,
+    phase2Adds: endgame.isFinalBoss ? Math.max(2, baseNext.phase2Adds + 1) : baseNext.phase2Adds,
+    endgame,
+    isFinalBoss: endgame.isFinalBoss,
+    label: endgame.isFinalBoss
+      ? (baseNext.totalDivers > 1 ? `👑 FINAL BOSS · ${baseNext.totalDivers}-DIVER` : '👑 FINAL BOSS · APEX')
+      : endgame.endgameTier >= 2
+        ? `⚡ APEX TIER V · ${baseNext.label}`
+        : baseNext.label,
+  };
   if (next.hpMult === lair.scaling.hpMult && next.totalDivers === lair.scaling.totalDivers) return;
   const prevRatio = lair.boss.maxHp > 0 ? lair.boss.hp / lair.boss.maxHp : 1;
   lair.scaling = next;
@@ -1250,6 +1124,10 @@ function applyDamageToLocalDiver(session, amount, sourceLabel, callbacks, { cont
         b.pinHitsNeeded = 0;
         b.phase2Summoned = false;
         b.phase3Roared = false;
+        b.phase4Triggered = false;
+        b.aegisHp = 0;
+        b.aegisMaxHp = 0;
+        b.beamReversed = false;
         b.x = b.homeX;
         b.y = b.homeY;
         lair.minions = lair.minions.filter((m) => !m.isBossAdd);
@@ -1330,53 +1208,87 @@ export function applyBossDamage(
     lair.sconceLitFrac = 1;
   }
 
-  // Stun bonus applies cleanly once (no 3x double stacking!)
+  // Stun bonus applies cleanly once; Final Boss Hadal Carapace resists non-crit body hits!
   const stunMult = !bypassStunMult && boss.aiState === 'stunned' ? 1.25 : 1.0;
-  const finalDmg = Math.max(1, Math.round(damage * stunMult));
-  boss.hp = Math.max(0, boss.hp - finalDmg);
-  boss.hitFlash = 0.14;
-  if (boss.anim) {
-    boss.anim.jiggleAmp = Math.min(0.24, (boss.anim.jiggleAmp || 0) + (crit ? 0.14 : 0.08));
-    boss.anim.hurtSec = Math.max(boss.anim.hurtSec || 0, crit ? 0.24 : 0.14);
-  }
+  const carapaceMult = boss.isFinalBoss && !crit && boss.aiState !== 'stunned' && (boss.aegisHp || 0) <= 0 ? 0.68 : 1.0;
+  const finalDmg = Math.max(1, Math.round(damage * stunMult * carapaceMult));
   const sx = Number.isFinite(hitX) ? hitX : boss.x;
   const sy = Number.isFinite(hitY) ? hitY : boss.y;
-  addSparkBurst(
-    lair,
-    sx,
-    sy,
-    crit ? '#fde047' : '#38bdf8',
-    crit ? 10 : 5,
-    `${crit ? 'CRIT ' : ''}-${finalDmg}`,
-    crit
-  );
-  if (crit && !fromRemote && session?.diver) {
-    triggerCameraKick(session, sx - session.diver.x, sy - session.diver.y, 0.34, 0.028);
+
+  // Phase IV Final Boss Abyssal Aegis Barrier absorbs hits first until shattered!
+  if ((boss.aegisHp || 0) > 0) {
+    const absorbed = Math.min(boss.aegisHp, finalDmg);
+    boss.aegisHp = Math.max(0, boss.aegisHp - absorbed);
+    const overflow = Math.max(0, finalDmg - absorbed);
+    if (overflow > 0) boss.hp = Math.max(0, boss.hp - overflow);
+    boss.hitFlash = 0.14;
+    addSparkBurst(lair, sx, sy, '#fde047', crit ? 10 : 6, `🛡️ -${absorbed}`, crit);
+    if (boss.aegisHp <= 0) {
+      addShockwave(lair, boss.x, boss.y, 28, '#fde047', 0.95);
+      addSparkBurst(lair, boss.x, boss.y, '#fda4af', 22, '💥 AEGIS SHATTERED!', true);
+      if (session.cameraShake !== undefined) session.cameraShake = Math.max(session.cameraShake || 0, 0.72);
+      _stunBoss(session, lair, 1.35, '💥 AEGIS BREAK!', '#fde047', callbacks);
+    }
+    callbacks.onSpearHit?.({ target: 'boss', damage: finalDmg, crit, x: sx, y: sy });
+  } else {
+    boss.hp = Math.max(0, boss.hp - finalDmg);
+    boss.hitFlash = 0.14;
+    if (boss.anim) {
+      boss.anim.jiggleAmp = Math.min(0.24, (boss.anim.jiggleAmp || 0) + (crit ? 0.14 : 0.08));
+      boss.anim.hurtSec = Math.max(boss.anim.hurtSec || 0, crit ? 0.24 : 0.14);
+    }
+    addSparkBurst(
+      lair,
+      sx,
+      sy,
+      crit ? '#fde047' : '#38bdf8',
+      crit ? 10 : 5,
+      `${crit ? 'CRIT ' : ''}-${finalDmg}`,
+      crit
+    );
+    if (crit && !fromRemote && session?.diver) {
+      triggerCameraKick(session, sx - session.diver.x, sy - session.diver.y, 0.34, 0.028);
+    }
+    callbacks.onSpearHit?.({ target: 'boss', damage: finalDmg, crit, x: sx, y: sy });
   }
-  callbacks.onSpearHit?.({ target: 'boss', damage: finalDmg, crit, x: sx, y: sy });
 
   // Phase transitions — Chromatic Surge + Hitstop + Projectile-Clearing Shockwave!
+  const eg = lair.scaling?.endgame || computeEndgameBossModifiers(lair.spec?.boss);
+  const isFinal = Boolean(boss.isFinalBoss || eg.isFinalBoss);
+  const p2Thresh = isFinal ? 0.72 : 0.66;
+  const p3Thresh = isFinal ? 0.42 : 0.33;
   const hpRatio = boss.maxHp > 0 ? boss.hp / boss.maxHp : 0;
-  if (boss.phase === 1 && hpRatio <= 0.66 && boss.hp > 0) {
+
+  if (boss.phase === 1 && hpRatio <= p2Thresh && boss.hp > 0) {
     boss.phase = 2;
     boss.phaseShiftSec = 0.85;
     boss.aiState = 'vortex';
-    boss.vortexStrength = 6.8;
-    boss.stateTimer = 3.6;
-    boss.stateMaxTimer = 3.6;
+    boss.vortexStrength = isFinal ? 8.8 : 6.8;
+    boss.stateTimer = isFinal ? 3.2 : 3.6;
+    boss.stateMaxTimer = boss.stateTimer;
+    if (isFinal) boss.blackoutAlpha = 0.52;
     lair.enemyProjectiles.length = 0;
     addShockwave(lair, boss.x, boss.y, 26, '#c084fc', 0.85);
-    showTitleBanner(lair, 'PHASE II · ABYSSAL MAELSTROM', 'TAKE COVER BEHIND PILLARS · CHARGE CRYSTALS', '#c084fc', 2.8);
+    showTitleBanner(
+      lair,
+      isFinal ? 'PHASE II · ABYSSAL ECLIPSE' : 'PHASE II · ABYSSAL MAELSTROM',
+      isFinal ? 'ZERO MERCY · PILLAR SHELTER & ROYAL GUARDS' : 'TAKE COVER BEHIND PILLARS · CHARGE CRYSTALS',
+      '#c084fc',
+      2.8
+    );
     if (session.cameraShake !== undefined) session.cameraShake = Math.max(session.cameraShake || 0, 0.72);
     if (session.hitstopSec !== undefined) session.hitstopSec = Math.max(session.hitstopSec || 0, 0.11);
     callbacks.onBossRoar?.(2);
-    spawnHealOrb(lair, boss.x - 9.0, boss.y - 4.0, 28);
-    spawnHealOrb(lair, boss.x - 9.0, boss.y + 4.0, 28);
+    if (!eg.noPhaseHealOrbs) {
+      spawnHealOrb(lair, boss.x - 9.0, boss.y - 4.0, 28);
+      spawnHealOrb(lair, boss.x - 9.0, boss.y + 4.0, 28);
+    }
     if (!fromRemote) {
       const bPad = _pickOpenArenaPad(lair, boss.x, boss.y);
       spawnBatteryCell(lair, bPad.x, bPad.y);
       const uPad = _pickOpenArenaPad(lair, boss.x, boss.y);
       spawnWeaponUpgrade(lair, uPad.x, uPad.y);
+      if (isFinal) spawnBossSignatureHazard(session, lair, boss, session.diver, callbacks);
     }
     if (!boss.phase2Summoned && !fromRemote) {
       boss.phase2Summoned = true;
@@ -1386,12 +1298,12 @@ export function applyBossDamage(
           makeMinionInstance(
             {
               id: `p2-add-${i}-${Math.round(session.simTimeSec || 0)}`,
-              kind: 'swarmer',
-              name: 'Sanctum Swarmer',
+              kind: isFinal ? 'stalker' : 'swarmer',
+              name: isFinal ? 'Abyssal Void Guard' : 'Sanctum Swarmer',
               x: boss.x + Math.cos(ang) * 8.0,
               y: boss.y + Math.sin(ang) * 5.0,
-              hp: 64,
-              radius: 0.98,
+              hp: isFinal ? 145 : 64,
+              radius: isFinal ? 1.28 : 0.98,
               dropOrb: true,
               isBossAdd: true,
             },
@@ -1400,7 +1312,7 @@ export function applyBossDamage(
         );
       }
     }
-  } else if (boss.phase < 3 && hpRatio <= 0.33 && boss.hp > 0) {
+  } else if (boss.phase < 3 && hpRatio <= p3Thresh && boss.hp > 0) {
     boss.phase = 3;
     boss.phaseShiftSec = 0.9;
     boss.phase3Roared = true;
@@ -1410,21 +1322,97 @@ export function applyBossDamage(
       : Math.PI;
     boss.beamSweepDir = Math.random() < 0.5 ? 1 : -1;
     boss.beamAngle = toPlayer - boss.beamSweepDir * 0.85;
-    boss.stateTimer = 1.35;
-    boss.stateMaxTimer = 1.35;
-    boss.blackoutAlpha = 0.42;
+    boss.beamReversed = false;
+    boss.stateTimer = isFinal ? 0.92 : 1.35;
+    boss.stateMaxTimer = boss.stateTimer;
+    boss.blackoutAlpha = isFinal ? 0.68 : 0.42;
     lair.enemyProjectiles.length = 0;
     addShockwave(lair, boss.x, boss.y, 29, '#f43f5e', 0.9);
-    showTitleBanner(lair, `PHASE III · ${boss.name} UNLEASHED`, 'PILLAR COVER BLOCKS THE BEAM · DROP STALACTITES', '#fb7185', 2.8);
+    showTitleBanner(
+      lair,
+      isFinal ? 'PHASE III · SOVEREIGN WRATH' : `PHASE III · ${boss.name} UNLEASHED`,
+      isFinal ? 'PILLAR COVER NOW · ORB TURRETS OVERCLOCKED' : 'PILLAR COVER BLOCKS THE BEAM · DROP STALACTITES',
+      '#fb7185',
+      2.8
+    );
     if (session.cameraShake !== undefined) session.cameraShake = Math.max(session.cameraShake || 0, 0.82);
     if (session.hitstopSec !== undefined) session.hitstopSec = Math.max(session.hitstopSec || 0, 0.12);
-    spawnHealOrb(lair, lair.spec.arena.cx - 4, lair.spec.arena.cy - 6.0, 32);
-    spawnHealOrb(lair, lair.spec.arena.cx - 4, lair.spec.arena.cy + 6.0, 32);
+    if (!eg.noPhaseHealOrbs) {
+      spawnHealOrb(lair, lair.spec.arena.cx - 4, lair.spec.arena.cy - 6.0, 32);
+      spawnHealOrb(lair, lair.spec.arena.cx - 4, lair.spec.arena.cy + 6.0, 32);
+    }
     if (!fromRemote) {
       const bPad = _pickOpenArenaPad(lair, boss.x, boss.y);
       spawnBatteryCell(lair, bPad.x, bPad.y);
       const uPad = _pickOpenArenaPad(lair, boss.x, boss.y);
       spawnWeaponUpgrade(lair, uPad.x, uPad.y);
+      if (isFinal) spawnBossSignatureHazard(session, lair, boss, session.diver, callbacks);
+    }
+    callbacks.onBossRoar?.(3);
+  } else if (isFinal && boss.phase < 4 && !boss.phase4Triggered && hpRatio <= 0.18 && boss.hp > 0) {
+    // PHASE IV FINAL DESPERATION: HADAL APOCALYPSE (3,000 HP Abyssal Aegis + Double-Sweep Beam + 12-Bolt Nova!)
+    boss.phase = 4;
+    boss.phase4Triggered = true;
+    boss.phaseShiftSec = 1.05;
+    boss.aegisMaxHp = Math.round(3000 * (lair.scaling?.hpMult || 1));
+    boss.aegisHp = boss.aegisMaxHp;
+    boss.blackoutAlpha = 0.78;
+    boss.aiState = 'beam_windup';
+    const toPlayer = session.diver
+      ? Math.atan2(session.diver.y - boss.y, session.diver.x - boss.x)
+      : Math.PI;
+    boss.beamSweepDir = Math.random() < 0.5 ? 1 : -1;
+    boss.beamAngle = toPlayer - boss.beamSweepDir * 0.92;
+    boss.beamReversed = false;
+    boss.stateTimer = 0.86;
+    boss.stateMaxTimer = 0.86;
+    lair.enemyProjectiles.length = 0;
+    addShockwave(lair, boss.x, boss.y, 34, '#fde047', 1.1);
+    addShockwave(lair, boss.x, boss.y, 26, '#f43f5e', 0.95);
+    showTitleBanner(
+      lair,
+      'PHASE IV · HADAL APOCALYPSE',
+      'SHATTER THE ABYSSAL AEGIS · SURVIVE THE DOUBLE BEAM',
+      '#fde047',
+      3.4
+    );
+    if (session.cameraShake !== undefined) session.cameraShake = Math.max(session.cameraShake || 0, 0.95);
+    if (session.hitstopSec !== undefined) session.hitstopSec = Math.max(session.hitstopSec || 0, 0.14);
+    if (!fromRemote) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        lair.enemyProjectiles.push({
+          x: boss.x + Math.cos(a) * (boss.radius * 0.85),
+          y: boss.y + Math.sin(a) * (boss.radius * 0.85),
+          vx: Math.cos(a) * 14.4,
+          vy: Math.sin(a) * 14.4,
+          radius: 0.62,
+          damage: 16 * lair.scaling.damageMult,
+          life: 3.4,
+          color: k % 2 === 0 ? '#fde047' : '#f43f5e',
+          kind: 'prism',
+        });
+      }
+      spawnBossSignatureHazard(session, lair, boss, session.diver, callbacks);
+      for (let i = 0; i < 2; i++) {
+        const ang = Math.PI * (0.65 + i * 0.7);
+        lair.minions.push(
+          makeMinionInstance(
+            {
+              id: `p4-guard-${i}-${Math.round(session.simTimeSec || 0)}`,
+              kind: 'stalker',
+              name: 'Empress Apocalypse Guard',
+              x: boss.x + Math.cos(ang) * 8.5,
+              y: boss.y + Math.sin(ang) * 5.2,
+              hp: 185,
+              radius: 1.35,
+              dropOrb: true,
+              isBossAdd: true,
+            },
+            lair.scaling.hpMult
+          )
+        );
+      }
     }
     callbacks.onBossRoar?.(3);
   }
@@ -2419,13 +2407,15 @@ export function stepSecretLairEncounter(session, dt, { peers = [], isAuthority =
       hz.y = cy + Math.sin(hz.orbitAngle) * (hz.orbitRy || 6.4);
       hz.fireCd = (hz.fireCd ?? 1.45) - dt;
       if (isAuthority && hz.fireCd <= 0 && diveState?.alive && !boss.defeated) {
-        hz.fireCd = boss.phase >= 3 ? 1.55 : 1.95;
+        const isFinalOrb = Boolean(boss.isFinalBoss);
+        hz.fireCd = isFinalOrb ? (boss.phase >= 3 ? 0.92 : 1.25) : (boss.phase >= 3 ? 1.55 : 1.95);
+        const orbSpd = isFinalOrb ? 14.5 : 11.2;
         const aim = Math.atan2(diver.y - hz.y, diver.x - hz.x);
         lair.enemyProjectiles.push({
           x: hz.x + Math.cos(aim) * 1.1,
           y: hz.y + Math.sin(aim) * 1.1,
-          vx: Math.cos(aim) * 11.2,
-          vy: Math.sin(aim) * 11.2,
+          vx: Math.cos(aim) * orbSpd,
+          vy: Math.sin(aim) * orbSpd,
           radius: 0.54,
           damage: 14 * lair.scaling.damageMult,
           life: 3.1,
@@ -2857,7 +2847,8 @@ export function stepSecretLairEncounter(session, dt, { peers = [], isAuthority =
         const dx = boss.lungeDestX - boss.x;
         const dy = boss.lungeDestY - boss.y;
         const d = Math.hypot(dx, dy);
-        const spd = 23.0;
+        const eg = lair.scaling?.endgame || computeEndgameBossModifiers(lair.spec?.boss);
+        const spd = eg.lungeSpeed || 23.0;
         if (d > 0.6) {
           boss.x += (dx / d) * Math.min(d, spd * dt);
           boss.y += (dy / d) * Math.min(d, spd * dt);
@@ -2872,12 +2863,12 @@ export function stepSecretLairEncounter(session, dt, { peers = [], isAuthority =
           }
         }
         if (crashedPillar) {
-          // Bounce slightly off pillar and self-stun for 3.5s!
+          // Bounce slightly off pillar and self-stun (shorter stun window on Final Boss!)
           const ba = Math.atan2(boss.y - crashedPillar.y, boss.x - crashedPillar.x);
           boss.x = crashedPillar.x + Math.cos(ba) * (boss.radius * 0.85 + crashedPillar.radius + 0.4);
           boss.y = crashedPillar.y + Math.sin(ba) * (boss.radius * 0.85 + crashedPillar.radius + 0.4);
           lair.pillarCrashes = (lair.pillarCrashes || 0) + 1;
-          _stunBoss(session, lair, 3.5, '💥 PILLAR CRASH! 2× DMG', '#fde047', callbacks);
+          _stunBoss(session, lair, Math.max(1.6, 3.5 * (eg.stunMult || 1)), '💥 PILLAR CRASH! 2× DMG', '#fde047', callbacks);
           applyBossDamage(session, 200, { crit: true, hitX: crashedPillar.x, hitY: crashedPillar.y, bypassStunMult: true }, callbacks);
           const pad = _pickOpenArenaPad(lair, boss.x, boss.y);
           if ((lair.weaponUpgrades || []).filter((u) => u.inArena).length < 2) {
@@ -2909,10 +2900,17 @@ export function stepSecretLairEncounter(session, dt, { peers = [], isAuthority =
       }
     }
 
-    // 7c. Sweeping Bioluminescent Abyssal Beam (Phase 2 & 3 — physically occluded by the 3 cover pillars!)
+    // 7c. Sweeping Bioluminescent Abyssal Beam (Phase 2+, or Phase 1+ on Final Boss — physically occluded by cover pillars!)
     if (boss.aiState === 'beam_windup' || boss.aiState === 'beam_sweep') {
       if (boss.aiState === 'beam_sweep') {
-        const sweepSpeed = boss.phase === 3 ? 0.92 : 0.78;
+        const egBeam = lair.scaling?.endgame || computeEndgameBossModifiers(lair.spec?.boss);
+        const sweepSpeed = (boss.phase >= 4 ? 1.18 : boss.phase === 3 ? 0.92 : 0.78) + (egBeam.beamSpeedBonus || 0);
+        // Phase IV Final Boss Double-Sweep: beam reverses halfway through for a lethal return pass!
+        if (boss.isFinalBoss && boss.phase >= 4 && !boss.beamReversed && boss.stateTimer <= (boss.stateMaxTimer || 2.5) * 0.5) {
+          boss.beamReversed = true;
+          boss.beamSweepDir = -(boss.beamSweepDir || 1);
+          addShockwave(lair, boss.x, boss.y, 16, '#fde047', 0.45);
+        }
         boss.beamAngle += boss.beamSweepDir * sweepSpeed * dt;
         boss.angle = boss.beamAngle;
       } else {
@@ -2987,41 +2985,45 @@ export function stepSecretLairEncounter(session, dt, { peers = [], isAuthority =
         boss.vortexStrength = 0;
         boss.twinSlam = false;
         if (boss.stateTimer <= 0 && arenaTargets.length > 0) {
+          const egAi = lair.scaling?.endgame || computeEndgameBossModifiers(lair.spec?.boss);
+          const wuMult = egAi.windupMult || 1.0;
           boss.attackSeq += 1;
           if (boss.attackSeq % 2 === 0 && lair.spec.arena.bossAnchors?.length) {
             boss.anchorIdx = (boss.anchorIdx + 1) % lair.spec.arena.bossAnchors.length;
           }
-          const patternLen = boss.phase === 3 ? 6 : boss.phase === 2 ? 5 : 3;
+          const patternLen = boss.phase >= 3 ? 6 : (boss.phase === 2 || boss.isFinalBoss) ? 5 : 3;
           const roll = boss.attackSeq % patternLen;
 
           if (roll === 0) {
             boss.aiState = 'slam_windup';
             boss.slamTargetAngle = Math.atan2(primaryTarget.y - boss.y, primaryTarget.x - boss.x);
-            boss.twinSlam = boss.phase === 3;
-            boss.stateTimer = boss.phase === 3 ? 1.05 : 1.18;
+            boss.twinSlam = boss.phase >= 3 || (boss.isFinalBoss && boss.phase >= 2);
+            boss.stateTimer = (boss.phase >= 3 ? 1.05 : 1.18) * wuMult;
             boss.stateMaxTimer = boss.stateTimer;
           } else if (roll === 1) {
             boss.aiState = 'ink_barrage';
             boss.inkAimAngle = Math.atan2(primaryTarget.y - boss.y, primaryTarget.x - boss.x);
-            boss.stateTimer = 0.85;
-            boss.stateMaxTimer = 0.85;
-            if (boss.kind !== 'cave-kraken' && (lair.bossHazards || []).length < 3) {
+            boss.stateTimer = 0.85 * wuMult;
+            boss.stateMaxTimer = boss.stateTimer;
+            const maxHz = egAi.maxStarOrbs || 3;
+            if (boss.kind !== 'cave-kraken' && (lair.bossHazards || []).length < maxHz) {
               spawnBossSignatureHazard(session, lair, boss, primaryTarget, callbacks);
             }
-          } else if (roll === 2 && boss.phase >= 2) {
-            // Signature Pillar-Occluded Sweeping Abyssal Beam!
+          } else if (roll === 2 && (boss.phase >= 2 || boss.isFinalBoss)) {
+            // Signature Pillar-Occluded Sweeping Abyssal Beam! (Available from Phase 1 on Final Boss!)
             const toP = Math.atan2(primaryTarget.y - boss.y, primaryTarget.x - boss.x);
             boss.beamSweepDir = boss.attackSeq % 2 === 0 ? 1 : -1;
             boss.beamAngle = toP - boss.beamSweepDir * 0.85;
+            boss.beamReversed = false;
             boss.aiState = 'beam_windup';
-            boss.stateTimer = 1.25;
-            boss.stateMaxTimer = 1.25;
+            boss.stateTimer = 1.25 * wuMult;
+            boss.stateMaxTimer = boss.stateTimer;
             callbacks.onBossBeam?.('windup');
-          } else if (roll === 3 && boss.phase >= 2) {
+          } else if (roll === 3 && (boss.phase >= 2 || boss.isFinalBoss)) {
             boss.aiState = 'vortex';
-            boss.vortexStrength = 5.8 + boss.phase * 1.1;
-            boss.stateTimer = 3.5;
-            boss.stateMaxTimer = 3.5;
+            boss.vortexStrength = (boss.isFinalBoss ? 6.8 : 5.8) + boss.phase * 1.15;
+            boss.stateTimer = boss.isFinalBoss ? 3.1 : 3.5;
+            boss.stateMaxTimer = boss.stateTimer;
             callbacks.onBossRoar?.(2);
           } else if (roll === 4 || (roll === 2 && boss.phase === 1)) {
             // Dynamic Kraken Lunge aimed toward the player (enables Matador Pillar-Bait!)
@@ -3032,14 +3034,14 @@ export function stepSecretLairEncounter(session, dt, { peers = [], isAuthority =
             boss.lungeDestX = Math.max(ar.cx - ar.rx + 7, Math.min(ar.cx + ar.rx - 7, rawX));
             boss.lungeDestY = Math.max(ar.cy - ar.ry + 5, Math.min(ar.cy + ar.ry - 5, rawY));
             boss.aiState = 'lunge_windup';
-            boss.stateTimer = 1.05;
-            boss.stateMaxTimer = 1.05;
+            boss.stateTimer = 1.05 * wuMult;
+            boss.stateMaxTimer = boss.stateTimer;
           } else {
-            // Phase 3 Directional Telegraphed Tentacle Grab (dodgeable cone!)
+            // Phase 3+ Directional Telegraphed Tentacle Grab (dodgeable cone!)
             boss.aiState = 'grab_windup';
             boss.slamTargetAngle = Math.atan2(primaryTarget.y - boss.y, primaryTarget.x - boss.x);
-            boss.stateTimer = 1.12;
-            boss.stateMaxTimer = 1.12;
+            boss.stateTimer = 1.12 * wuMult;
+            boss.stateMaxTimer = boss.stateTimer;
           }
         }
       } else if (boss.aiState === 'lunge_windup') {
@@ -3105,11 +3107,15 @@ export function stepSecretLairEncounter(session, dt, { peers = [], isAuthority =
         }
       } else if (boss.aiState === 'ink_barrage') {
         if (boss.stateTimer <= 0) {
-          const count = boss.phase === 1 ? 3 : boss.phase === 2 ? 5 : 7;
+          const egProj = lair.scaling?.endgame || computeEndgameBossModifiers(lair.spec?.boss);
+          const count = boss.isFinalBoss
+            ? (boss.phase >= 4 ? 11 : boss.phase === 3 ? 9 : boss.phase === 2 ? 7 : 5)
+            : (boss.phase === 1 ? 3 : boss.phase === 2 ? 5 : 7);
           const baseAng = Number.isFinite(boss.inkAimAngle)
             ? boss.inkAimAngle
             : Math.atan2(primaryTarget.y - boss.y, primaryTarget.x - boss.x);
-          const spread = boss.phase === 3 ? 0.23 : 0.27;
+          const spread = boss.phase >= 4 ? 0.18 : boss.phase === 3 ? 0.23 : 0.27;
+          const boltSpd = 9.8 + boss.phase * 1.15 + (egProj.projSpeedBonus || 0);
           const projKind = (boss.kind === 'iron-leviathan' || boss.kind === 'thermal-nautilus' || boss.kind === 'drill-wyrm' || boss.kind === 'spectral-dreadnought')
             ? 'slag'
             : (boss.kind === 'frost-crab' || boss.kind === 'frost-wyrm' || boss.kind === 'phantom-uboat' || boss.kind === 'loch-ness' || boss.kind === 'great-white' || boss.kind === 'orca-whale' || boss.kind === 'grumpy-turtle')
@@ -3129,8 +3135,8 @@ export function stepSecretLairEncounter(session, dt, { peers = [], isAuthority =
             lair.enemyProjectiles.push({
               x: boss.x + Math.cos(a) * (boss.radius * 0.8),
               y: boss.y + Math.sin(a) * (boss.radius * 0.8),
-              vx: Math.cos(a) * (9.8 + boss.phase * 1.15),
-              vy: Math.sin(a) * (9.8 + boss.phase * 1.15),
+              vx: Math.cos(a) * boltSpd,
+              vy: Math.sin(a) * boltSpd,
               radius: 0.62,
               damage: 16 * lair.scaling.damageMult,
               life: 3.4,
@@ -3139,15 +3145,32 @@ export function stepSecretLairEncounter(session, dt, { peers = [], isAuthority =
             });
           }
           boss.aiState = 'idle';
-          boss.stateTimer = boss.phase === 3 ? 0.95 : 1.35;
+          boss.stateTimer = boss.phase >= 4 ? 0.55 : boss.phase === 3 ? 0.95 : 1.35;
           boss.stateMaxTimer = boss.stateTimer;
         }
       } else if (boss.aiState === 'vortex') {
         if (boss.stateTimer <= 0) {
+          if (boss.isFinalBoss && boss.phase >= 3) {
+            // Final Boss Vortex finishes with a punishing 8-bolt radial prism ring!
+            for (let k = 0; k < 8; k++) {
+              const a = (k / 8) * Math.PI * 2 + (boss.attackSeq || 0) * 0.35;
+              lair.enemyProjectiles.push({
+                x: boss.x + Math.cos(a) * (boss.radius * 0.8),
+                y: boss.y + Math.sin(a) * (boss.radius * 0.8),
+                vx: Math.cos(a) * 13.4,
+                vy: Math.sin(a) * 13.4,
+                radius: 0.6,
+                damage: 15 * lair.scaling.damageMult,
+                life: 3.2,
+                color: '#fde047',
+                kind: 'prism',
+              });
+            }
+          }
           boss.vortexStrength = 0;
           boss.aiState = 'idle';
-          boss.stateTimer = 1.15;
-          boss.stateMaxTimer = 1.15;
+          boss.stateTimer = boss.phase >= 4 ? 0.62 : 1.15;
+          boss.stateMaxTimer = boss.stateTimer;
         }
       } else if (boss.aiState === 'grab_windup') {
         if (boss.stateTimer <= 0) {
@@ -3646,8 +3669,9 @@ export function spawnBossSignatureHazard(session, lair, boss, primaryTarget = nu
   }
 
   if (boss.kind === 'abyssal-empress') {
+    const maxOrbs = boss.isFinalBoss ? 4 : 3;
     const existingOrbs = lair.bossHazards.filter((h) => h.kind === 'star-orb').length;
-    const toSpawn = Math.min(boss.phase >= 3 ? 2 : 1, 3 - existingOrbs);
+    const toSpawn = Math.min(boss.phase >= 2 ? 2 : 1, maxOrbs - existingOrbs);
     let lastOrb = null;
     for (let k = 0; k < toSpawn; k++) {
       const startAng = Math.random() * Math.PI * 2 + k * Math.PI;
@@ -3998,62 +4022,6 @@ export function spawnBossSignatureHazard(session, lair, boss, primaryTarget = nu
     return lastOrb;
   }
   return null;
-}
-
-/**
- * Gentle Touch & Gamepad Right-Stick Aim Magnetism (~8.5°–11° soft lock cone onto nearest boss weakpoint,
- * Resonance Crystal pillar, minion, mine, orb, or stalactite, with smooth charged-shot pull) (v192 / v264).
- */
-export function computeTouchAimMagnetAngle(session, rawAngle, maxConeRad = 0.15, { chargeFactor = 0 } = {}) {
-  const lair = session?.secretLair;
-  const diver = session?.diver;
-  if (!lair?.combatMode || !diver || !Number.isFinite(rawAngle)) return rawAngle;
-  const ox = diver.x;
-  const oy = diver.y;
-  const effCone = maxConeRad + Math.max(0, Math.min(1, chargeFactor)) * 0.045;
-  const candidates = [];
-  if (lair.boss?.active && !lair.boss.defeated) {
-    const b = lair.boss;
-    candidates.push({ x: b.x + Math.cos(b.weakAngle) * (b.radius * 1.05), y: b.y + Math.sin(b.weakAngle) * (b.radius * 1.05), prio: 1.05 });
-    candidates.push({ x: b.x, y: b.y, prio: 0.9 });
-  }
-  for (const p of lair.pillars || []) {
-    if ((p.cooldownSec || 0) <= 0.05) {
-      candidates.push({ x: p.x, y: p.y, prio: 0.92 });
-    }
-  }
-  for (const m of lair.minions || []) {
-    if (m.alive) candidates.push({ x: m.x, y: m.y, prio: 0.85 });
-  }
-  for (const hz of lair.bossHazards || []) {
-    if (hz.kind === 'naval-mine' || hz.kind === 'star-orb' || hz.kind === 'vent-geyser' || hz.kind === 'sun-lance' || hz.kind === 'crystal-prism' || hz.kind === 'homing-torpedo' || hz.kind === 'sun-obelisk' || (hz.kind === 'ore-gate' && !hz.dropping)) {
-      candidates.push({ x: hz.x, y: hz.y, prio: 0.95 });
-    }
-  }
-  for (const st of lair.stalactites || []) {
-    if (st.state === 'hanging') candidates.push({ x: st.x, y: st.y + 1.1, prio: 0.82 });
-  }
-  let bestAng = rawAngle;
-  let bestScore = Infinity;
-  let found = false;
-  for (const c of candidates) {
-    const d = Math.hypot(c.x - ox, c.y - oy);
-    if (d < 1.2 || d > 28) continue;
-    const ang = Math.atan2(c.y - oy, c.x - ox);
-    const diff = Math.abs(Math.atan2(Math.sin(ang - rawAngle), Math.cos(ang - rawAngle)));
-    if (diff <= effCone) {
-      const score = diff / (c.prio || 1);
-      if (score < bestScore) {
-        bestScore = score;
-        bestAng = ang;
-        found = true;
-      }
-    }
-  }
-  if (!found) return rawAngle;
-  const pull = chargeFactor > 0.35 ? 0.95 : 0.86;
-  const delta = Math.atan2(Math.sin(bestAng - rawAngle), Math.cos(bestAng - rawAngle));
-  return rawAngle + delta * pull;
 }
 
 export function applyRemoteBossEvent(session, msg, callbacks = {}) {

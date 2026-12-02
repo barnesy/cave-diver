@@ -17301,3 +17301,70 @@ test('v347 Level unlock progression feedback & crisp low-radius top notification
   assert.ok(!/\.game-toast[^{]*\{[^}]*border-radius:\s*999px/s.test(css), '.game-toast must not use 999px pill border-radius');
   assert.ok(css.includes('.rrs-unlock-banner'), 'CSS must style the debrief unlock banner');
 });
+
+test('v348 Endgame Boss Escalation (L28-L35) & 4-Phase Nightmare Final Boss (L37 Abyssal Empress)', async () => {
+  const {
+    createSecretLairState,
+    applyBossDamage,
+    computeEndgameBossModifiers,
+  } = await import('../public/js/game/secretLairs.js');
+
+  const l28 = LEVELS.find((l) => l.id === 'silfra-katla-aurora-abyss');
+  const l29 = LEVELS.find((l) => l.id === 'strytan-hydrothermal-chimneys');
+  const l35 = LEVELS.find((l) => l.id === 'lagoa-misteriosa-abyss');
+  const l37 = LEVELS.find((l) => l.id === 'krubera-voronya-sump');
+
+  const lair28 = createSecretLairState(l28);
+  const lair29 = createSecretLairState(l29);
+  const lair35 = createSecretLairState(l35);
+  const lair37 = createSecretLairState(l37);
+
+  // 1. Monotonic endgame HP & damage staircase culminating in L37 Final Boss
+  assert.ok(lair28.boss.maxHp < lair29.boss.maxHp && lair29.boss.maxHp < lair35.boss.maxHp && lair35.boss.maxHp < lair37.boss.maxHp);
+  assert.ok(lair37.boss.maxHp >= 11000, `Final Boss must have >= 11,000 base HP, got ${lair37.boss.maxHp}`);
+  assert.equal(lair37.boss.isFinalBoss, true);
+  assert.equal(lair37.boss.maxPhases, 4);
+  assert.ok(lair37.scaling.damageMult >= 1.55 && lair37.scaling.attackRateMult >= 1.5);
+  assert.equal(computeEndgameBossModifiers(lair37.spec.boss).noPhaseHealOrbs, true);
+
+  // 2. Drive L37 Abyssal Empress through all 4 phases (zero free phase heal orbs + Phase IV Abyssal Aegis!)
+  const s37 = createDiveSession(l37, { diverName: 'Apex', difficulty: 'standard', autoRegulateGas: true, alwaysHarpoon: true, siteIndex: 36 });
+  s37.secretLair.combatMode = true;
+  s37.secretLair.boss.active = true;
+  s37.secretLair.boss.aiState = 'idle';
+  s37.diver.x = 344;
+  s37.diver.y = 184;
+
+  // Verify Hadal Carapace reduces non-crit body hits to 68% while weakpoint crits deal full damage
+  const hpStart = s37.secretLair.boss.hp;
+  applyBossDamage(s37, 100, { crit: false });
+  assert.equal(hpStart - s37.secretLair.boss.hp, 68, 'Final Boss Hadal Carapace must attenuate non-crit body shots to 68%');
+
+  // Phase 1 -> 2 (<= 72% HP): zero free heal orbs, blackout shroud, elite stalker adds
+  applyBossDamage(s37, Math.ceil(s37.secretLair.boss.maxHp * 0.30), { crit: true });
+  assert.equal(s37.secretLair.boss.phase, 2);
+  assert.equal(s37.secretLair.healOrbs.length, 0, 'Final Boss must drop zero free heal orbs on Phase 2');
+  assert.ok(s37.secretLair.boss.blackoutAlpha >= 0.5);
+
+  // Phase 2 -> 3 (<= 42% HP): zero free heal orbs, deeper blackout
+  applyBossDamage(s37, Math.ceil(s37.secretLair.boss.maxHp * 0.32), { crit: true });
+  assert.equal(s37.secretLair.boss.phase, 3);
+  assert.equal(s37.secretLair.healOrbs.length, 0, 'Final Boss must drop zero free heal orbs on Phase 3');
+
+  // Phase 3 -> 4 (<= 18% HP): HADAL APOCALYPSE triggers 3,000 HP Abyssal Aegis Barrier + 12-bolt nova!
+  applyBossDamage(s37, Math.ceil(s37.secretLair.boss.maxHp * 0.25), { crit: true });
+  assert.equal(s37.secretLair.boss.phase, 4, 'Final Boss must enter Phase 4 at <= 18% HP');
+  assert.ok(s37.secretLair.boss.aegisHp >= 2800, `Phase 4 must raise >= 2,800 HP Aegis, got ${s37.secretLair.boss.aegisHp}`);
+  assert.ok(s37.secretLair.enemyProjectiles.length >= 12, 'Phase 4 transition must fire 12-bolt radial nova');
+
+  // Damage hits Aegis first before draining remaining boss HP
+  const hpBeforeAegisHit = s37.secretLair.boss.hp;
+  applyBossDamage(s37, 800, { crit: true });
+  assert.equal(s37.secretLair.boss.hp, hpBeforeAegisHit, 'Boss HP must be protected while Aegis holds');
+  assert.ok(s37.secretLair.boss.aegisHp < s37.secretLair.boss.aegisMaxHp);
+
+  // Shattering Aegis opens boss to final killing blow
+  applyBossDamage(s37, s37.secretLair.boss.aegisHp + 50, { crit: true });
+  assert.equal(s37.secretLair.boss.aegisHp, 0);
+  assert.ok(s37.secretLair.boss.hp < hpBeforeAegisHit);
+});
