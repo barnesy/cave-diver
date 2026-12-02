@@ -103,3 +103,34 @@ export function steerHeldHarpoons(session, dt, torchAim, holdRedirectActive) {
   }
   return steered;
 }
+
+/**
+ * Sample compact hydrodynamic wake trail points & launch cavitation age for active harpoons (v342).
+ * Keeps spear rendering fluid for both straight shots and stick-redirected curved arcs.
+ */
+export function recordHarpoonTrails(session, dt) {
+  const spears = session?.secretLair?.spears;
+  if (!Array.isArray(spears) || spears.length === 0) return 0;
+  const stepDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
+  let updated = 0;
+  for (let i = 0; i < spears.length; i++) {
+    const sp = spears[i];
+    if (!sp || !Number.isFinite(sp.x) || !Number.isFinite(sp.y)) continue;
+    if (!Number.isFinite(sp._muzzleAge)) {
+      sp._muzzleAge = 0;
+      sp._launchAngle = Number.isFinite(sp.angle) ? sp.angle : Math.atan2(sp.vy || 0, sp.vx || 0);
+    } else {
+      sp._muzzleAge += stepDt;
+    }
+    if (!Array.isArray(sp._trail)) {
+      sp._trail = [{ x: Number.isFinite(sp.originX) ? sp.originX : sp.x, y: Number.isFinite(sp.originY) ? sp.originY : sp.y }];
+    }
+    const last = sp._trail[sp._trail.length - 1];
+    if (!last || Math.hypot(sp.x - last.x, sp.y - last.y) >= 0.42) {
+      sp._trail.push({ x: sp.x, y: sp.y });
+      if (sp._trail.length > 10) sp._trail.shift();
+    }
+    updated++;
+  }
+  return updated;
+}

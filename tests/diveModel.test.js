@@ -17000,3 +17000,88 @@ test('v341 Purposeful Field Interactives: Supply Beacon (+Air/DPV/Scan), Intel C
   assert.ok(texts.some((t) => t.includes('SUPPLY BEACON')), 'Crafted Supply Beacon must draw clear proximity caption');
   assert.ok(texts.some((t) => t.includes('HYDRO-PROBE') && t.includes('+20% HARPOON')), 'Crafted Intel Core must surface +20% HARPOON benefit');
 });
+
+test('v342 World-Label De-Overlap, Active Dive Buffs Micro-Strip & Tactile Harpoon Redirect Trails', async () => {
+  const fs = await import('node:fs');
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { createDiveSession, stepDiveSession, toggleHarpoonMode } = await import('../public/js/game/diveSession.js');
+  const { fireSpeargun } = await import('../public/js/game/secretLairs.js');
+  const { recordHarpoonTrails } = await import('../public/js/game/harpoonAim.js');
+  const {
+    placeNonOverlappingLabel,
+    collectActiveDiveBuffs,
+    drawActiveDiveBuffsStrip,
+    drawHarpoonRedirectTrails,
+  } = await import('../public/js/game/renderers/hudPolishOverlay.js');
+
+  // 1. Screen-space world-label de-overlapper guarantees zero overlapping pills
+  const rects = [];
+  const p1 = placeNonOverlappingLabel(rects, { cx: 400, cy: 300, w: 140, h: 18, pad: 5 });
+  const p2 = placeNonOverlappingLabel(rects, { cx: 405, cy: 302, w: 150, h: 18, pad: 5 });
+  const p3 = placeNonOverlappingLabel(rects, { cx: 398, cy: 298, w: 130, h: 18, pad: 5 });
+  assert.equal(p1.nudged, false);
+  assert.equal(p2.nudged, true, 'Second colliding label must nudge cleanly clear of first');
+  assert.equal(p3.nudged, true, 'Third colliding label must nudge cleanly clear of first two');
+  for (let i = 0; i < rects.length; i++) {
+    for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i];
+      const b = rects[j];
+      const sep = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+      assert.equal(sep, true, `Placed label rects ${i} and ${j} must never overlap`);
+    }
+  }
+
+  // 2. Active Dive Buffs Micro-Strip: zero noise when idle, surfaces active buffs cleanly
+  assert.equal(collectActiveDiveBuffs({}).length, 0, 'Idle dive must show zero buff chips');
+  const activeBuffs = collectActiveDiveBuffs({
+    hazards: { activeBuffs: { intelBuffActive: true, shadowGlideActive: true, steadyLungsSec: 9.2, wireGuideActive: true } },
+    duoSynergy: { synced: true, focusActive: true },
+  });
+  assert.equal(activeBuffs.length, 5);
+  assert.ok(activeBuffs.some((b) => b.label.includes('INTEL')));
+  assert.ok(activeBuffs.some((b) => b.label.includes('SHADOW GLIDE')));
+  assert.ok(activeBuffs.some((b) => b.label.includes('STEADY LUNGS 10s')));
+  assert.ok(activeBuffs.some((b) => b.label.includes('DUO FOCUS')));
+  assert.ok(activeBuffs.some((b) => b.label.includes('WIRE-GUIDE')));
+
+  // 3. Tactile Harpoon Redirect Trails record curved wake points & muzzle cavitation age
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', autoRegulateGas: true, alwaysHarpoon: true });
+  toggleHarpoonMode(sess, true);
+  sess.intelBuffActive = true;
+  sess.steadyLungsTimer = 11.4;
+  const shot = fireSpeargun(sess, { aimAngle: 0, isTap: true, isLocal: true });
+  assert.equal(shot.ok, true);
+  const sp = sess.secretLair.spears[sess.secretLair.spears.length - 1];
+  for (let i = 0; i < 6; i++) {
+    stepDiveSession(sess, { x: 0, y: 0 }, 0.04, {
+      torchAim: { active: true, angle: 0.75 },
+      harpoonHoldRedirect: true,
+    });
+  }
+  assert.ok(Array.isArray(sp._trail) && sp._trail.length >= 3, `Redirected harpoon must record smooth wake trail (len=${sp._trail?.length})`);
+  assert.ok(Number.isFinite(sp._muzzleAge) && sp._muzzleAge > 0, 'Harpoon must track cavitation launch ring age');
+  assert.equal(sess.hazards.activeBuffs.intelBuffActive, true);
+  assert.equal(sess.hazards.activeBuffs.wireGuideActive, true);
+  assert.ok(recordHarpoonTrails(sess, 0.016) >= 1);
+
+  // 4. Smoke-test canvas draw routines & enforce file line-count guardrails
+  let strokes = 0;
+  const labelsDrawn = [];
+  const mockCtx = new Proxy(
+    {
+      measureText: (t) => ({ width: String(t || '').length * 6.5 }),
+      stroke: () => { strokes++; },
+      fillText: (t) => labelsDrawn.push(String(t)),
+    },
+    { get: (t, p) => (p in t ? t[p] : () => {}), set: (t, p, v) => ((t[p] = v), true) }
+  );
+  drawActiveDiveBuffsStrip(mockCtx, activeBuffs, 1280, 720, 4.0);
+  drawHarpoonRedirectTrails(mockCtx, sess.secretLair, (x) => 400 + x * 24, (y) => 200 + y * 24, 24, 4.0);
+  assert.ok(labelsDrawn.some((t) => t.includes('INTEL')), 'Buffs strip must draw INTEL chip');
+  assert.ok(strokes >= 3, 'Harpoon trail pass must draw wire-guide arc & cavitation shock-ring');
+
+  const rendererLines = fs.readFileSync(new URL('../public/js/game/renderer.js', import.meta.url), 'utf8').split('\n').length;
+  const mainLines = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8').split('\n').length;
+  assert.ok(rendererLines < 4000, `renderer.js must stay < 4000 lines (got ${rendererLines})`);
+  assert.ok(mainLines < 7500, `main.js must stay < 7500 lines (got ${mainLines})`);
+});

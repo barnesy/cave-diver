@@ -2032,11 +2032,11 @@ export const lightingAndFxMethods = {
    * Render hidden Acoustic Black-Box / Lost Hydro-Probe (with sonar-piercing ping waves)
    * and player-clipped glowing directional Line Cookies (v159).
    */
-  _drawBlackBoxAndCookies(ctx, blackBox, lineCookies, diver, toScreenX, toScreenY, scale, timeSec, sonarActive = false, surveyPins = null) {
+  _drawBlackBoxAndCookies(ctx, blackBox, lineCookies, diver, toScreenX, toScreenY, scale, timeSec, sonarActive = false, surveyPins = null, labelRects = null) {
     ctx.save();
 
     if (blackBox && !blackBox.recovered) {
-      drawCraftedIntelCore(ctx, blackBox, toScreenX(blackBox.x), toScreenY(blackBox.y), scale, timeSec, diver, sonarActive);
+      drawCraftedIntelCore(ctx, blackBox, toScreenX(blackBox.x), toScreenY(blackBox.y), scale, timeSec, diver, sonarActive, labelRects);
     }
 
     if (Array.isArray(lineCookies) && lineCookies.length > 0) {

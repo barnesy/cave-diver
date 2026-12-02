@@ -22,6 +22,8 @@ export const SUPPLY_BEACON_DPV_PCT = 35;
 export const POWER_RELAY_STUN_SEC = 5.5;
 export const POWER_RELAY_STUN_RADIUS_M = 18.0;
 
+import { placeNonOverlappingLabel } from './renderers/hudPolishOverlay.js';
+
 /**
  * Grant real tactical rewards when claiming an Emergency Supply / Survey Beacon.
  */
@@ -213,7 +215,7 @@ export function applyPowerRelaySurge(session, relay) {
  * Draw a sculpted, high-craft Emergency Supply & Sonar Beacon (tethered titanium/safety-orange
  * hydro-supply buoy + pressurized mini pony tank + soft amber-cyan acoustic ring).
  */
-export function drawCraftedSupplyBeacon(ctx, bc, bx, by, scale, timeSec, diver = null) {
+export function drawCraftedSupplyBeacon(ctx, bc, bx, by, scale, timeSec, diver = null, labelRects = null) {
   if (!ctx || !bc || bc.claimed) return;
   const r = Math.max(6.5, 0.32 * scale);
   const ringT = (timeSec * 0.65) % 1;
@@ -313,14 +315,24 @@ export function drawCraftedSupplyBeacon(ctx, bc, bx, by, scale, timeSec, diver =
 
   ctx.restore();
 
-  // Quiet glass proximity caption only within 8m
+  // Quiet glass proximity caption only within 8m (de-overlapped cleanly against checkpoints & other pills)
   const distM = diver ? Math.hypot(diver.x - bc.x, diver.y - bc.y) : 99;
   if (distM <= 8.0) {
     const label = '📡 SUPPLY BEACON · +AIR & SCAN';
     ctx.save();
     ctx.font = `700 ${Math.max(8.5, Math.round(scale * 0.31))}px ui-monospace, monospace`;
     const tw = (ctx.measureText?.(label)?.width || label.length * 6) + 12;
-    const ly = by - r * 2.85;
+    const rawLy = by - r * 2.85;
+    const placed = placeNonOverlappingLabel(labelRects, { cx: bx, cy: rawLy, w: tw, h: 16, pad: 5 });
+    const ly = placed.y;
+    if (placed.nudged) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(bx, ly + 8);
+      ctx.lineTo(bx, rawLy + 4);
+      ctx.stroke();
+    }
     ctx.fillStyle = 'rgba(8, 15, 30, 0.82)';
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.58)';
     ctx.lineWidth = 1.1;
@@ -341,7 +353,7 @@ export function drawCraftedSupplyBeacon(ctx, bc, bx, by, scale, timeSec, diver =
  * Draw a crafted Abyssal Intel Core (beveled titanium Flight Recorder Black Box / Lost Hydro-Probe)
  * with protective bumpers, glowing cyan-amber telemetry strip, and clean proximity caption.
  */
-export function drawCraftedIntelCore(ctx, blackBox, bx, by, scale, timeSec, diver = null, sonarActive = false) {
+export function drawCraftedIntelCore(ctx, blackBox, bx, by, scale, timeSec, diver = null, sonarActive = false, labelRects = null) {
   if (!ctx || !blackBox || blackBox.recovered) return;
   const distM = diver ? Math.hypot(diver.x - blackBox.x, diver.y - blackBox.y) : 99;
   const pulse = Math.max(0, Math.min(1, blackBox.pingPulse || 0));
@@ -426,7 +438,17 @@ export function drawCraftedIntelCore(ctx, blackBox, bx, by, scale, timeSec, dive
       const label = `📟 ${blackBox.isWreck ? 'BLACK BOX' : 'HYDRO-PROBE'} · +20% HARPOON`;
       ctx.font = `700 ${Math.max(8.5, Math.round(scale * 0.31))}px ui-monospace, monospace`;
       const tw = (ctx.measureText?.(label)?.width || label.length * 6) + 12;
-      const ly = by - boxH - Math.max(8, 0.28 * scale);
+      const rawLy = by - boxH - Math.max(8, 0.28 * scale);
+      const placed = placeNonOverlappingLabel(labelRects, { cx: bx, cy: rawLy, w: tw, h: 16, pad: 5 });
+      const ly = placed.y;
+      if (placed.nudged) {
+        ctx.strokeStyle = blackBox.isWreck ? 'rgba(251, 146, 60, 0.38)' : 'rgba(56, 189, 248, 0.38)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(bx, ly + 8);
+        ctx.lineTo(bx, rawLy + 4);
+        ctx.stroke();
+      }
       ctx.fillStyle = 'rgba(8, 15, 30, 0.84)';
       ctx.strokeStyle = blackBox.isWreck ? 'rgba(251, 146, 60, 0.62)' : 'rgba(56, 189, 248, 0.62)';
       ctx.lineWidth = 1.1;

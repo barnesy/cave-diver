@@ -11,6 +11,12 @@ import { drawHardcoreCaveEnemies } from './hardcoreEnemies.js';
 import { drawDuoSynergyOverlay } from './duoSynergy.js';
 import { drawBuddyWhipShareOverlay } from './buddyAirShare.js';
 import { drawCraftedSupplyBeacon } from './tacticalPickups.js';
+import {
+  placeNonOverlappingLabel,
+  collectActiveDiveBuffs,
+  drawActiveDiveBuffsStrip,
+  drawHarpoonRedirectTrails,
+} from './renderers/hudPolishOverlay.js';
 import { drawTopsideAtmosphereExtras, drawMenuBackdropDiorama, preloadDefaultMenuBackdrop } from './renderers/topsideAtmosphereRenderer.js';
 import { syncTopsideHypeFromDive } from './renderers/topsidePropsRenderer.js';
 import { preloadHyperRealSprites } from './hyperRealSprites.js';
@@ -851,6 +857,8 @@ export class CaveRenderer {
     const ctx = this.ctx;
     const cw = this.canvas.width;
     const ch = this.canvas.height;
+    const labelRects = this._frameLabelRects || (this._frameLabelRects = []);
+    labelRects.length = 0;
     const dpr = this._cachedDpr || 1;
     const photoZoom = isPhotoMode ? Math.max(0.65, Math.min(2.2, Number(photoMode.zoom) || 1.0)) : 1.0;
     // Dynamic Restriction Camera Framing (v161): subtle zoom-in when threading tight cave squeezes
@@ -1359,7 +1367,7 @@ export class CaveRenderer {
       this._drawTactileSqueezeAndLineFeel(ctx, diver, squeezeDust, handOnLinePt, localSiltDensity, toScreenX, toScreenY, scale, timeSec);
     }
     if ((blackBox || (Array.isArray(lineCookies) && lineCookies.length > 0) || (Array.isArray(surveyPins) && surveyPins.length > 0)) && typeof this._drawBlackBoxAndCookies === 'function') {
-      this._drawBlackBoxAndCookies(ctx, blackBox, lineCookies, diver, toScreenX, toScreenY, scale, timeSec, Boolean(sonarPulse), surveyPins);
+      this._drawBlackBoxAndCookies(ctx, blackBox, lineCookies, diver, toScreenX, toScreenY, scale, timeSec, Boolean(sonarPulse), surveyPins, labelRects);
     }
     if (Array.isArray(powerRelays) && powerRelays.length > 0 && typeof this._drawPowerRelays === 'function') {
       this._drawPowerRelays(ctx, powerRelays, diver, toScreenX, toScreenY, scale, timeSec);
@@ -1461,8 +1469,11 @@ export class CaveRenderer {
     if (syncedSonarPings && syncedSonarPings.length > 0 && typeof this._drawSyncedSonarPings === 'function') {
       this._drawSyncedSonarPings(ctx, cw, ch, syncedSonarPings, diver, toScreenX, toScreenY, scale, timeSec);
     }
-    if (secretLair && typeof this._drawSecretLairEmissive === 'function') {
-      this._drawSecretLairEmissive(ctx, cw, ch, diver, toScreenX, toScreenY, scale, timeSec, secretLair);
+    if (secretLair) {
+      drawHarpoonRedirectTrails(ctx, secretLair, toScreenX, toScreenY, scale, timeSec);
+      if (typeof this._drawSecretLairEmissive === 'function') {
+        this._drawSecretLairEmissive(ctx, cw, ch, diver, toScreenX, toScreenY, scale, timeSec, secretLair);
+      }
     }
 
     // 11b. Diegetic Depth Bands, Gas-Switch / Deco Hover Zones, Waypoint, Offscreen Buddy Pings & Ascent Pacer
@@ -1493,6 +1504,10 @@ export class CaveRenderer {
         if (compactHud) {
           this._drawDiegeticImmersionTape(ctx, cw, ch, diver, diveState, nextCheckpoint, timeSec);
         }
+      }
+      if (!endedState) {
+        const activeBuffs = collectActiveDiveBuffs({ hazards, duoSynergy, secretLair });
+        drawActiveDiveBuffsStrip(ctx, activeBuffs, cw, ch, timeSec);
       }
     }
 
@@ -2900,6 +2915,16 @@ export class CaveRenderer {
         : (this._ascentCoachMeasureCache = { key: mKey, w: ctx.measureText(label).width }).w;
       const boxW = textW + 16;
       const boxH = Math.max(18, 0.52 * scale);
+      const placed = placeNonOverlappingLabel(this._frameLabelRects, { cx: sx, cy: pillY, w: boxW, h: boxH, pad: 6, minY: 96 });
+      const drawY = placed.y;
+      if (placed.nudged) {
+        ctx.strokeStyle = isDanger ? 'rgba(248, 113, 113, 0.42)' : 'rgba(56, 189, 248, 0.36)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(sx, drawY + boxH * 0.5);
+        ctx.lineTo(sx, pillY + 2);
+        ctx.stroke();
+      }
 
       ctx.fillStyle = isDanger
         ? 'rgba(69, 10, 10, 0.84)'
@@ -2909,14 +2934,14 @@ export class CaveRenderer {
       ctx.strokeStyle = isDanger ? 'rgba(248, 113, 113, 0.78)' : isStop ? 'rgba(251, 191, 36, 0.55)' : 'rgba(56, 189, 248, 0.52)';
       ctx.lineWidth = isDanger ? 1.4 : 1.05;
       ctx.beginPath();
-      ctx.roundRect(sx - boxW * 0.5, pillY - boxH * 0.5, boxW, boxH, 999);
+      ctx.roundRect(sx - boxW * 0.5, drawY - boxH * 0.5, boxW, boxH, 999);
       ctx.fill();
       ctx.stroke();
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = isDanger ? '#fef2f2' : isStop ? '#fde68a' : '#e0f2fe';
-      ctx.fillText(label, sx, pillY + 0.5);
+      ctx.fillText(label, sx, drawY + 0.5);
     }
 
     // Inline vertical Target Pace Bar right beside diver during MOVE steps
@@ -2980,7 +3005,12 @@ export class CaveRenderer {
       ctx.font = `600 ${Math.max(10, Math.round(0.38 * scale))}px ui-monospace, SFMono-Regular, monospace`;
       ctx.textAlign = 'center';
       ctx.fillStyle = color;
-      ctx.fillText(cp.name, sx, sy - r - 0.35 * scale);
+      const cpLabelY = sy - r - 0.35 * scale;
+      ctx.fillText(cp.name, sx, cpLabelY);
+      if (this._frameLabelRects && sx >= -120 && sx <= (this.canvas?.width || 1600) + 120) {
+        const cpW = Math.max(60, String(cp.name || '').length * 7.2);
+        this._frameLabelRects.push({ x: sx - cpW * 0.5, y: cpLabelY - 11, w: cpW, h: 15 });
+      }
     }
 
     // Exit Zone beacon
@@ -3825,7 +3855,7 @@ export class CaveRenderer {
       const bc = encounters.beacon;
       if (bc && !bc.claimed && bc.x >= xMin && bc.x <= xMax && bc.y >= yMin && bc.y <= yMax) {
         const bob = Math.sin(timeSec * 2.2 + bc.pingPhase) * 0.16;
-        drawCraftedSupplyBeacon(ctx, bc, toScreenX(bc.x), toScreenY(bc.y + bob), scale, timeSec, diver);
+        drawCraftedSupplyBeacon(ctx, bc, toScreenX(bc.x), toScreenY(bc.y + bob), scale, timeSec, diver, this._frameLabelRects);
       }
     }
 

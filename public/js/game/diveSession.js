@@ -54,7 +54,7 @@ import {
   getSecretLairActionPrompt,
   stepSecretLairEncounter,
 } from './secretLairs.js';
-import { steerHeldHarpoons } from './harpoonAim.js';
+import { steerHeldHarpoons, recordHarpoonTrails } from './harpoonAim.js';
 import {
   applySurveyBeaconRewards,
   applyBlackBoxIntelRewards,
@@ -5406,6 +5406,7 @@ export function stepDiveSession(session, thrust, dt, callbacks = {}) {
     if (callbacks.harpoonHoldRedirect && callbacks.torchAim?.active) {
       steerHeldHarpoons(session, simDt, callbacks.torchAim, true);
     }
+    recordHarpoonTrails(session, simDt);
     const bossBefore = session.secretLair.boss && !session.secretLair.boss.defeated ? session.secretLair.boss.hp : null;
     stepSecretLairEncounter(
       session,
@@ -5429,6 +5430,13 @@ export function stepDiveSession(session, thrust, dt, callbacks = {}) {
   }
   const hcRes = stepHardcoreCaveEnemies(session, simDt, callbacks);
   session.nearbyHostile = Boolean(hcRes.nearbyHostile || (session.secretLair?.combatMode && !session.secretLair?.bossDefeated));
+  if (session.hazards) {
+    const ab = session.hazards.activeBuffs || (session.hazards.activeBuffs = {});
+    ab.intelBuffActive = Boolean(session.intelBuffActive);
+    ab.shadowGlideActive = Boolean(hcRes.stealthActive);
+    ab.steadyLungsSec = Math.max(0, Number(session.steadyLungsTimer) || 0);
+    ab.wireGuideActive = Boolean(callbacks.harpoonHoldRedirect && callbacks.torchAim?.active && session.secretLair?.spears?.length > 0);
+  }
   stepPhysiologyAndObjectives(session, simDt, callbacks, ctx);
   if (session.diveState?.ccrEnabled && (session.diveState.ccrScrubberPct ?? 100) <= 15 && !session._ccrLowScrubberWarned) {
     session._ccrLowScrubberWarned = true;
