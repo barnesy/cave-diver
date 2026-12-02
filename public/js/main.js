@@ -599,7 +599,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=345',
+  mapRasterUrl: './assets/map-expedition.jpg?v=346',
   els: {
     siteWorldMapEl,
     btnMapZoom,

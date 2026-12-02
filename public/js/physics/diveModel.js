@@ -392,7 +392,7 @@ function estimateNDLMinutes(compartments, gas, depthM) {
   return 99;
 }
 
-function estimateDecoStopTimeSec(compartments, gas, stopDepthM) {
+function estimateDecoStopTimeSec(compartments, gas, stopDepthM, offgasMult = 1.0) {
   const sim = compartments.map((c) => ({ pN2: c.pN2, pHe: c.pHe }));
   const pAmb = depthToBar(stopDepthM);
   const pAlvN2 = Math.max(0, pAmb - WATER_VAPOR_BAR) * gas.fN2;
@@ -401,13 +401,14 @@ function estimateDecoStopTimeSec(compartments, gas, stopDepthM) {
 
   let sec = 0;
   const deepHeOffgasMult = stopDepthM > 9.0 ? 2.2 : 1.0;
+  const mult = Math.max(1.0, Math.min(3.6, Number(offgasMult) || 1.0));
   while (sec < 300) {
     const ceilM = barToDepth(calcCeilingBar(sim, GF_HIGH));
     if (ceilM <= targetCeilingM + 0.1) break;
     sec += 2;
     for (let i = 0; i < sim.length; i++) {
-      sim[i].pN2 = schrienerUpdate(sim[i].pN2, pAlvN2, 2, COMPARTMENTS[i].halfN2);
-      sim[i].pHe = schrienerUpdate(sim[i].pHe, pAlvHe, 2 * deepHeOffgasMult, COMPARTMENTS[i].halfHe);
+      sim[i].pN2 = schrienerUpdate(sim[i].pN2, pAlvN2, 2 * mult, COMPARTMENTS[i].halfN2);
+      sim[i].pHe = schrienerUpdate(sim[i].pHe, pAlvHe, 2 * deepHeOffgasMult * mult, COMPARTMENTS[i].halfHe);
     }
   }
   return sec;
@@ -569,7 +570,7 @@ export function stepDivePhysiology(
   // CCR optimal deco setpoint also accelerates shallow decompression off-gassing (1.28x on High 1.3 bar, 1.10x on Low 0.7 bar)
   const deepHeOffgasMult = clampedDepth > 9.0 ? 2.2 : 1.0;
   const ccrDecoOffgasMult = ccrLoopActive && clampedDepth <= 9.5 ? (ccrHighSp ? 1.28 : 1.10) : 1.0;
-  const steadyTrimOffgasMult = Math.max(1.0, Math.min(1.85, Number(decoOffgasMult) || 1.0));
+  const steadyTrimOffgasMult = Math.max(1.0, Math.min(3.6, Number(decoOffgasMult) || 1.0));
   for (let i = 0; i < state.compartments.length; i++) {
     const c = state.compartments[i];
     const spec = COMPARTMENTS[i];
@@ -585,7 +586,12 @@ export function stepDivePhysiology(
   if (rawCeilingM > 0.4) {
     // Round up to standard 3m stop increments (3m, 6m, 9m, 12m...)
     state.stopDepthM = Math.ceil(rawCeilingM / 3) * 3;
-    state.stopRemainingSec = estimateDecoStopTimeSec(state.compartments, gas, state.stopDepthM);
+    state.stopRemainingSec = estimateDecoStopTimeSec(
+      state.compartments,
+      gas,
+      state.stopDepthM,
+      ccrDecoOffgasMult * steadyTrimOffgasMult
+    );
     state.ndlMin = 0;
     state.ttsSec = Math.round(state.stopRemainingSec + Math.max(0, clampedDepth - state.stopDepthM) / 0.15);
   } else {

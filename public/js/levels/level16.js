@@ -14,7 +14,7 @@ export const LEVEL_16 = {
   description:
     'Plunge through a sapphire Vatnajökull glacier moulin where sub-zero ice arches meet scalding volcanic fissures. Navigate unlined on TMX 8/75 through twin crystalline ice vaults to 144m and recover the Kverkfjöll Subglacial Melt Logger.',
   badge: 'Glacier 144m',
-  parTimeSec: 720,
+  parTimeSec: 450,
   lined: false,
   reelMetersPerDiver: 295,
   hideWaypointCompass: true,

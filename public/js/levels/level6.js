@@ -20,7 +20,7 @@ export const LEVEL_6 = {
   roughness: 0.39,
   spawn: { x: 14, y: 2.0 },
   haloclineY: 5.0,
-  parTimeSec: 210,
+  parTimeSec: 165,
   reelMetersPerDiver: 155,
   hideWaypointCompass: true,
   turnaroundCheckpointId: 'cp3',

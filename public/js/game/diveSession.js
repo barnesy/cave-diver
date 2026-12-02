@@ -4720,7 +4720,8 @@ function stepPhysiologyAndObjectives(session, dt, callbacks, ctx) {
       decoOffgasMult:
         (role?.decoClearMult || 1.0) *
         (session.rigPerf?.decoOffgasMult || 1.0) *
-        (session.decoMastery?.masteryActive ? 1.22 : 1.0),
+        (session.decoMastery?.masteryActive ? 1.22 : 1.0) *
+        (session.autoRegulateGas ? 2.5 : 1.0),
       narcResist: session.rigPerf?.narcResist || 0,
       narcDepthBonusM: session.rigPerf?.narcDepthBonusM || 0,
       bumpArmor: session.rigPerf?.bumpArmor || 0,

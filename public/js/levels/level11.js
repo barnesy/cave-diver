@@ -191,7 +191,7 @@ export const LEVEL_11 = {
     { y: 70.0, label: '70.0m · DEEP TRAVERTINE FUNNEL', color: 'rgba(52, 211, 153, 0.28)' },
     { y: 95.0, label: '95.0m · POZZO DEL MERRO SUMP BED', color: 'rgba(248, 113, 113, 0.42)' },
   ],
-  parTimeSec: 430,
+  parTimeSec: 310,
   collectibles: [
     // Main shaft & chimney targets
     { id: 'l11-rov-tether', name: '1999 Prometeo ROV Sample Tag', kind: 'survey', scale: 0.88, points: 225, x: 74.0, y: 20.0 },

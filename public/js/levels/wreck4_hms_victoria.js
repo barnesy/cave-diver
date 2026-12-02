@@ -21,7 +21,7 @@ export const WRECK_HMS_VICTORIA = {
   description:
     'The most surreal deep shipwreck on Earth: an 1893 Royal Navy battleship standing 100% vertical, plunged nose-first into the Mediterranean seabed. Descend on TMX 8/75 onto her twin propellers pointing skyward at 74m, then drop straight down stacked armored decks and casemate batteries to the 144m twin gun turret.',
   badge: 'Vertical 145m',
-  parTimeSec: 650,
+  parTimeSec: 450,
   lined: false,
   reelMetersPerDiver: 305,
   roughness: 0.14,

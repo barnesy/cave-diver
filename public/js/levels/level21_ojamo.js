@@ -27,7 +27,7 @@ export const LEVEL_21 = {
   roughness: 0.16,
   spawn: { x: 12, y: 2.0 },
   haloclineY: 22.0,
-  parTimeSec: 345,
+  parTimeSec: 260,
   lined: true,
   reelMetersPerDiver: 0,
   turnaroundCheckpointId: 'cp4',

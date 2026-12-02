@@ -16,7 +16,7 @@ export const LEVEL_18 = {
   description:
     'Dive from Jameos Lagoon into Earth\'s longest submerged volcanic lava tube beneath the Atlantic floor. Thread tight pahoehoe basalt tubes on TMX 7/79 across 42m ocean tide-surge vents down to 160m and ascend the Outer Seamount Chimney.',
   badge: 'Atlantis 160m',
-  parTimeSec: 720,
+  parTimeSec: 380,
   lined: false,
   reelMetersPerDiver: 335,
   hideWaypointCompass: true,

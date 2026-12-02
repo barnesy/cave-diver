@@ -19,7 +19,7 @@ export const WRECK_U1206 = {
   description:
     'Descend through cold North Sea currents onto the sleek pressure hull of WWII Type VIIC submarine U-1206. Drop through the 54m conning tower hatch, crank open sealed submarine bulkheads from bow torpedo tubes to diesel engine room at 88m, and clear deco on the Scottish shot line.',
   badge: 'U-Boat 88m',
-  parTimeSec: 420,
+  parTimeSec: 245,
   lined: true,
   reelMetersPerDiver: 0,
   roughness: 0.13,
@@ -121,8 +121,8 @@ export const WRECK_U1206 = {
     { ax: 44, ay: 87.5, bx: 68, by: 84.0, ra: 3.4, rb: 3.2 },
     { ax: 68, ay: 84.0, bx: 66, by: 73.0, ra: 3.0, rb: 3.2 },
 
-    // Aft Escape Hatch Ascent back up to open water (73m -> 58m)
-    { ax: 66, ay: 73.0, bx: 66, by: 58.0, ra: 3.3, rb: 4.2 },
+    // Aft Escape Hatch Ascent back up to open water (73m -> 54m, cleanly clearing conning tower)
+    { ax: 66, ay: 73.0, bx: 66, by: 54.0, ra: 3.3, rb: 4.6 },
 
     // === Secret Sonar-Only Torpedo Bulkhead Breach -> Sunken Torpedo Crypt (v194) ===
     { ax: 84.0, ay: 73.5, bx: 94.0, by: 73.8, ra: 1.5, rb: 1.9, secretLair: true },
@@ -147,8 +147,8 @@ export const WRECK_U1206 = {
     { x: 44, y: 87.5 },
     { x: 68, y: 84.0 },
     { x: 66, y: 73.0 },
-    { x: 66, y: 58.0 },
-    { x: 34, y: 55.0 },
+    { x: 66, y: 54.5 },
+    { x: 34, y: 54.5 },
     { x: 34, y: 22.0 },
     { x: 34, y: 6.0 },
   ],

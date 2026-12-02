@@ -16,7 +16,7 @@ export const LEVEL_15 = {
   description:
     'Descend beside the legendary smectite hydrothermal spires of Eyjafjörður in North Iceland. Navigate unlined on hypoxic TMX 8/74 through 72°C mineral plumes, map the deep 136m tectonic vent feeder, and ascend through Arnarnesstrýtur.',
   badge: 'Spires 136m',
-  parTimeSec: 560,
+  parTimeSec: 340,
   lined: false,
   reelMetersPerDiver: 280,
   hideWaypointCompass: true,

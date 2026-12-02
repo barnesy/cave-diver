@@ -16,7 +16,7 @@ export const LEVEL_20 = {
   description:
     'Final 185m grand traverse through Central Asia\'s deepest alpine karst sump beneath Uzbekistan\'s Baisuntau Ridge. Navigate unlined for 380m on TMX 6/82 across ice-cold snowmelt shears, twin tectonic sumps, and a narrow resurgence chimney.',
   badge: 'Summit 185m',
-  parTimeSec: 840,
+  parTimeSec: 460,
   lined: false,
   reelMetersPerDiver: 380,
   hideWaypointCompass: true,

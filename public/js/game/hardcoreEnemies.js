@@ -233,8 +233,8 @@ export function spawnHardcoreCaveEnemies(level, { difficulty = 'standard', siteI
   // Loot-progression HP & damage scaling tuned cleanly to Tier I -> Tier V gear power!
   const diffHpMult = diff === 'hardcore' ? 1.32 : diff === 'guided' ? 0.68 : 1.0;
   const diffDmgMult = diff === 'hardcore' ? 1.24 : diff === 'guided' ? 0.65 : 1.0;
-  const tierHpScale = (0.84 + (rec.tier - 1) * 0.26 + Math.min(0.45, cleanIdx * 0.012)) * diffHpMult;
-  const tierDmgScale = (0.86 + (rec.tier - 1) * 0.16) * diffDmgMult;
+  const tierHpScale = (0.84 + (rec.tier - 1) * 0.20 + Math.min(0.28, cleanIdx * 0.008)) * diffHpMult;
+  const tierDmgScale = (0.86 + (rec.tier - 1) * 0.11) * diffDmgMult;
   const minSpacing = diff === 'hardcore' ? 11.5 : 13.5;
 
   const enemies = [];
@@ -537,7 +537,7 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
 
     // 3. Contact hit against diver (respects Armor DR, Energy Shield & fair i-frames!)
     if (distToDiver <= en.radius + 0.68 && (session._hcHitIframesSec || 0) <= 0 && diveState?.alive !== false) {
-      session._hcHitIframesSec = 1.15;
+      session._hcHitIframesSec = 1.45;
       const armorDR = Math.min(0.6, session.rigPerf?.armorDR || 0);
       const baseDmg = Number.isFinite(en.damage) ? en.damage : spec.damage;
       let dmg = Math.max(4, Math.round(baseDmg * (1 - armorDR)));

@@ -17226,3 +17226,37 @@ test('v344 Diver Onboarding Modal, gearOnlyLoot Grade Ceiling, Shadow Glide Corr
   const mainLines = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8').split('\n').length;
   assert.ok(mainLines < 7500, `main.js must stay < 7500 lines (got ${mainLines})`);
 });
+
+test('v346 L15 U-1206 return clearance, Unified Air deep deco washout & calibrated L11-L37 par times', () => {
+  // 1. L15 U-1206 aft escape hatch return guideline cleanly clears openBasins floorY (57.5m)
+  const u1206 = LEVELS.find((l) => l.id === 'u1206-north-sea-sub');
+  const floorY = u1206.openBasins[0].floorY;
+  const returnLeg = u1206.guideline.find((p) => p.x === 66 && p.y < 60);
+  assert.ok(returnLeg && returnLeg.y < floorY, `U-1206 aft exit waypoint (${returnLeg?.y}) must clear floorY (${floorY})`);
+
+  // 2. Unified Air accelerated deco washout clears deep ceiling faster than Classic Tech mode
+  const sUnified = createDiveState();
+  const sClassic = createDiveState();
+  switchGas(sUnified, 'TMX1455');
+  switchGas(sClassic, 'TMX1455');
+  for (let i = 0; i < 180; i++) {
+    stepDivePhysiology(sUnified, { depthM: 70, prevDepthM: 70, dt: 1, decoOffgasMult: 2.5 });
+    stepDivePhysiology(sClassic, { depthM: 70, prevDepthM: 70, dt: 1, decoOffgasMult: 1.0 });
+  }
+  assert.ok(sUnified.alive && sClassic.alive && sClassic.ceilingM > 3, `Expected deep ceiling > 3m, got ${sClassic.ceilingM.toFixed(1)}m`);
+  switchGas(sUnified, 'O2');
+  switchGas(sClassic, 'O2');
+  for (let i = 0; i < 25; i++) {
+    stepDivePhysiology(sUnified, { depthM: 6, prevDepthM: 6, dt: 1, decoOffgasMult: 2.5 });
+    stepDivePhysiology(sClassic, { depthM: 6, prevDepthM: 6, dt: 1, decoOffgasMult: 1.0 });
+  }
+  assert.ok(
+    sUnified.ceilingM < sClassic.ceilingM - 0.8,
+    `Unified Air deco off-gassing should clear ceiling faster (${sUnified.ceilingM.toFixed(1)}m vs ${sClassic.ceilingM.toFixed(1)}m)`
+  );
+
+  // 3. Calibrated deep par times stay snappy & earned
+  const strytan = LEVELS.find((l) => l.id === 'strytan-hydrothermal-chimneys');
+  const boyBulok = LEVELS.find((l) => l.id === 'boy-bulok-asian-sump');
+  assert.ok(u1206.parTimeSec <= 260 && strytan.parTimeSec <= 360 && boyBulok.parTimeSec <= 480);
+});

@@ -16,7 +16,7 @@ export const LEVEL_19 = {
   description:
     'Descend into South America\'s radiant cobalt doline at Lagoa Misteriosa. Thread vertical dolomite chimneys on hypoxic TMX 6/80 down to 172m, locate the Sunken ROV Magnetometer in the deep conduit, and complete all decompression back to the Cerrado rim.',
   badge: 'Abyss 172m',
-  parTimeSec: 800,
+  parTimeSec: 480,
   lined: false,
   reelMetersPerDiver: 355,
   hideWaypointCompass: true,

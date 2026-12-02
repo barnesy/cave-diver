@@ -30,7 +30,7 @@ export const LEVEL_25 = {
     name: 'Arabika Alpine Resurgence',
   },
   haloclineY: 54.0,
-  parTimeSec: 640,
+  parTimeSec: 460,
   lined: false,
   reelMetersPerDiver: 405,
   hideWaypointCompass: true,

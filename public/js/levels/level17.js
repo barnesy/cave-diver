@@ -15,7 +15,7 @@ export const LEVEL_17 = {
   description:
     'Final 152m expedition through Lake Mývatn\'s forbidden glowing volcanic fissure. Thread fractured obsidian tubes on hypoxic TMX 7/78 across shimmering 58°C geothermal shear layers, pass beneath luminous magma skylights, and emerge in the east caldera crater.',
   badge: 'Magma 152m',
-  parTimeSec: 630,
+  parTimeSec: 350,
   lined: false,
   reelMetersPerDiver: 315,
   hideWaypointCompass: true,
