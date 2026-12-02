@@ -161,8 +161,8 @@ export function computeEnemyDetectionRadius(enemy, diver, rigPerf = null, diffic
   if (difficulty === 'guided') mult *= 0.82;
   else if (difficulty === 'hardcore') mult *= 1.12;
 
-  const minFloor = spec.stealthAvoidable ? 0.30 : 0.46;
-  return Math.max(2.6, spec.detectRange * Math.max(minFloor, Math.min(1.28, mult)));
+  const minFloor = spec.stealthAvoidable ? 0.22 : 0.44;
+  return Math.max(1.9, spec.detectRange * Math.max(minFloor, Math.min(1.28, mult)));
 }
 
 /**
@@ -362,7 +362,8 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
           const actId = diveState?.activeGasId;
           const tank = actId ? diveState?.tanks?.[actId] : null;
           const mix = actId ? diveState?.mixes?.[actId] : null;
-          const airDropBar = Math.round(spec.airDropBar * enemyAirDropMult);
+          const fullnessScale = tank && tank.bar >= 150 ? 0.5 : 1.0;
+          const airDropBar = Math.max(4, Math.round(spec.airDropBar * enemyAirDropMult * fullnessScale));
           if (tank && mix) {
             tank.bar = Math.min(mix.startBar || 200, tank.bar + airDropBar);
             tank.litersRemaining = tank.bar * (mix.tankVolumeL || 18);
@@ -419,12 +420,17 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
 
     const wasAlerted = Boolean(en.alerted);
     const prevSusp = Number(en.suspicion) || 0;
-    if (submergedAlive && distToDiver <= Math.max(2.6, en.radius + 1.55)) {
+    const inShadowGlide = diverTorchOff && diverCalmTrim;
+    const contactAggroR =
+      inShadowGlide && en.stealthAvoidable
+        ? Math.max(1.15, en.radius + 0.35)
+        : Math.max(2.6, en.radius + 1.55);
+    if (submergedAlive && distToDiver <= contactAggroR) {
       en.suspicion = 1;
       en.alerted = true;
       nearbyHostile = true;
     } else if (submergedAlive && distToDiver <= aggroR) {
-      const fillRate = diverTorchOff && diverCalmTrim ? 0.65 : 1.55;
+      const fillRate = inShadowGlide ? (en.stealthAvoidable ? 0.22 : 0.55) : 1.55;
       en.suspicion = Math.min(1, en.suspicion + dt * fillRate);
       if (en.suspicion >= 1) {
         en.alerted = true;
@@ -434,9 +440,10 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
       // Outer torch-beam curiosity envelope: builds ? suspicion gently up to 0.78 as a clear warning!
       en.suspicion = Math.min(0.78, en.suspicion + dt * 0.48);
     } else {
-      const coolRate = (diverTorchOff && diverCalmTrim ? 0.85 : 0.48) * suspDecayMult;
+      const coolRate = (inShadowGlide ? 1.05 : 0.48) * suspDecayMult;
       en.suspicion = Math.max(0, en.suspicion - dt * coolRate);
-      if (distToDiver > aggroR * 1.45 && en.suspicion <= 0.15) {
+      const dropLeash = inShadowGlide ? 1.22 : 1.45;
+      if (distToDiver > aggroR * dropLeash && en.suspicion <= 0.15) {
         en.alerted = false;
         en.state = 'patrol';
       }

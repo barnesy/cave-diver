@@ -114,7 +114,11 @@ export async function GET(request) {
       });
     return jsonResponse({ ok: true, rooms: list });
   } catch (err) {
-    return jsonResponse({ error: err?.message || 'Failed to read rooms.' }, 500);
+    const msg = String(err?.message || 'Failed to read rooms.');
+    if (/suspended|quota|unauthorized|token|storage/i.test(msg)) {
+      return jsonResponse({ ok: false, degraded: true, rooms: [], error: msg }, 200);
+    }
+    return jsonResponse({ error: msg }, 500);
   }
 }
 
@@ -269,6 +273,10 @@ export async function POST(request) {
     );
     return jsonResponse({ ok: true, room: saved?.room || roomClean });
   } catch (err) {
-    return jsonResponse({ error: err?.message || 'Failed to update cloud room.' }, 500);
+    const msg = String(err?.message || 'Failed to update cloud room.');
+    if (/suspended|quota|unauthorized|token|storage/i.test(msg)) {
+      return jsonResponse({ ok: false, degraded: true, error: msg }, 200);
+    }
+    return jsonResponse({ error: msg }, 500);
   }
 }

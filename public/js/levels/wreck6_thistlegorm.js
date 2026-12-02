@@ -19,7 +19,7 @@ export const WRECK_THISTLEGORM = {
   description:
     "Drop into warm turquoise Red Sea water onto the world's most iconic WWII shipwreck. Swim through sunlit coral-crusted cargo holds packed with motorcycles and trucks on EAN32, then switch to TMX 14/55 to penetrate the 44m blasted stern ammunition hold and seabed steam locomotive.",
   badge: 'Wreck 44m',
-  parTimeSec: 270,
+  parTimeSec: 165,
   lined: true,
   reelMetersPerDiver: 0,
   roughness: 0.14,

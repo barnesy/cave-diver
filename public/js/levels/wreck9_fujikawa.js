@@ -17,7 +17,7 @@ export const WRECK_FUJIKAWA = {
   description:
     'Descend through crystal-clear Micronesian lagoon water onto the coral-blanketed decks of the iconic Fujikawa Maru. Swim through Hold #2 past sunken Zero fighter airframes, crank open sealed forepeak and engine-room bulkheads for wartime salvage, and clear a serene 6m masthead O2 stop surrounded by reef sharks and mantas.',
   badge: 'Wreck 34m',
-  parTimeSec: 255,
+  parTimeSec: 150,
   lined: true,
   reelMetersPerDiver: 0,
   roughness: 0.14,
@@ -41,7 +41,14 @@ export const WRECK_FUJIKAWA = {
     return 18.0;
   },
   shotLine: { x: 10.0, bottomY: 18.0, decoStagesY: [18.0, 6.0] },
-  theme: createLevelTheme('red-sea-coral-wreck'),
+  theme: createLevelTheme('red-sea-coral-wreck', {
+    skyBackdrop: '/assets/sky-abaco.jpg',
+    skyTop: '#0284c7',
+    skyMid: '#67e8f9',
+    skyGlow: '#fef08a',
+    skyHorizon: '#e0f2fe',
+    surfaceStyle: 'bahamas-abaco',
+  }),
 
   openBasins: [
     { kind: 'entry', xMin: -40, xMax: 118, rimHalf: 79, flareAdd: 0, lipTilt: 0, floorY: 17.5, sunAngle: 1.52 },

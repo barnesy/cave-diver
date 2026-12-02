@@ -17700,6 +17700,147 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   border: 1px solid rgba(251, 191, 36, 0.6);
   color: #fde68a;
 }
+
+/* First-Time Diver Onboarding Modal (v344) */
+.onboard-card {
+  max-width: 540px;
+  width: min(94vw, 540px);
+}
+#btn-onboard-full-studio {
+  width: auto !important;
+  height: auto !important;
+  min-width: max-content;
+  padding: 6px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  overflow: visible;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #bae6fd;
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+#btn-onboard-full-studio:hover {
+  background: rgba(14, 165, 233, 0.28);
+  color: #f0f9ff;
+}
+.onboard-body {
+  display: grid;
+  grid-template-columns: 205px 1fr;
+  gap: 16px;
+  align-items: start;
+  margin-top: 10px;
+}
+.onboard-preview-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.onboard-avatar-canvas {
+  width: 200px;
+  height: 210px;
+  border-radius: 14px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: #0c4a6e;
+  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.5);
+}
+.onboard-preview-actions {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  justify-content: center;
+}
+.onboard-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.onboard-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.onboard-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+.onboard-input-row {
+  display: flex;
+  gap: 6px;
+}
+.onboard-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  font-size: 0.95rem;
+  font-weight: 700;
+  outline: none;
+}
+.onboard-input:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+}
+.onboard-gender-row {
+  display: flex;
+  gap: 6px;
+}
+.onboard-gender-btn {
+  flex: 1;
+}
+.onboard-gender-btn.active {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.28);
+  color: #e0f2fe;
+}
+.onboard-swatch-row {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.onb-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.onb-swatch:hover {
+  transform: scale(1.1);
+}
+.onb-swatch.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #38bdf8;
+  transform: scale(1.12);
+}
+.onboard-footer {
+  margin-top: 16px;
+  display: flex;
+}
+.onboard-submit-btn {
+  width: 100%;
+  padding: 12px 16px;
+  font-size: 0.95rem;
+}
+@media (max-width: 560px) {
+  .onboard-body {
+    grid-template-columns: 1fr;
+  }
+  .onboard-avatar-canvas {
+    width: 170px;
+    height: 178px;
+  }
+}
 .rrs-rumor {
   padding: 6px 9px;
   border-radius: 8px;

@@ -5242,6 +5242,7 @@ function stepTelemetryAndExitOutcome(session, dt, callbacks) {
         Math.round(Math.max(0, (session.rigPerf?.scoreBonusMult || 1) - 1) * 1200),
       bossBonusScore: session.secretLair?.bonusScore || 0,
       rankScoreMult: session.rankProfile?.perks?.scoreBonusMult || 1.0,
+      gearOnlyLoot: Boolean(session.gearOnlyLoot),
       photoBonusScore: session.camera?.photoBonusScore || 0,
       encounterBonusScore: session.encounters?.encounterBonusScore || 0,
       drillBonusScore: session.drills?.bonusScore || 0,

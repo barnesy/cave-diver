@@ -2652,33 +2652,39 @@ export class CaveRenderer {
       ctx.lineTo(x1, sy + tick);
       ctx.stroke();
 
-      // Quiet micro-label directly above horizontal line
-      ctx.globalAlpha = nearDepth ? 0.84 : 0.56;
-      ctx.textAlign = 'center';
-      const cx = (x0 + x1) * 0.5;
-      ctx.font = `700 ${Math.max(9.5, Math.round(0.27 * scale))}px ui-monospace, monospace`;
+      // Skip duplicate 6m zone-line center label on shipwrecks where the 6m trapeze bar already labels it cleanly
+      const onWreckDecoBar = Boolean(this.level.shotLine && Math.abs(z.y - 6) < 1.5);
+      if (!onWreckDecoBar) {
+        // Quiet micro-label directly above horizontal line
+        ctx.globalAlpha = nearDepth ? 0.84 : 0.56;
+        ctx.textAlign = 'center';
+        const cx = (x0 + x1) * 0.5;
+        ctx.font = `700 ${Math.max(9.5, Math.round(0.27 * scale))}px ui-monospace, monospace`;
 
-      let label = z.title;
-      if (unifiedAir && /SWITCH|TMX|EAN32/i.test(String(label || ''))) {
-        label = `${Math.round(z.y)}m · CAVERN ZONE`;
-      }
-      if (z.id === 'zone-deco' && diveState) {
-        if (diveState.stopDepthM > 0) {
-          const s = Math.max(0, Math.ceil(diveState.stopRemainingSec));
-          label = unifiedAir
-            ? `6m SAFETY STOP · 0:${String(s).padStart(2, '0')}`
-            : diveState.activeGasId === 'O2'
-              ? `6m Deco · O2 0:${String(s).padStart(2, '0')}`
-              : `6m Deco · Switch O2 [3] (0:${String(s).padStart(2, '0')})`;
-        } else if (diveState.maxDepthM > 20) {
-          label = unifiedAir ? '6m Safety Stop · Clear ✓' : '6m Deco · Clear ✓';
+        let label = z.title;
+        if (unifiedAir && /SWITCH|TMX|EAN32/i.test(String(label || ''))) {
+          label = `${Math.round(z.y)}m · CAVERN ZONE`;
+        } else if (unifiedAir && /O2\s*100%|DECO\s*TRAPEZE|O₂\s*DECO|MASTHEAD\s*DECO/i.test(String(label || ''))) {
+          label = '6m SAFETY STOP';
         }
+        if (z.id === 'zone-deco' && diveState) {
+          if (diveState.stopDepthM > 0) {
+            const s = Math.max(0, Math.ceil(diveState.stopRemainingSec));
+            label = unifiedAir
+              ? `6m SAFETY STOP · 0:${String(s).padStart(2, '0')}`
+              : diveState.activeGasId === 'O2'
+                ? `6m Deco · O2 0:${String(s).padStart(2, '0')}`
+                : `6m Deco · Switch O2 [3] (0:${String(s).padStart(2, '0')})`;
+          } else if (diveState.maxDepthM > 20) {
+            label = unifiedAir ? '6m Safety Stop · Clear ✓' : '6m Deco · Clear ✓';
+          }
+        }
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.72)';
+        ctx.strokeText(label, cx, sy - 6);
+        ctx.fillStyle = z.color;
+        ctx.fillText(label, cx, sy - 6);
       }
-      ctx.lineWidth = 2.6;
-      ctx.strokeStyle = 'rgba(2, 6, 23, 0.72)';
-      ctx.strokeText(label, cx, sy - 6);
-      ctx.fillStyle = z.color;
-      ctx.fillText(label, cx, sy - 6);
     }
     ctx.restore();
   }

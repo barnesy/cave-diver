@@ -41,7 +41,7 @@ const nowMs = () => (typeof performance !== 'undefined' && performance.now ? per
 let trysteroModulePromise = null;
 function loadTrystero() {
   if (!trysteroModulePromise) {
-    trysteroModulePromise = import('../vendor/trystero-nostr.min.js?v=343');
+    trysteroModulePromise = import('../vendor/trystero-nostr.min.js?v=344');
   }
   return trysteroModulePromise;
 }
@@ -777,7 +777,10 @@ export class LanClient {
   async _cloudSyncRoom(force = false) {
     if (this.transport !== 'p2p' || !this._p2pHost || !this.room) return;
     const now = Date.now();
-    const waitMs = 800 - (now - this._lastCloudSyncAt);
+    if (this._cloudRoomDegradedUntil && now < this._cloudRoomDegradedUntil) {
+      return;
+    }
+    const waitMs = 3500 - (now - this._lastCloudSyncAt);
     if (!force && waitMs > 0) {
       if (!this._cloudSyncTimer) {
         this._cloudSyncTimer = setTimeout(() => {
@@ -795,7 +798,7 @@ export class LanClient {
     try {
       const apiUrl = await this._getRoomApiUrl();
       if (!apiUrl) return;
-      await fetch(apiUrl, {
+      const res = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -805,6 +808,14 @@ export class LanClient {
           snapshot: this._p2pHost.exportSnapshot(),
         }),
       });
+      if (!res.ok) {
+        if (res.status >= 500) this._cloudRoomDegradedUntil = Date.now() + 300000;
+        return;
+      }
+      const data = await res.json().catch(() => null);
+      if (data?.degraded) {
+        this._cloudRoomDegradedUntil = Date.now() + 300000;
+      }
     } catch {}
   }
 

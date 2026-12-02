@@ -29,7 +29,7 @@ export const LEVEL_24 = {
     name: 'Bimini Lagoon Skylight',
   },
   haloclineY: 22.0,
-  parTimeSec: 245,
+  parTimeSec: 155,
   lined: true,
   reelMetersPerDiver: 0,
   turnaroundCheckpointId: 'cp4',

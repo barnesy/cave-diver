@@ -74,11 +74,11 @@ export function drawTopsideAtmosphereExtras(renderer, ctx, visX0, visX1, toScree
         ctx.beginPath();
         ctx.arc(dx, dy, Math.max(2.6, 0.11 * scale), 0, Math.PI * 2);
         ctx.fill();
-        if (scale >= 16) {
+        if (scale >= 16 && dm !== 6) {
           ctx.font = '800 9px ui-monospace, SFMono-Regular, Menlo, monospace';
-          ctx.fillStyle = dm === 6 ? 'rgba(134, 239, 172, 0.88)' : 'rgba(253, 224, 71, 0.8)';
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.8)';
           ctx.textAlign = 'left';
-          ctx.fillText(dm === 6 ? '6m O₂ STOP' : '12m SHOT', dx + 6, dy + 3);
+          ctx.fillText('12m SHOT', dx + 6, dy + 3);
         }
       }
 

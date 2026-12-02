@@ -141,6 +141,7 @@ export function computeDiverScoreSummary({
   expeditionBonusScore = 0,
   bossBonusScore = 0,
   rankScoreMult = 1.0,
+  gearOnlyLoot = false,
   mutatorId = '',
   expeditionModifiers = [],
 }) {
@@ -208,7 +209,8 @@ export function computeDiverScoreSummary({
   const modCalc = computeModifierScoreMultiplier(expeditionModifiers);
   const modifierBonusScore = alive && modCalc.bonusPct > 0 ? Math.round(preModScore * (modCalc.bonusPct / 100)) : 0;
   const totalScore = preModScore + modifierBonusScore;
-  const baseMaxPossible = 1000 + 800 + maxCollectiblePoints + 400 + 700 + 250 + maxHatchBonus;
+  const effectiveMaxCollectibles = gearOnlyLoot ? 0 : maxCollectiblePoints + 400;
+  const baseMaxPossible = 1000 + 800 + effectiveMaxCollectibles + 700 + 250 + maxHatchBonus;
   const maxPossible =
     baseMaxPossible +
     MAX_PHOTO_BONUS +

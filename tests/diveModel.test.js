@@ -4090,6 +4090,7 @@ test('v120 Technical Dive Planner (Custom Trimix/Nitrox), Physical Stage Tank Dr
   sCustom.diveState.tanks.EAN32.bar = 60;
   assert.equal(dropStageTank(sCustom).reason, 'low-gas', 'Cannot drop stage bottle below 75 bar');
 
+  sCustom.treasureChests = []; // Avoid random chest spawn near (18, 14) auto-refilling EAN32 before stage retrieval
   sCustom.diveState.tanks.EAN32.bar = 180;
   sCustom.diveState.tanks.EAN32.litersRemaining = (180 / 200) * sCustom.diveState.tanks.EAN32.maxLiters;
   const syncEvents = [];
@@ -17185,4 +17186,43 @@ test('v343 Progression & Gameplay Simplification: Dance-First Win Screen, Main M
 
   const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('id="setup-card-role" class="dive-setup-item" hidden'), 'Crew Specialty Role selector must be hidden');
+});
+
+test('v344 Diver Onboarding Modal, gearOnlyLoot Grade Ceiling, Shadow Glide Corridor Stealth & Chuuk Lagoon Sky', async () => {
+  const fs = await import('node:fs');
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { computeDiverScoreSummary } = await import('../public/js/game/scoring.js');
+  const { needsDiverOnboarding, pickRandomDiverCallsign } = await import('../public/js/ui/diverOnboardingController.js');
+
+  // 1. Onboarding modal exists in index.html & triggers cleanly when callsign is missing
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="modal-diver-onboarding"'), 'Diver onboarding modal must exist');
+  assert.ok(html.includes('id="onboard-avatar-canvas"') && html.includes('id="onboard-callsign-input"'));
+  assert.equal(needsDiverOnboarding({ getItem: () => '' }), true);
+  assert.equal(needsDiverOnboarding({ getItem: () => 'ReefHawk' }), false);
+  assert.ok(pickRandomDiverCallsign().length >= 3);
+
+  // 2. gearOnlyLoot removes disabled collectibles from grade denominator so clean L3/L4 runs earn S/S+
+  const thistlegorm = LEVELS.find((l) => l.id === 'ss-thistlegorm-wreck');
+  const cleanRun = computeDiverScoreSummary({
+    level: thistlegorm,
+    diveState: { alive: true, cnsPercent: 0, dcsStress: 0, hypoxiaStress: 0, narcosisLevel: 0, tanks: { EAN32: { bar: 180 }, TMX1455: { bar: 180 }, O2: { bar: 200 } }, mixes: { EAN32: { startBar: 200 }, TMX1455: { startBar: 200 }, O2: { startBar: 200 } } },
+    checkpointsHit: new Set(thistlegorm.checkpoints.map((c) => c.id)),
+    collectedIds: new Set(),
+    exploredCount: 85,
+    totalExploreCells: 100,
+    diveTimeSec: 110,
+    expeditionBonusScore: 600,
+    gearOnlyLoot: true,
+  });
+  assert.ok(cleanRun.rank.grade === 'S' || cleanRun.rank.grade === 'S+', `Expected S/S+ under gearOnlyLoot, got ${cleanRun.rank.grade}`);
+
+  // 3. L4 Fujikawa Maru uses tropical Pacific sky backdrop (distinct from Red Sea desert) & tighter par times
+  const fuj = LEVELS.find((l) => l.id === 'fujikawa-maru-chuuk');
+  assert.equal(fuj.theme.skyBackdrop, '/assets/sky-abaco.jpg');
+  assert.ok(fuj.parTimeSec <= 160 && thistlegorm.parTimeSec <= 170);
+
+  // 4. Keep main.js under line-count guardrail
+  const mainLines = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8').split('\n').length;
+  assert.ok(mainLines < 7500, `main.js must stay < 7500 lines (got ${mainLines})`);
 });

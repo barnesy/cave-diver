@@ -560,10 +560,13 @@ export const wreckAndInteractivesMethods = {
           ctx.fillStyle = '#ecfdf5';
           ctx.fillRect(bx + (ox - 0.15) * scale, by + 0.25 * scale, 0.3 * scale, 0.16 * scale);
         }
-        ctx.font = `700 ${Math.max(10, Math.round(scale * 0.36))}px ui-monospace, monospace`;
+        ctx.font = `700 ${Math.max(10, Math.round(scale * 0.34))}px ui-monospace, monospace`;
         ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(167, 243, 208, 0.92)';
-        ctx.fillText('6m O₂ DECO BAR', bx, by - 0.34 * scale);
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.78)';
+        ctx.strokeText('6m SAFETY STOP', bx, by - 0.56 * scale);
+        ctx.fillStyle = 'rgba(167, 243, 208, 0.96)';
+        ctx.fillText('6m SAFETY STOP', bx, by - 0.56 * scale);
       }
     }
 

@@ -69,7 +69,7 @@ export const LEVEL_2 = {
     // 8. Steep climb toward Duck-Under Crest
     { ax: 118, ay: 60.2, bx: 132, by: 42.0, ra: 3.8, rb: 2.4 },
     // 9. The Duck-Under Squeeze (dips back down under an overhanging chert shelf!)
-    { ax: 132, ay: 42.0, bx: 148, by: 47.2, ra: 2.0, rb: 1.85 },
+    { ax: 132, ay: 42.0, bx: 148, by: 47.2, ra: 2.45, rb: 2.35 },
     // 10. Lower Chert Gallery leading to S-Bend Rift
     { ax: 148, ay: 47.2, bx: 168, by: 36.5, ra: 2.2, rb: 3.1 },
     // 11. Zig-zag Diagonal Fissure cutting up & back left toward 22m Switch

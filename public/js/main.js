@@ -167,6 +167,7 @@ import {
 } from './game/diveSession.js';
 import { isLevelUnlocked, getUnlockRequirementForLevel } from './game/levelProgression.js';
 import { computeDiverRankProfile, getNextDocksideBossRumor } from './game/progressionSkills.js';
+import { createDiverOnboardingController, needsDiverOnboarding } from './ui/diverOnboardingController.js';
 import {
   computeDiverScoreSummary,
   computeTeamScoreSummary,
@@ -446,18 +447,15 @@ function requireCallsign() {
   if (activeMenuTab === 'leaderboards') {
     setActiveMenuTab('solo');
   }
-  setHomeMenuOpen(true);
-  playerNameInput?.classList.remove('invalid');
-  void playerNameInput?.offsetWidth;
-  playerNameInput?.classList.add('invalid');
-  playerNameInput?.focus();
-  playerNameInput?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  showToast(`Enter your diver callsign (1–${CALLSIGN_MAX_LEN} chars) in the ☰ Menu to dive!`, 3.0);
-  if (lanStatus && (!soloPanel || !soloPanel.hidden)) {
-    lanStatus.hidden = false;
-    lanStatus.className = 'lan-status warn';
-    lanStatus.textContent = `Enter a diver callsign (1–${CALLSIGN_MAX_LEN} chars) in the ☰ Menu first.`;
+  if (typeof diverOnboardingCtrl !== 'undefined' && diverOnboardingCtrl?.open) {
+    diverOnboardingCtrl.open();
+    return '';
   }
+  setHomeMenuOpen(true);
+  const accPrefs = document.getElementById('home-menu-account-prefs');
+  if (accPrefs) accPrefs.open = true;
+  playerNameInput?.focus();
+  showToast(`Enter your diver callsign (1–${CALLSIGN_MAX_LEN} chars) to dive!`, 3.0);
   return '';
 }
 
@@ -601,7 +599,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=343',
+  mapRasterUrl: './assets/map-expedition.jpg?v=344',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -1981,18 +1979,12 @@ function toggleAiBuddyPreference() {
 menuAiBuddyPillEl?.addEventListener('click', toggleAiBuddyPreference);
 syncAiBuddyUi();
 
-// Player classes / Crew Specialty Roles disabled in v343 for streamlined gear-first progression
+// Player classes / Crew Specialty Roles disabled in v344 for streamlined gear-first progression
 const CREW_ROLE_PREF_KEY = 'caveDiverCrewRole_v1';
 let activeCrewRoleId = 'balanced';
 const menuRolePillEl = document.getElementById('menu-role-pill');
-function syncCrewRoleUi() {
-  activeCrewRoleId = 'balanced';
-  syncSetupDrawerSummary();
-}
-function cycleCrewRolePreference() {
-  activeCrewRoleId = 'balanced';
-  syncCrewRoleUi();
-}
+const syncCrewRoleUi = () => { activeCrewRoleId = 'balanced'; syncSetupDrawerSummary(); };
+const cycleCrewRolePreference = () => syncCrewRoleUi();
 syncCrewRoleUi();
 
 // Dynamic Surface Weather & Time-of-Day preference (v137)
@@ -2417,6 +2409,16 @@ const avatarCreatorCtrl = createAvatarCreatorController({
       lan.setPlayerStatus({ livery: liveryWorkshop.getActiveRigLivery(), crewRoleId: activeCrewRoleId, avatar: saved, dockDance: getHomeDockAvatarDance() });
     }
   },
+});
+const diverOnboardingCtrl = createDiverOnboardingController({
+  sanitizeCallsign: sanitizeCallsignInput,
+  showToast,
+  onComplete: ({ callsign, avatar }) => {
+    if (playerNameInput) { playerNameInput.value = callsign; syncCallsignCount(); }
+    if (lan.room) lan.setPlayerStatus({ livery: liveryWorkshop.getActiveRigLivery(), crewRoleId: activeCrewRoleId, avatar, dockDance: getHomeDockAvatarDance() });
+    renderHomeAvatarBadge();
+  },
+  onOpenFullStudio: () => avatarCreatorCtrl.openAvatarCreator(),
 });
 const bountiesCtrl = createBountiesController({
   loadCareerLogbook,
@@ -2965,6 +2967,7 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
         (session.aiBuddiesRescued || 0) * 450,
       bossBonusScore: session.secretLair?.bonusScore || 0,
       rankScoreMult: session.rankProfile?.perks?.scoreBonusMult || 1.0,
+      gearOnlyLoot: Boolean(session.gearOnlyLoot),
       photoBonusScore: (session.camera?.photoBonusScore || 0) + (session.photoCompositionBonus || 0),
       encounterBonusScore: session.encounters?.encounterBonusScore || 0,
       drillBonusScore: session.drills?.bonusScore || 0,
@@ -6851,7 +6854,7 @@ function stepSimulation(dt) {
     dt,
   });
 
-  // v325/v343 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp on alerts, combat, deco, low air, or predators)
+  // v325/v344 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp on alerts, combat, deco, low air, or predators)
   const activeBarNow = diveState.tanks?.[diveState.activeGasId]?.bar ?? 200;
   const isCalmNominalCruise =
     !session.endedState &&
@@ -7421,6 +7424,7 @@ async function bootGame() {
   }
 
   initGitHubAuth();
+  if (!INITIAL_ROOM_CODE && needsDiverOnboarding()) diverOnboardingCtrl?.open();
   requestAnimationFrame(frame);
 
   // v325 One-Click Proving Grounds Test Dive handoff from Sets & Legendaries Mixer (/codex -> ?codexTrial=1)
@@ -7434,9 +7438,7 @@ async function bootGame() {
       const trialLivery = parsed?.livery ? sanitizeRigLivery(parsed.livery) : null;
       const trialLabel = typeof parsed?.label === 'string' && parsed.label.trim() ? parsed.label.trim() : 'Codex Hybrid Mix';
       if (trialLivery && liveryWorkshop?.startFieldTestDive) {
-        setTimeout(() => {
-          liveryWorkshop.startFieldTestDive({ trialLivery, trialLabel });
-        }, 120);
+        setTimeout(() => liveryWorkshop.startFieldTestDive({ trialLivery, trialLabel }), 120);
       }
     }
   } catch {}
