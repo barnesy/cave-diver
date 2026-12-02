@@ -2435,12 +2435,14 @@ test('v99 reliability fixes: wreck ascent checkpoint gating, hatchBonusScore, dr
   const certs = computeCertifications(book, LEVELS);
   assert.equal(certs.earned.some((c) => c.id === 'full-cave'), false, 'Clearing 6 lined sites must NOT award Full Cave without an unlined reel clear');
 
-  // 5. CAMPAIGN_PLAN rank & Tier 5 authority (no rank collision between Victoria and Boy-Bulok)
+  // 5. CAMPAIGN_PLAN rank & Tier 5 authority (no rank collision between Victoria, Boy-Bulok & Krubera finale)
   const boyMeta = getLevelMeta('boy-bulok-asian-sump');
   const vicMeta = getLevelMeta('hms-victoria-battleship');
-  assert.equal(boyMeta.rank, 30);
+  const kruMeta = getLevelMeta('krubera-voronya-sump');
+  assert.equal(boyMeta.rank, 36);
   assert.equal(boyMeta.tier, 5);
-  assert.equal(vicMeta.rank, 25);
+  assert.equal(kruMeta.rank, 37);
+  assert.equal(vicMeta.rank, 31);
 });
 
 test('v100 Cave Interactive Parity: all 27 caves enriched with open-water stage caches, markers, currents/surges, line traps & co-op sync', () => {
@@ -15922,23 +15924,27 @@ test('v325 Taller Hero Victory Dance Floor (720x410), Slim 2-Button Sticky Foote
   const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   const css = fs.readFileSync(new URL('../public/css/style.css', import.meta.url), 'utf8');
 
-  // 1. Taller 720x410 dance stage placed at the very top of #debrief-victory-wrap (before photo booth tools)
+  // 1. Taller 720x410 dance stage placed at the VERY TOP of the win screen (above Score & Rank Banner)
+  const victoryIdx = html.indexOf('id="debrief-victory-wrap"');
+  const scoreIdx = html.indexOf('class="debrief-hero"');
+  const rankIdx = html.indexOf('id="debrief-rank-strip"');
   const canvasIdx = html.indexOf('id="debrief-victory-canvas"');
   const cypherIdx = html.indexOf('id="debrief-victory-cypher"');
   const dancesIdx = html.indexOf('id="debrief-victory-dances"');
   const boothFooterIdx = html.indexOf('class="victory-booth-footer"');
+  assert.ok(victoryIdx > 0 && scoreIdx > victoryIdx && rankIdx > scoreIdx, 'Dance screen must appear at the top above Score & Rank Banner');
   assert.ok(canvasIdx > 0 && cypherIdx > canvasIdx && dancesIdx > cypherIdx && boothFooterIdx > dancesIdx, 'Dance canvas -> cypher -> moves must appear above secondary booth tools');
   assert.ok(html.includes('width="720" height="410"'));
   assert.ok(css.includes('aspect-ratio: 720 / 410'));
 
-  // 2. Sticky footer holds ONLY the 1-2 primary next-dive buttons; sharing & menu sit in non-sticky .debrief-secondary-actions
+  // 2. Sticky footer holds Main Menu + Next Dive (with Dive Again fallback); sharing & replay sit in non-sticky .debrief-secondary-actions
   const secStart = html.indexOf('class="debrief-secondary-actions"');
   const stickyStart = html.indexOf('class="menu-actions debrief-sticky-actions"');
   const stickyBlock = html.slice(stickyStart, html.indexOf('</div>', stickyStart));
   const secBlock = html.slice(secStart, stickyStart);
   assert.ok(secStart > 0 && stickyStart > secStart);
-  assert.ok(secBlock.includes('id="btn-debrief-share-card"') && secBlock.includes('id="btn-debrief-challenge"') && secBlock.includes('id="btn-menu"'));
-  assert.ok(stickyBlock.includes('id="btn-next-level"') && stickyBlock.includes('id="btn-retry"'));
+  assert.ok(secBlock.includes('id="btn-debrief-share-card"') && secBlock.includes('id="btn-debrief-challenge"') && secBlock.includes('id="btn-retry"'));
+  assert.ok(stickyBlock.includes('id="btn-menu"') && stickyBlock.includes('id="btn-next-level"') && stickyBlock.includes('id="btn-retry-sticky"'));
   assert.equal(stickyBlock.includes('id="btn-debrief-share-card"'), false, 'Share Card must not bloat sticky action bar');
   assert.equal(stickyBlock.includes('id="btn-debrief-challenge"'), false, 'Challenge must not bloat sticky action bar');
 });
@@ -16824,6 +16830,7 @@ test('v339 Subtle Environmental Storytelling (Explorer Chalk Tells & Boss Veil B
   assert.ok(mainLines < 7500, `main.js must stay < 7500 lines (got ${mainLines})`);
 });
 
+
 test('v340 Facing-First Harpoon Firing & Tap-and-Hold Stick Redirection', async () => {
   const fs = await import('node:fs');
   const { LEVELS } = await import('../public/js/levels/index.js');
@@ -17084,4 +17091,98 @@ test('v342 World-Label De-Overlap, Active Dive Buffs Micro-Strip & Tactile Harpo
   const mainLines = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8').split('\n').length;
   assert.ok(rendererLines < 4000, `renderer.js must stay < 4000 lines (got ${rendererLines})`);
   assert.ok(mainLines < 7500, `main.js must stay < 7500 lines (got ${mainLines})`);
+});
+
+test('v343 Progression & Gameplay Simplification: Dance-First Win Screen, Main Menu + Next Dive Sticky Bar, Uncapped Boss/Modifier Scoring, Silt Stealth & Class-Free UI', async () => {
+  const fs = await import('node:fs');
+  const { LEVELS } = await import('../public/js/levels/index.js');
+  const { computeDiverScoreSummary, computeTeamScoreSummary } = await import('../public/js/game/scoring.js');
+  const { computeEnemyDetectionRadius, stepHardcoreCaveEnemies } = await import('../public/js/game/hardcoreEnemies.js');
+  const { createDiveSession } = await import('../public/js/game/diveSession.js');
+  const { getAscentInstruction } = await import('../public/js/physics/diveModel.js');
+  const { computeSiteGearPowerRecommendation } = await import('../public/js/game/levelProgression.js');
+  const { applyTrenchPerkToSession } = await import('../public/js/game/abyssalTrench.js');
+  const { renderProgressionReadinessStrip } = await import('../public/js/ui/progressionPanel.js');
+
+  // 1. Boss kills (+2500 pts), Mastery Modifiers, and Diver Rank score bonus are no longer clipped to 950 pts
+  const baseSum = computeDiverScoreSummary({
+    level: LEVELS[0],
+    diveState: { alive: true, cnsPercent: 0, dcsStress: 0, hypoxiaStress: 0, narcosisLevel: 0, tanks: { EAN32: { bar: 180 }, TMX1455: { bar: 180 }, O2: { bar: 200 } }, mixes: { EAN32: { startBar: 200 }, TMX1455: { startBar: 200 }, O2: { startBar: 200 } } },
+    checkpointsHit: new Set(LEVELS[0].checkpoints.map((c) => c.id)),
+    collectedIds: new Set(),
+    exploredCount: 50,
+    totalExploreCells: 100,
+    diveTimeSec: 120,
+    expeditionBonusScore: 400,
+    bossBonusScore: 2500,
+    rankScoreMult: 1.1,
+    expeditionModifiers: ['blackout-abyss'],
+  });
+  assert.equal(baseSum.bossBonusScore, 2500);
+  assert.ok(baseSum.rankBonusScore > 0, 'Rank score bonus must be applied');
+  assert.ok(baseSum.modifierBonusScore > 0, 'Mastery modifier score bonus must be applied');
+  const teamSum = computeTeamScoreSummary(baseSum, []);
+  assert.equal(teamSum.teamScore, baseSum.totalScore, 'Team summary must include boss, rank, and modifier bonuses');
+
+  // 2. Silt clouds act as tactical stealth cover reducing predator detection radius
+  const enemy = { kind: 'cave-moray', detectRange: 13.0, stealthAvoidable: true };
+  const clearR = computeEnemyDetectionRadius(enemy, { torchOn: true, vx: 1.0, vy: 0 }, null, 'standard', 0);
+  const siltR = computeEnemyDetectionRadius(enemy, { torchOn: true, vx: 1.0, vy: 0 }, null, 'standard', 0.8);
+  assert.ok(siltR < clearR * 0.72, `Dense silt must reduce predator detection (${siltR.toFixed(2)} vs ${clearR.toFixed(2)})`);
+
+  // 3. Predator kill populates causeOfFailure + failureDetail cleanly
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true });
+  sess.diveState.health = 5;
+  const pred = sess.hardcoreEnemies[0];
+  pred.x = sess.diver.x;
+  pred.y = sess.diver.y;
+  pred.alive = true;
+  sess._hcHitIframesSec = 0;
+  stepHardcoreCaveEnemies(sess, 0.016);
+  assert.equal(sess.diveState.alive, false);
+  assert.ok(String(sess.diveState.causeOfFailure || '').includes('AMBUSHED'), 'Predator kill must set causeOfFailure');
+
+  // 4. Unified Air ascent instructions never emit ghost SWITCH TO EAN32 / TAP O2 prompts
+  const ascentAuto = getAscentInstruction(
+    { activeGasId: 'TMX1455', stopDepthM: 6, stopRemainingSec: 12, tanks: { EAN32: { bar: 180 }, O2: { bar: 180 } }, mixes: {} },
+    18,
+    new Set(['cp4', 'cp5']),
+    { turnaroundId: 'cp4', switchId: 'cp5', switchDepthM: 22 },
+    null,
+    { autoRegulateGas: true }
+  );
+  assert.ok(ascentAuto && !ascentAuto.title.includes('SWITCH TO EAN32') && !ascentAuto.title.includes('TAP O2'));
+
+  // 5. Abyssal Trench Reserve Gas perk updates litersRemaining so physiology doesn't wipe it out
+  const trenchSess = createDiveSession(LEVELS[0], { autoRegulateGas: true });
+  const beforeLiters = trenchSess.diveState.tanks.EAN32.litersRemaining;
+  applyTrenchPerkToSession(trenchSess, { pendingPerkId: 'reserve-stage' });
+  assert.ok(trenchSess.diveState.tanks.EAN32.litersRemaining > beforeLiters, 'Reserve Gas perk must update litersRemaining');
+
+  // 6. Re-ordered shallow sites stay Tier I-II and Krubera-Voronya is the L37 finale
+  const fujIdx = LEVELS.findIndex((l) => l.id === 'fujikawa-maru-chuuk');
+  assert.ok(fujIdx <= 5, `Fujikawa Maru (34m) must sit in early Tier I (got L${fujIdx + 1})`);
+  assert.ok(computeSiteGearPowerRecommendation(LEVELS[fujIdx], fujIdx).tier <= 2);
+  assert.equal(LEVELS[LEVELS.length - 1].id, 'krubera-voronya-sump', '198m Krubera-Voronya must be L37 finale');
+
+  // 7. Player classes removed from UI & Doubloons chip shown in debrief rank banner
+  const mockHost = { innerHTML: '', hidden: true };
+  const mockDebrief = { innerHTML: '', hidden: true, querySelector: () => null };
+  renderProgressionReadinessStrip({
+    logbook: { cleared: { [LEVELS[0].id]: { score: 2000, grade: 'A' } } },
+    level: LEVELS[0],
+    levels: LEVELS,
+    hostEl: mockHost,
+    debriefEl: mockDebrief,
+    prevRank: 1,
+    doubloonsEarned: 140,
+    success: true,
+  });
+  assert.equal(mockHost.innerHTML.includes('rrs-build-pill'), false, 'Home readiness strip must not show player classes');
+  assert.equal(mockDebrief.innerHTML.includes('rrs-build-pill'), false, 'Debrief rank banner must not show player classes');
+  assert.ok(mockDebrief.innerHTML.includes('RANK UP!'), 'Debrief rank banner must celebrate Rank Up');
+  assert.ok(mockDebrief.innerHTML.includes('+140 Doubloons'), 'Debrief rank banner must display earned Doubloons');
+
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="setup-card-role" class="dive-setup-item" hidden'), 'Crew Specialty Role selector must be hidden');
 });

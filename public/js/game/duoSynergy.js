@@ -96,7 +96,7 @@ export function stepDuoSynergy(session, dt, peers = [], callbacks = {}) {
   // 2. Cross-Beam Torch Focus onto hidden chests, patrolling cave enemies, or bosses!
   if (diver.torchOn === false) return ds;
   const myAng = Number.isFinite(diver.torchAngle) ? diver.torchAngle : (diver.angle || 0);
-  const myRange = 17.5 * (session.rigPerf?.torchRangeMult || 1.0);
+  const myRange = 17.5 * (session.rigPerf?.torchReachMult || session.rigPerf?.torchRangeMult || 1.0);
 
   const prevFocusId = ds._prevFocusTargetId || '';
   const checkTarget = (tx, ty, kind, id, onReveal = null) => {

@@ -73,16 +73,26 @@ export {
  * All 30 campaign sites (23 Caves/Environments + 7 Technical Shipwrecks matching CAMPAIGN_PLAN) are registered here.
  */
 export const LEVELS = [
+  // Tier 1: Sunlit Cenotes, Florida Sinkhole, Shallow Wrecks & Megaliths (34-58m, lined)
   LEVEL_1,
   LEVEL_2,
   WRECK_THISTLEGORM,
+  WRECK_FUJIKAWA,
+  LEVEL_24,
+  // Tier 2: Mid-Depth Technical Wrecks & Caves (48-74m, lined)
+  WRECK_ZENOBIA,
+  WRECK_MARKGRAF,
+  LEVEL_27,
   WRECK_ORISKANY,
-  LEVEL_3,
+  LEVEL_26,
   LEVEL_21,
-  LEVEL_4,
+  LEVEL_3,
+  // Tier 3: Deep Lined Expeditions (74-96m)
   LEVEL_22,
+  LEVEL_4,
   WRECK_U1206,
   LEVEL_5,
+  // Tier 4: Unlined Reel Exploration (59-116m)
   LEVEL_6,
   LEVEL_7,
   WRECK_ANDREA_DORIA,
@@ -93,6 +103,7 @@ export const LEVELS = [
   LEVEL_23,
   LEVEL_12,
   LEVEL_13,
+  // Tier 5: Ultra-Deep Hypoxic Sumps & Abyssal Wrecks (120-198m)
   WRECK_BRITANNIC,
   LEVEL_14,
   LEVEL_15,
@@ -103,13 +114,7 @@ export const LEVELS = [
   WRECK_EDMUND_FITZGERALD,
   LEVEL_19,
   LEVEL_20,
-  LEVEL_24,
-  WRECK_ZENOBIA,
   LEVEL_25,
-  LEVEL_26,
-  WRECK_FUJIKAWA,
-  LEVEL_27,
-  WRECK_MARKGRAF,
 ];
 
 const LAZY_INTERACTIVE_KEYS = ['stageCaches', 'lineAnchors', 'caveCurrents', 'surgeZones', 'snagZones'];

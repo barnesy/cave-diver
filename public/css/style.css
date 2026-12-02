@@ -17695,6 +17695,11 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   border: 1px solid rgba(250, 204, 21, 0.55);
   color: #fef08a;
 }
+.rrs-chip.doubloons {
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  color: #fde68a;
+}
 .rrs-rumor {
   padding: 6px 9px;
   border-radius: 8px;

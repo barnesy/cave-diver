@@ -601,7 +601,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=342',
+  mapRasterUrl: './assets/map-expedition.jpg?v=343',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -1599,7 +1599,7 @@ function handleCombatDash() {
       y: Math.round(session.diver.y * 10) / 10,
       angle: Math.round(Math.atan2(lair.dashDirY || 0, lair.dashDirX || 1) * 100) / 100,
     });
-  } else if (!res.ok && res.reason === 'low_battery') {
+  } else if (!res.ok && (res.reason === 'low-battery' || res.reason === 'low_battery')) {
     showToast('⚡ Need 12% Scooter Battery to Hydro-Dash — grab a Battery Cell!', 1.8);
   }
   return true;
@@ -1637,7 +1637,12 @@ function syncCombatModeHud(sess) {
 function fireSpeargunAction({ aimAngle = null, isTap = false } = {}) {
   if (mode !== 'diving' || !session || divePaused || photoModeState.active || session.endedState) return false;
   const lair = session.secretLair;
-  if (!lair?.weaponEquipped || (!lair.harpoonAlwaysReady && (!lair.combatMode || lair.bossDefeated)) || !session.diveState?.alive) return false;
+  if (!lair || !session.diveState?.alive) return false;
+  // Auto-arm harpoon on first fire press when alwaysHarpoon is active (no ambush holster tax!)
+  if (session.alwaysHarpoon && !lair.weaponEquipped) {
+    toggleHarpoonMode(session);
+  }
+  if (!lair.weaponEquipped || (!lair.harpoonAlwaysReady && (!lair.combatMode || lair.bossDefeated))) return false;
   audio.unlock();
   const torchAim = input.getTorchAim();
   const stickRedirect = Boolean(torchAim.active && (input.torchStickHeld || input.gpSpearHeld || input.spearKeyHeld || input.gamepadActive));
@@ -1976,37 +1981,18 @@ function toggleAiBuddyPreference() {
 menuAiBuddyPillEl?.addEventListener('click', toggleAiBuddyPreference);
 syncAiBuddyUi();
 
-// Crew Specialty Role selector (v156)
+// Player classes / Crew Specialty Roles disabled in v343 for streamlined gear-first progression
 const CREW_ROLE_PREF_KEY = 'caveDiverCrewRole_v1';
 let activeCrewRoleId = 'balanced';
-try {
-  const savedRole = localStorage.getItem(CREW_ROLE_PREF_KEY);
-  if (savedRole) activeCrewRoleId = getCrewRole(savedRole).id;
-} catch {}
 const menuRolePillEl = document.getElementById('menu-role-pill');
 function syncCrewRoleUi() {
-  const role = getCrewRole(activeCrewRoleId);
-  if (menuRolePillEl) {
-    menuRolePillEl.textContent = `${role.icon} ${role.shortLabel || role.name}`;
-    menuRolePillEl.classList.toggle('active', role.id !== 'balanced');
-  }
-  if (btnStageRole) btnStageRole.textContent = `${role.icon} ${role.shortLabel || role.name}`;
-  const roleDescEl = document.getElementById('setup-role-desc');
-  if (roleDescEl) {
-    roleDescEl.textContent = `${role.name}: ${role.perkText}`;
-  }
+  activeCrewRoleId = 'balanced';
   syncSetupDrawerSummary();
 }
 function cycleCrewRolePreference() {
-  activeCrewRoleId = cycleCrewRoleId(activeCrewRoleId);
-  try {
-    localStorage.setItem(CREW_ROLE_PREF_KEY, activeCrewRoleId);
-  } catch {}
-  const role = getCrewRole(activeCrewRoleId);
+  activeCrewRoleId = 'balanced';
   syncCrewRoleUi();
-  showToast(`${role.icon} Crew Role: ${role.name} — ${role.perkText}`, 3.0);
 }
-menuRolePillEl?.addEventListener('click', cycleCrewRolePreference);
 syncCrewRoleUi();
 
 // Dynamic Surface Weather & Time-of-Day preference (v137)
@@ -2932,20 +2918,29 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
   syncWakeLockFn?.();
 
   const btnRetry = document.getElementById('btn-retry');
+  const btnRetrySticky = document.getElementById('btn-retry-sticky');
   const btnMenu = document.getElementById('btn-menu');
   const inCoopCrew = Boolean(isMultiplayer && lan.room && lan.getPeers().length > 0);
-  if (btnRetry) btnRetry.textContent = inCoopCrew ? 'CO-OP ROOM LOBBY' : 'DIVE AGAIN';
-  if (btnMenu) btnMenu.textContent = inCoopCrew ? 'LEAVE CO-OP ROOM' : 'MAIN MENU';
+  const retryTxt = inCoopCrew ? 'CO-OP ROOM LOBBY' : '↺ DIVE AGAIN';
+  if (btnRetry) btnRetry.textContent = retryTxt;
+  if (btnRetrySticky) {
+    btnRetrySticky.textContent = retryTxt;
+    btnRetrySticky.onclick = () => btnRetry?.click();
+  }
+  if (btnMenu) btnMenu.textContent = inCoopCrew ? '🚪 Leave Room' : '🏠 Main Menu';
+  let canAdvance = false;
   if (btnNextLevel) {
     const curIdx = LEVELS.findIndex((l) => l.id === session.level?.id);
     const hasNext = curIdx >= 0 && curIdx + 1 < LEVELS.length;
-    const canAdvance = Boolean(success && hasNext && (!inCoopCrew || lan.isHost()));
+    canAdvance = Boolean(success && hasNext && (!inCoopCrew || lan.isHost()));
     btnNextLevel.hidden = !canAdvance;
     if (canAdvance) {
       const nextLvl = LEVELS[curIdx + 1];
-      btnNextLevel.textContent = `NEXT: L${curIdx + 2} ${nextLvl.name} →`;
+      btnNextLevel.textContent = `NEXT DIVE: L${curIdx + 2} ${nextLvl.name} →`;
     }
   }
+  if (btnRetrySticky) btnRetrySticky.hidden = canAdvance;
+  if (btnRetry) btnRetry.hidden = !canAdvance;
 
   const { diver, diveState, checkpointsHit, level } = session;
   const localSummary =
@@ -2968,6 +2963,8 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
         (session.contractBonusScore || 0) +
         (session.aiLeadBonusScore || 0) +
         (session.aiBuddiesRescued || 0) * 450,
+      bossBonusScore: session.secretLair?.bonusScore || 0,
+      rankScoreMult: session.rankProfile?.perks?.scoreBonusMult || 1.0,
       photoBonusScore: (session.camera?.photoBonusScore || 0) + (session.photoCompositionBonus || 0),
       encounterBonusScore: session.encounters?.encounterBonusScore || 0,
       drillBonusScore: session.drills?.bonusScore || 0,
@@ -3104,20 +3101,6 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
     }
   }
   audio.stopBossMusic?.();
-  renderProgressionReadinessStrip({
-    logbook: loadCareerLogbook(),
-    level,
-    levels: LEVELS,
-    rigPerf: session.rigPerf || null,
-    livery: liveryWorkshop?.getActiveRigLivery?.() || null,
-    debriefEl: document.getElementById('debrief-rank-strip'),
-    prevRank: session.rankProfile?.rank || 1,
-    stealthEvades: session.stealthEvades || 0,
-    duoBonusScore: session.duoSynergy?.duoBonusScore || 0,
-    accolades: computeDiveAccolades(session),
-    success,
-    onDiveNextSite: () => btnNextLevel?.click(),
-  });
   victoryPhotoCtrl.showVictoryPhoto({ success, level, score: teamSummary.teamScore, grade: teamSummary.teamRank?.grade || 'S', diverName: diver.name || playerNameInput?.value.trim() || 'You', livery: diver.livery || liveryWorkshop?.getActiveRigLivery?.() || null, squad: [...(session.aiSquad || []), ...(isMultiplayer ? lan.getPeers() : [])], boss: session.secretLair?.bossDefeated ? session.secretLair?.spec?.boss : null, lootCount: diveState.collectiblesFound || 0, totalCollectibles: level.collectibles?.length || 0, collectedItems: (level.collectibles || []).filter((c) => session.collectedIds?.has(c.id)).slice(0, 6), maxDepthM: diveState.maxDepthM || 0, diveTimeSec: diveState.diveTimeSec || 0, exploredPct: localSummary.exploredPct || 0, bodyRecovered: Boolean(session.bodyRecovered), blackBoxRecovered: Boolean(session.blackBox?.recovered), hatchesOpened: session.openedHatchIds?.size || 0, photosTaken: session.camera?.photos?.length || 0, techGear: session.gear || null, smbDeployed: Boolean(session.smbDeployed), weatherId: session.weather?.id || '', skyBackdropImg: renderer?.skyBackdropImg || null });
   const runChallengeCfg = {
     siteId: level.id,
@@ -3407,7 +3390,10 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
   });
 
   const runMs = session.runMilestones || {};
-  let updatedLogbook = recordDiveInLogbook(loadCareerLogbook(), {
+  const preBook = loadCareerLogbook();
+  const preDoubloons = preBook.doubloons || 0;
+  const preGearUnlocks = computeUnlockedGear(preBook, LEVELS).unlockedIds;
+  let updatedLogbook = recordDiveInLogbook(preBook, {
     levelId: level.id,
     success,
     score: teamSummary.teamScore,
@@ -3415,6 +3401,7 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
     maxDepthM: diveState.maxDepthM,
     diveTimeSec: diveState.diveTimeSec,
     difficulty: runDiff,
+    artifactsCollected: session.collectedIds?.size || 0,
     milestones: {
       equalizedBulkheads: session.equalizedHatchIds?.size || 0,
       drillsCompleted: session.drills?.completedCount || 0,
@@ -3444,6 +3431,31 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
     });
   }
   saveCareerLogbook(updatedLogbook);
+  // Auto-equip newly unlocked active Tech Gear (Sonar / DPV / CCR) on first unlock so players get them immediately
+  const postGear = computeUnlockedGear(updatedLogbook, LEVELS);
+  let autoEquippedAny = false;
+  for (const g of postGear.items) {
+    if (g.unlocked && !preGearUnlocks.has(g.id) && !savedGearLoadout[g.id]) {
+      savedGearLoadout[g.id] = true;
+      autoEquippedAny = true;
+    }
+  }
+  if (autoEquippedAny) saveGearLoadout();
+  renderProgressionReadinessStrip({
+    logbook: updatedLogbook,
+    level,
+    levels: LEVELS,
+    rigPerf: session.rigPerf || null,
+    livery: liveryWorkshop?.getActiveRigLivery?.() || null,
+    debriefEl: document.getElementById('debrief-rank-strip'),
+    prevRank: session.rankProfile?.rank || 1,
+    stealthEvades: session.stealthEvades || 0,
+    duoBonusScore: session.duoSynergy?.duoBonusScore || 0,
+    doubloonsEarned: Math.max(0, (updatedLogbook.doubloons || 0) - preDoubloons),
+    accolades: computeDiveAccolades(session),
+    success,
+    onDiveNextSite: () => btnNextLevel?.click(),
+  });
   if (success) { const prevR = session.rankProfile?.rank || 1; const nextR = computeDiverRankProfile(updatedLogbook); const rumor = getNextDocksideBossRumor(updatedLogbook, LEVELS); if (nextR.rank > prevR) showToast(`${nextR.icon} RANK UP: ${nextR.title} · Unlocked ${nextR.skillName}!`, 4.2, { critical: true }); else if (rumor && !claimedBoss) showToast(rumor.hint, 5.2); }
   renderTechGearDock();
   renderDailyChallengeCard();
@@ -6839,17 +6851,20 @@ function stepSimulation(dt) {
     dt,
   });
 
-  // v325 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp instantly on alerts, combat, low gas, or HUD touch)
+  // v325/v343 Calm Immersion HUD auto-fade when cruising nominally (snaps crisp on alerts, combat, deco, low air, or predators)
+  const activeBarNow = diveState.tanks?.[diveState.activeGasId]?.bar ?? 200;
   const isCalmNominalCruise =
     !session.endedState &&
     !session.secretLair?.combatMode &&
+    !session.nearbyHostile &&
     diveState.alive !== false &&
+    (diveState.health ?? 100) >= 95 &&
     (diveState.impairment?.primaryCondition || 'NOMINAL') === 'NOMINAL' &&
-    (diveState.decoCeilingM || 0) <= 0 &&
-    (diveState.o2Tox || 0) < 0.12 &&
-    (diveState.dcsRisk || 0) < 0.12 &&
+    (diveState.ceilingM || 0) <= 0 &&
+    (diveState.cnsPercent || 0) < 12 &&
+    (diveState.dcsStress || 0) < 12 &&
     (diveState.narcosisLevel || 0) < 0.15 &&
-    (diveState.activeTankBar ?? 200) >= 70 &&
+    activeBarNow >= 70 &&
     (!hudKitPopoverEl || hudKitPopoverEl.hidden) &&
     (!hudMenuPopover || hudMenuPopover.hidden) &&
     (!hudGasCalloutEl || hudGasCalloutEl.hidden) &&

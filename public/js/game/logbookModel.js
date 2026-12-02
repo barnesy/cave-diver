@@ -594,6 +594,7 @@ export function recordDiveInLogbook(
     maxDepthM = 0,
     diveTimeSec = 0,
     difficulty = 'standard',
+    artifactsCollected = 0,
     milestones = null,
   }
 ) {
@@ -650,6 +651,7 @@ export function recordDiveInLogbook(
     difficulty: normalizeDifficulty(difficulty) || 'standard',
     maxDepthM,
     diveTimeSec,
+    artifactsCollected: Math.max(0, Math.round(Number(artifactsCollected) || 0)),
   });
   if (payout.total > 0) {
     book.doubloons = Math.max(0, (book.doubloons || 0) + payout.total);
@@ -1832,9 +1834,9 @@ export function exportLogbookToJson(rawBook, levels = [], meta = {}) {
         records: book.daily?.records ? { ...book.daily.records } : {},
       },
       certifications: {
-        earnedCount: certs.earnedCount,
-        total: certs.total,
-        highestTitle: certs.highestTitle,
+        earnedCount: certs.earned?.length || 0,
+        total: certs.certs?.length || 0,
+        highestTitle: certs.highest?.title || '',
         earned: certs.certs.filter((c) => c.earned).map((c) => c.id),
       },
       fieldGuide: {

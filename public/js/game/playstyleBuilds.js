@@ -96,18 +96,21 @@ export function classifyPlaystyleBuild(rigPerf = null) {
   if (!rigPerf || typeof rigPerf !== 'object') {
     return PLAYSTYLE_BUILDS['balanced-explorer'];
   }
+  const siltMult = Number(rigPerf.siltStirMult ?? rigPerf.siltControlMult ?? 1);
+  const spearMult = Number(rigPerf.spearPowerMult ?? rigPerf.spearDamageMult ?? 1);
+  const crankMult = Number(rigPerf.crankSpeedMult ?? rigPerf.hatchCrankMult ?? 1);
   const stealthScore =
     Math.max(0, Number(rigPerf.stealth || rigPerf.stealthFactor || 0) * 140) +
-    Math.max(0, (1 - (Number(rigPerf.siltControlMult) || 1)) * 75);
+    Math.max(0, (1 - siltMult) * 75);
   const hunterScore =
-    Math.max(0, ((Number(rigPerf.spearDamageMult) || 1) - 1) * 150) +
+    Math.max(0, (spearMult - 1) * 150) +
     Math.max(0, (1 - (Number(rigPerf.spearFireRateMult) || 1)) * 110) +
     Math.max(0, (Number(rigPerf.combatMaxHpBonus) || 0) * 0.8);
   const techScore =
     Math.max(0, (Number(rigPerf.bonusStartBar) || 0) * 1.05) +
     Math.max(0, (1 - (Number(rigPerf.gasBurnMult) || 1)) * 150) +
     Math.max(0, ((Number(rigPerf.sonarRangeMult) || 1) - 1) * 85) +
-    Math.max(0, ((Number(rigPerf.hatchCrankMult) || 1) - 1) * 60);
+    Math.max(0, (crankMult - 1) * 60);
 
   const best = Math.max(stealthScore, hunterScore, techScore);
   if (best < 14) {

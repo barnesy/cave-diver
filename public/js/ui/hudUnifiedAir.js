@@ -96,7 +96,7 @@ export function syncTechGearHudView(sess, els, state = {}) {
   const torchOn = sess.diver?.torchOn !== false;
   const shadowGlide = Boolean(sess.stealthStatus?.shadowGlide);
   const nearSiltyFloor = Boolean(sess.diver?.nearSiltyFloor);
-  const kickStyle = sess.diver?.kickStyle || 'glide';
+  const kickStyle = sess.diver?.finTechnique || sess.diver?.kickStyle || 'glide';
   const hasSpear = Boolean(
     sess.alwaysHarpoon ||
       (sess.secretLair?.combatMode && sess.secretLair?.weaponEquipped && !sess.secretLair?.bossDefeated)

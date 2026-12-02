@@ -168,11 +168,14 @@ function _applyControlledEqualizeReward(session, eq, cache, callbacks = {}) {
 
   let extraMsg = 'Steady Lungs (-22% air burn · 18s)';
   if (cache?.stationType === 'deep-manifold') {
-    // Deep Manifold O2 Purge relieves accumulated decompression stress & tissue load slightly
+    // Deep Manifold O2 Purge relieves accumulated decompression stress & ZH-L16C tissue compartments
     diveState.dcsStress = Math.max(0, (diveState.dcsStress || 0) * 0.72);
-    if (Array.isArray(diveState.tissueN2)) {
-      for (let i = 0; i < diveState.tissueN2.length; i++) {
-        diveState.tissueN2[i] = Math.max(0.74, diveState.tissueN2[i] * 0.91);
+    if (Array.isArray(diveState.compartments)) {
+      for (let i = 0; i < diveState.compartments.length; i++) {
+        const comp = diveState.compartments[i];
+        if (!comp) continue;
+        if (Number.isFinite(comp.pN2)) comp.pN2 = Math.max(0.74, comp.pN2 * 0.91);
+        if (Number.isFinite(comp.pHe)) comp.pHe = Math.max(0, comp.pHe * 0.88);
       }
     }
     extraMsg = 'O₂ Purge + Steady Lungs (-22% air burn)';
@@ -396,7 +399,8 @@ export function stepStageEqualize(session, dt, callbacks = {}, { headBumpImpulse
   const speedMps = Math.hypot(diver.vx || 0, diver.vy || 0);
   const calmMult = speedMps < 0.75 ? 1.15 : 0.92;
   const coopMult = hasNearbyPeer ? STAGE_COOP_EQUALIZE_MULT : 1.0;
-  const rigMult = session.rigPerf?.hatchCrankMult ? Math.min(1.3, 0.85 + session.rigPerf.hatchCrankMult * 0.15) : 1.0;
+  const crankMult = session.rigPerf?.crankSpeedMult || session.rigPerf?.hatchCrankMult || 0;
+  const rigMult = crankMult ? Math.min(1.3, 0.85 + crankMult * 0.15) : 1.0;
   const rankEqMult = (session.rankProfile?.perks?.equalizeSpeedMult || 1.0) * (session.playstyleBuild?.perks?.equalizeSpeedMult || 1.0);
   const rate = STAGE_BASE_EQUALIZE_BAR_PER_SEC * calmMult * coopMult * rigMult * rankEqMult;
   const stepWanted = Math.min(rate * dt, headroom, rem);

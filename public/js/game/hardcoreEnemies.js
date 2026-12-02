@@ -135,7 +135,7 @@ function _hashSeed(str) {
  * Cutting torch ([L]), swimming calmly (< 1.35 m/s), and equipping Stealth gear
  * shrink detection radius by up to -65% on stealth-avoidable predators!
  */
-export function computeEnemyDetectionRadius(enemy, diver, rigPerf = null, difficulty = 'standard') {
+export function computeEnemyDetectionRadius(enemy, diver, rigPerf = null, difficulty = 'standard', localSiltDensity = 0) {
   const spec = HARDCORE_ENEMY_TYPES[enemy?.kind] || HARDCORE_ENEMY_TYPES['cave-moray'];
   const torchOff = diver?.torchOn === false;
   const speed = Math.hypot(diver?.vx || 0, diver?.vy || 0);
@@ -154,12 +154,15 @@ export function computeEnemyDetectionRadius(enemy, diver, rigPerf = null, diffic
   } else if (speed > 3.2 || diver?.dpvThrusting) {
     mult *= 1.15;
   }
+  // Dense floor silt clouds act as tactical stealth smoke-cover (up to -35% predator detection!)
+  const siltCover = Math.min(0.35, Math.max(0, Number(localSiltDensity) || 0) * 0.45);
+  mult *= 1 - siltCover;
   mult *= 1 - gearStealth;
   if (difficulty === 'guided') mult *= 0.82;
   else if (difficulty === 'hardcore') mult *= 1.12;
 
-  const minFloor = spec.stealthAvoidable ? 0.34 : 0.52;
-  return Math.max(2.8, spec.detectRange * Math.max(minFloor, Math.min(1.28, mult)));
+  const minFloor = spec.stealthAvoidable ? 0.30 : 0.46;
+  return Math.max(2.6, spec.detectRange * Math.max(minFloor, Math.min(1.28, mult)));
 }
 
 /**
@@ -397,7 +400,14 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
     const dx = diver.x - en.x;
     const dy = diver.y - en.y;
     const distToDiver = Math.hypot(dx, dy);
-    const aggroR = computeEnemyDetectionRadius(en, diver, session.rigPerf, session.difficulty || 'standard') * stealthRadiusMult;
+    const aggroR =
+      computeEnemyDetectionRadius(
+        en,
+        diver,
+        session.rigPerf,
+        session.difficulty || 'standard',
+        session.localSiltDensity || 0
+      ) * stealthRadiusMult;
     en.lastDetectR = aggroR;
     if (!Number.isFinite(en.suspicion)) en.suspicion = en.alerted ? 1 : 0;
 
@@ -537,6 +547,8 @@ export function stepHardcoreCaveEnemies(session, dt, callbacks = {}) {
         if (diveState.health <= 0) {
           diveState.alive = false;
           diveState.causeOfDeath = `Ambush by ${spec.name}`;
+          diveState.causeOfFailure = `AMBUSHED BY ${spec.name.toUpperCase()}`;
+          diveState.failureDetail = `Overwhelmed by a patrolling ${spec.name} (${Math.round(diver.y || 0)}m). Cut your torch [L] for stealth or fight back with your Harpoon [F].`;
         }
       }
       const pushU = Math.max(0.01, distToDiver);

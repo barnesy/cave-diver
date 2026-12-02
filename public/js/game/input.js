@@ -132,21 +132,20 @@ export class InputController {
       if (code === 'Digit2' && !e.repeat) this.onGasSelect?.('TMX1455');
       if (code === 'Digit3' && !e.repeat) this.onGasSelect?.('O2');
       if (code === 'Tab' && !e.repeat) {
-        if (this.onRecommendedGasSwitch?.()) e.preventDefault();
+        if (this.onSpectateCycle?.()) e.preventDefault();
+        else if (this.onRecommendedGasSwitch?.()) e.preventDefault();
       }
       if (code === 'KeyL' && !e.repeat) this.onTorchToggle?.();
       if (code === 'KeyG' && !e.repeat) this.onReelToggle?.();
       if (code === 'KeyV' && !e.repeat) {
         if (e.shiftKey) {
-          if (this.onCcrBailout?.()) e.preventDefault();
-        } else if (this.onCcrSetpointToggle?.()) {
-          e.preventDefault();
+          if (this.onCcrSetpointToggle?.()) e.preventDefault();
+          else if (this.onCcrBailout?.()) e.preventDefault();
         } else if (this.onDpvToggle?.()) {
           e.preventDefault();
+        } else if (this.onCcrSetpointToggle?.()) {
+          e.preventDefault();
         }
-      }
-      if (code === 'Tab' && !e.repeat) {
-        if (this.onSpectateCycle?.()) e.preventDefault();
       }
       if (code === 'KeyR' && !e.repeat) this.onReelRewind?.();
       if (code === 'KeyE' && !e.repeat) {
@@ -651,8 +650,8 @@ export class InputController {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) ky += 1;
 
     if (kx !== 0 || ky !== 0) {
-      // Hold Shift on desktop for precision slow frog-kick (0.45x thrust) through squeezes & ascents
-      const precision = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 0.45 : 1.0;
+      // Hold Shift on desktop for precision slow frog-kick (0.45x thrust) during exploration (never slows boss dash!)
+      const precision = !this.combatModeActive && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) ? 0.45 : 1.0;
       x += kx * precision;
       y += ky * precision;
     }

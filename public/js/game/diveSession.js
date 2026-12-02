@@ -1176,7 +1176,8 @@ export function triggerSonarPing(session, callbacks = {}, { passive = false, ran
   };
   session.sonar.activePulse = pulse;
   if (!passive) {
-    session.sonar.cooldownSec = isUpgradedSonar ? (session.sonar.maxCooldownSec || 9.0) : 5.5;
+    const baseCd = isUpgradedSonar ? (session.sonar.maxCooldownSec || 9.0) : 5.5;
+    session.sonar.cooldownSec = baseCd * (session.sonar.cooldownMult || 1.0);
     callbacks.onSonarPing?.(pulse);
   }
   return { ok: true, pulse };
@@ -2832,26 +2833,6 @@ export function triggerWreckAction(session, callbacks = {}) {
     }
   }
 
-  // 5. Priority 5: Clip onto / unclip from the open-water shot line (shipwrecks)
-  if (level.shotLine) {
-    if (session.clippedToShotLine) {
-      session.clippedToShotLine = false;
-      if (session.mechFx) recordMechanicalEvent(session.mechFx, 'unclip-line', { x: diver.x, y: diver.y });
-      callbacks.onClipLine?.(false);
-      callbacks.onToast?.('🔓 Unclipped from shot line — free swimming.', 1.8);
-      return { handled: true, kind: 'unclip-line' };
-    }
-    const shotX = level.shotLine.x ?? level.spawn?.x ?? 0;
-    const shotBottom = level.shotLine.bottomY ?? level.wreckDeckY ?? 40;
-    if (Math.abs(diver.x - shotX) <= 5.0 && diver.y >= 1.8 && diver.y <= shotBottom - 0.8) {
-      session.clippedToShotLine = true;
-      if (session.mechFx) recordMechanicalEvent(session.mechFx, 'clip-line', { x: shotX, y: diver.y });
-      callbacks.onClipLine?.(true);
-      callbacks.onToast?.('⚓ Clipped to shot line! Hold Down to zip-descend or Up for steady ascent.', 2.8);
-      return { handled: true, kind: 'clip-line' };
-    }
-  }
-
   // 5a. Priority 5a: Restore Emergency Hull Power Relay (Living Shipwrecks / Flooded Mines, v162)
   if (Array.isArray(session.powerRelays) && session.powerRelays.length > 0) {
     const relayRes = activatePowerRelay(session, null, callbacks);
@@ -2892,6 +2873,26 @@ export function triggerWreckAction(session, callbacks = {}) {
         const drop = openTreasureChest(session, tc, callbacks);
         return { handled: true, kind: 'treasure-chest', targetId: tc.id, drop };
       }
+    }
+  }
+
+  // 5d. Priority 5d: Clip onto / unclip from the open-water shot line (shipwrecks)
+  if (level.shotLine) {
+    if (session.clippedToShotLine) {
+      session.clippedToShotLine = false;
+      if (session.mechFx) recordMechanicalEvent(session.mechFx, 'unclip-line', { x: diver.x, y: diver.y });
+      callbacks.onClipLine?.(false);
+      callbacks.onToast?.('🔓 Unclipped from shot line — free swimming.', 1.8);
+      return { handled: true, kind: 'unclip-line' };
+    }
+    const shotX = level.shotLine.x ?? level.spawn?.x ?? 0;
+    const shotBottom = level.shotLine.bottomY ?? level.wreckDeckY ?? 40;
+    if (Math.abs(diver.x - shotX) <= 5.0 && diver.y >= 1.8 && diver.y <= shotBottom - 0.8) {
+      session.clippedToShotLine = true;
+      if (session.mechFx) recordMechanicalEvent(session.mechFx, 'clip-line', { x: shotX, y: diver.y });
+      callbacks.onClipLine?.(true);
+      callbacks.onToast?.('⚓ Clipped to shot line! Hold Down to zip-descend or Up for steady ascent.', 2.8);
+      return { handled: true, kind: 'clip-line' };
     }
   }
 
@@ -5233,13 +5234,14 @@ function stepTelemetryAndExitOutcome(session, dt, callbacks) {
         (session.wildlifeHarmonyScore || 0) +
         (session.contractBonusScore || 0) +
         (session.aiLeadBonusScore || 0) +
-        (session.secretLair?.bonusScore || 0) +
         (session.gearCacheBonusScore || 0) +
         (session.chestBonusScore || 0) +
         (session.gasStrategyBonusScore || 0) +
         (session.hardcoreKillScore || 0) +
         (session.duoSynergy?.duoBonusScore || 0) +
         Math.round(Math.max(0, (session.rigPerf?.scoreBonusMult || 1) - 1) * 1200),
+      bossBonusScore: session.secretLair?.bonusScore || 0,
+      rankScoreMult: session.rankProfile?.perks?.scoreBonusMult || 1.0,
       photoBonusScore: session.camera?.photoBonusScore || 0,
       encounterBonusScore: session.encounters?.encounterBonusScore || 0,
       drillBonusScore: session.drills?.bonusScore || 0,
@@ -5249,6 +5251,7 @@ function stepTelemetryAndExitOutcome(session, dt, callbacks) {
           ? Math.round(((session.trimStats.disciplinePct || 0) / 100) * 250)
           : Math.round(((session.trimStats?.disciplinePct || 0) / 100) * 100),
       mutatorId: session.mutatorId || '',
+      expeditionModifiers: session.modifiers || [],
     });
 
   if (!diveState.alive) {
@@ -5360,7 +5363,7 @@ export function placeWorldBeacon(session, { x, y, author = 'DIVER', label = '', 
 
 export function stepDiveSession(session, thrust, dt, callbacks = {}) {
   // Cancel cinematic level-start topside launch transition immediately if player actively steers (v300)
-  if (thrust && Math.hypot(thrust.ax || 0, thrust.ay || 0) > 0.22 && getAvatarDiveLaunchState().active) {
+  if (thrust && Math.hypot(thrust.x ?? thrust.ax ?? 0, thrust.y ?? thrust.ay ?? 0) > 0.22 && getAvatarDiveLaunchState().active) {
     cancelAvatarDiveLaunch();
   }
   // Decay active synced tactical sonar pings in place (v207)

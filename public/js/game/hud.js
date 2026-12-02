@@ -1354,10 +1354,12 @@ export class DiveComputerHUD {
     }
     const bindVital = (el) => ({
       el,
+      lbl: el?.querySelector('.v-lbl') || null,
       fill: el?.querySelector('.v-fill') || null,
       val: el?.querySelector('.v-val') || null,
       lastPct: -1,
       lastCls: '',
+      lastLbl: '',
     });
     this.vitalEls = {
       tox: bindVital(document.getElementById('vital-tox')),
@@ -1610,11 +1612,66 @@ export class DiveComputerHUD {
     setText(this.elEND, `END ${Math.round(diveState.endM)}m`);
     setClass(this.elEND, `dc-subval ${diveState.narcosisLevel > 0.35 ? 'warn' : ''}`);
 
-    this._updateVitalBar(this.vitalEls.tox, diveState.cnsPercent, 30, 70);
+    const diverHp = Math.max(0, Math.min(100, Math.round(diveState.health ?? 100)));
+    const hasShield = Number(diver?.maxShield) > 0;
+    const shieldPct = hasShield ? Math.max(0, Math.min(100, Math.round(((diver.shield || 0) / diver.maxShield) * 100))) : 0;
+    if (autoRegulateGas) {
+      // Under Unified Air, replace dead TOX/HYP bars with live Exploration HP & Hydro-Shield
+      if (this.vitalEls.tox?.lbl && this.vitalEls.tox.lastLbl !== 'HP') {
+        this.vitalEls.tox.lastLbl = 'HP';
+        this.vitalEls.tox.lbl.textContent = 'HP';
+      }
+      if (this.vitalEls.tox?.el) {
+        const hpCls = diverHp <= 35 ? 'danger' : diverHp <= 70 ? 'warn' : '';
+        if (this.vitalEls.tox.lastCls !== hpCls) {
+          this.vitalEls.tox.lastCls = hpCls;
+          this.vitalEls.tox.el.className = hpCls ? `dc-vital ${hpCls}` : 'dc-vital';
+        }
+        if (this.vitalEls.tox.lastPct !== diverHp) {
+          this.vitalEls.tox.lastPct = diverHp;
+          if (this.vitalEls.tox.fill) this.vitalEls.tox.fill.style.width = `${diverHp}%`;
+          if (this.vitalEls.tox.val) this.vitalEls.tox.val.textContent = `${diverHp}%`;
+        }
+      }
+      if (this.vitalEls.hyp?.el) {
+        setHidden(this.vitalEls.hyp.el, !hasShield);
+        if (hasShield) {
+          if (this.vitalEls.hyp.lbl && this.vitalEls.hyp.lastLbl !== 'SHLD') {
+            this.vitalEls.hyp.lastLbl = 'SHLD';
+            this.vitalEls.hyp.lbl.textContent = 'SHLD';
+          }
+          const shCls = shieldPct <= 20 ? 'warn' : '';
+          if (this.vitalEls.hyp.lastCls !== shCls) {
+            this.vitalEls.hyp.lastCls = shCls;
+            this.vitalEls.hyp.el.className = shCls ? `dc-vital ${shCls}` : 'dc-vital';
+          }
+          if (this.vitalEls.hyp.lastPct !== shieldPct) {
+            this.vitalEls.hyp.lastPct = shieldPct;
+            if (this.vitalEls.hyp.fill) this.vitalEls.hyp.fill.style.width = `${shieldPct}%`;
+            if (this.vitalEls.hyp.val) this.vitalEls.hyp.val.textContent = `${shieldPct}%`;
+          }
+        }
+      }
+    } else {
+      if (this.vitalEls.tox?.lbl && this.vitalEls.tox.lastLbl !== 'TOX') {
+        this.vitalEls.tox.lastLbl = 'TOX';
+        this.vitalEls.tox.lbl.textContent = 'TOX';
+      }
+      if (this.vitalEls.hyp?.el) {
+        setHidden(this.vitalEls.hyp.el, false);
+        if (this.vitalEls.hyp.lbl && this.vitalEls.hyp.lastLbl !== 'HYP') {
+          this.vitalEls.hyp.lastLbl = 'HYP';
+          this.vitalEls.hyp.lbl.textContent = 'HYP';
+        }
+      }
+      this._updateVitalBar(this.vitalEls.tox, diveState.cnsPercent, 30, 70);
+      this._updateVitalBar(this.vitalEls.hyp, diveState.hypoxiaStress, 22, 65);
+    }
     this._updateVitalBar(this.vitalEls.dcs, diveState.dcsStress, 22, 65);
     this._updateVitalBar(this.vitalEls.narc, (diveState.narcosisLevel || 0) * 100, 28, 68);
-    this._updateVitalBar(this.vitalEls.hyp, diveState.hypoxiaStress, 22, 65);
+    const hpDamaged = autoRegulateGas && diverHp < 99;
     const allVitalsNominal =
+      !hpDamaged &&
       (diveState.cnsPercent || 0) < 5 &&
       (diveState.dcsStress || 0) < 5 &&
       ((diveState.narcosisLevel || 0) * 100) < 5 &&
@@ -1719,7 +1776,7 @@ export class DiveComputerHUD {
     const resolvedAscent = ascentConfig || getAscentConfig(level);
     const ascending = checkpointsHit.has(resolvedAscent.turnaroundId);
     const recGasId = autoRegulateGas ? diveState.activeGasId : getRecommendedGas(diveState, { ascending });
-    const ascentStep = getAscentInstruction(diveState, diver.y, checkpointsHit, resolvedAscent, nextCheckpoint);
+    const ascentStep = getAscentInstruction(diveState, diver.y, checkpointsHit, resolvedAscent, nextCheckpoint, { autoRegulateGas });
     const gasCoach = autoRegulateGas ? null : getGasSwitchCoach(diveState, diver.y, { ascending });
 
     // One-tap interactive gas-switch callout banner (descent 22m TMX switch, wrong O2/hypoxic gas, or ascent switch)
@@ -1854,7 +1911,7 @@ export class DiveComputerHUD {
     const exploreStatTxt = collectiblesTotal > 0 ? `🧭 ${exploredPct}%` : '';
 
     const isProbe = level?.recoveryTarget?.kind === 'probe';
-    const recoveryTag = level?.recoveryTarget
+    const recoveryTag = !gearOnlyLoot && level?.recoveryTarget
       ? carryingBody
         ? isProbe ? ' · 🛰 CORE' : ' · 🛟 TOW'
         : bodyRecovered

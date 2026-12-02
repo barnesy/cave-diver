@@ -895,7 +895,20 @@ function chooseFormationTarget(level, diver, buddy, session = null, profile = AI
       }
     }
     let guideTarget = null;
-    const nearCol = findNearestUncollected(level, session?.collectedIds, diver.x, diver.y, profile.guideCollectibleRangeM);
+    let nearCol = null;
+    if (session?.gearOnlyLoot) {
+      let bestDist = profile.guideCollectibleRangeM;
+      for (const ch of [...(session.treasureChests || []), ...(session.worldGearCaches || [])]) {
+        if (!ch || ch.opened) continue;
+        const d = Math.hypot(ch.x - diver.x, ch.y - diver.y);
+        if (d < bestDist) {
+          bestDist = d;
+          nearCol = { item: ch, dist: d };
+        }
+      }
+    } else {
+      nearCol = findNearestUncollected(level, session?.collectedIds, diver.x, diver.y, profile.guideCollectibleRangeM);
+    }
     if (nearCol) {
       guideTarget = nearCol.item;
     } else {
@@ -998,11 +1011,27 @@ function chooseTorchAimAngle(buddy, session, dt, profile = AI_DIFFICULTY_PROFILE
     return Math.atan2(diver.y - buddy.y, diver.x - buddy.x);
   }
 
-  // 3. Spotlight nearest uncollected collectible (Guided: 28m, Standard: 14m / 24m scouting)
+  // 3. Spotlight nearest uncollected loot (Gear Chests under gearOnlyLoot, or legacy collectibles)
   const searchRange = buddy.mode === 'scout' ? Math.max(24, profile.spotlightRangeM) : profile.spotlightRangeM;
-  const nearCol = findNearestUncollected(level, collectedIds, buddy.x, buddy.y, searchRange);
-  if (nearCol) {
-    return Math.atan2(nearCol.item.y - buddy.y, nearCol.item.x - buddy.x);
+  if (session?.gearOnlyLoot) {
+    let bestChest = null;
+    let bestD = searchRange;
+    for (const ch of [...(session.treasureChests || []), ...(session.worldGearCaches || [])]) {
+      if (!ch || ch.opened) continue;
+      const d = Math.hypot(ch.x - buddy.x, ch.y - buddy.y);
+      if (d < bestD) {
+        bestD = d;
+        bestChest = ch;
+      }
+    }
+    if (bestChest) {
+      return Math.atan2(bestChest.y - buddy.y, bestChest.x - buddy.x);
+    }
+  } else {
+    const nearCol = findNearestUncollected(level, collectedIds, buddy.x, buddy.y, searchRange);
+    if (nearCol) {
+      return Math.atan2(nearCol.item.y - buddy.y, nearCol.item.x - buddy.x);
+    }
   }
 
   // 3b. Guided Pro Instructor also spotlights undiscovered Submerged Lore landmarks!
@@ -1237,7 +1266,7 @@ export function stepAiBuddy(buddy, session, dt, callbacks = {}) {
         buddy.calloutCooldowns.guardian = 9.5;
         const playerRecGas = getRecommendedGas(diveState, { ascending: Boolean(diveState.stopDepthM >= 3) });
         let coachMsg = '';
-        if (pHyp >= 30 || pCns >= 40) {
+        if (!session.autoRegulateGas && (pHyp >= 30 || pCns >= 40)) {
           coachMsg = `🛡️ ${buddy.name}: Switch to ${playerRecGas || 'recommended gas'} now — stabilizing your breathing!`;
         } else if (pDcs >= 32 || (diveState.stopDepthM || 0) >= 3) {
           coachMsg = `🛡️ ${buddy.name}: Hold steady at ${Math.max(3, Math.round(diveState.stopDepthM || 6))}m deco stop — I've got you!`;
@@ -1369,7 +1398,21 @@ export function stepAiBuddy(buddy, session, dt, callbacks = {}) {
       callbacks.onBuddySignal?.(buddy, 'hold');
     } else if (buddy.calloutCooldowns.collectible <= 0) {
       const colRange = (profile.leadsWaypoints ? 22 : 10.5) + (buddy.spotlightBonusM || 0);
-      const spotted = findNearestUncollected(level, session.collectedIds, buddy.x, buddy.y, colRange);
+      const spotted = session?.gearOnlyLoot
+        ? (() => {
+            let best = null;
+            let bestD = colRange;
+            for (const ch of [...(session.treasureChests || []), ...(session.worldGearCaches || [])]) {
+              if (!ch || ch.opened) continue;
+              const d = Math.hypot(ch.x - buddy.x, ch.y - buddy.y);
+              if (d < bestD) {
+                bestD = d;
+                best = { item: { id: ch.id, name: ch.label || 'Sunken Gear Chest', x: ch.x, y: ch.y }, dist: d };
+              }
+            }
+            return best;
+          })()
+        : findNearestUncollected(level, session.collectedIds, buddy.x, buddy.y, colRange);
       if (spotted && !buddy.spottedCollectibleIds.has(spotted.item.id)) {
         buddy.spottedCollectibleIds.add(spotted.item.id);
         buddy.calloutCooldowns.collectible = profile.leadsWaypoints ? 9 : 14;
@@ -1537,7 +1580,9 @@ export function stepAiBuddy(buddy, session, dt, callbacks = {}) {
   const desiredTorchAngle = chooseTorchAimAngle(buddy, session, clampedDt, profile);
   buddy.torchAngle = lerpAngle(buddy.torchAngle, desiredTorchAngle, clampedDt * 6.5);
   buddy.torchManualAim = true;
-  buddy.torchOn = buddy.issue?.kind !== 'torch-fail';
+  // Match player's Shadow Glide stealth by cutting buddy torch when player intentionally goes dark near predators
+  const playerDarkStealth = diver.torchOn === false && session.drills?.active?.kind !== 'torch-fail' && Boolean(session.nearbyThreat || session.stealthStatus?.shadowGlide);
+  buddy.torchOn = buddy.issue?.kind !== 'torch-fail' && !playerDarkStealth;
 
   // Realistic calm physiological heart rate reflecting exertion & Hardcore distress
   const distressHr = buddy.issue ? (buddy.issue.kind === 'panic' ? 54 : 36) : buddy.separated ? 20 : 0;

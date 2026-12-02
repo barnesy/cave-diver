@@ -66,14 +66,14 @@ export function applyTrenchPerkToSession(session, runState) {
   if (!session || !runState?.pendingPerkId) return null;
   const perk = getTrenchPerkById(runState.pendingPerkId);
   if (perk.gasBonusBar && session.diveState?.tanks) {
-    for (const tank of Object.values(session.diveState.tanks)) {
+    for (const [gasId, tank] of Object.entries(session.diveState.tanks)) {
       if (!tank || !Number.isFinite(tank.bar)) continue;
-      const cap = Math.max(240, (tank.maxBar || 200) + perk.gasBonusBar);
+      const mix = session.diveState?.mixes?.[gasId];
+      const cap = Math.max(240, (tank.maxBar || mix?.startBar || 200) + perk.gasBonusBar);
       tank.maxBar = cap;
       tank.bar = Math.min(cap, tank.bar + perk.gasBonusBar);
-      if (Number.isFinite(tank.litersRemaining) && Number.isFinite(tank.volumeLiters)) {
-        tank.litersRemaining = tank.bar * tank.volumeLiters;
-      }
+      const volL = mix?.tankVolumeL || tank.volumeL || tank.volumeLiters || 18;
+      tank.litersRemaining = tank.bar * volL;
     }
   }
   if (perk.dpvOvercharge) {

@@ -114,12 +114,13 @@ export function renderProgressionReadinessStrip({
   prevRank = null,
   stealthEvades = 0,
   duoBonusScore = 0,
+  doubloonsEarned = 0,
   accolades = [],
   success = false,
   onDiveNextSite = null,
 } = {}) {
   const snap = computeProgressionSnapshot({ logbook, level, levels, rigPerf, livery });
-  const { rank, build, siteRec, rigPower, readinessLabel, readinessTone, bossRumor, nextSite } = snap;
+  const { rank, siteRec, rigPower, readinessLabel, readinessTone, bossRumor } = snap;
 
   if (hostEl) {
     const nextText = rank.nextRank
@@ -138,11 +139,9 @@ export function renderProgressionReadinessStrip({
       `</div>` +
       `<div class="rrs-col rrs-power">` +
         `<div class="rrs-power-row">` +
-          `<span class="rrs-build-pill" style="--bld-col:${escapeHtml(build.color)}" title="${escapeHtml(build.tagline)}">${build.icon} ${escapeHtml(build.name)}</span>` +
           `<span class="rrs-power-val">⚡ Rig <strong>${rigPower.power}</strong> <small>vs ${escapeHtml(siteRec.tierLabel.split('·')[0].trim())} · ${siteRec.recommendedPower}</small></span>` +
           `<span class="rrs-readiness-pill tone-${readinessTone}">${readinessLabel}</span>` +
         `</div>` +
-        `<div class="rrs-stealth-tip">${escapeHtml(build.tagline)}</div>` +
       `</div>`;
     hostEl.hidden = false;
   }
@@ -153,6 +152,7 @@ export function renderProgressionReadinessStrip({
       ? `Next Rank: ${rank.nextRank.icon} ${escapeHtml(rank.nextRank.title)} — ${escapeHtml(rank.nextRank.skillName)} (${rank.clearedCount}/${rank.nextRank.reqClears} sites)`
       : `👑 Hadal Master Achieved — All Diver Skills Unlocked`;
     const highlightChips = [];
+    if (doubloonsEarned > 0) highlightChips.push(`<span class="rrs-chip doubloons">🪙 +${Math.round(doubloonsEarned)} Doubloons</span>`);
     if (stealthEvades > 0) highlightChips.push(`<span class="rrs-chip stealth">🕶️ ${stealthEvades} Stealth Evade${stealthEvades > 1 ? 's' : ''}</span>`);
     if (duoBonusScore > 0) highlightChips.push(`<span class="rrs-chip duo">✨ +${duoBonusScore} Duo Synergy</span>`);
     const accoladesHtml =
@@ -172,20 +172,9 @@ export function renderProgressionReadinessStrip({
     const rumorHtml = bossRumor
       ? `<div class="rrs-rumor">${escapeHtml(bossRumor.hint)}</div>`
       : '';
-    const nextSiteHtml =
-      success && nextSite
-        ? `<div class="rrs-next-site-card">` +
-            `<div class="rrs-next-site-info">` +
-              `<strong>🔓 Next Expedition Ready · L${nextSite.levelNum}: ${escapeHtml(nextSite.name)}</strong>` +
-              `<small>${nextSite.tierIcon} ${escapeHtml(nextSite.tierLabel)} · ${nextSite.maxDepthM}m · Rec PWR ${nextSite.recommendedPower}</small>` +
-            `</div>` +
-            `<button type="button" id="btn-rrs-next-site" class="rrs-next-site-btn">🤿 Dive L${nextSite.levelNum} →</button>` +
-          `</div>`
-        : '';
     debriefEl.innerHTML =
       `<div class="rrs-debrief-head ${rankedUp ? 'ranked-up' : ''}">` +
         `<span class="rrs-rank-badge">${rank.icon} ${rankedUp ? 'RANK UP! ' : ''}Rank ${rank.rank} · ${escapeHtml(rank.title)}</span>` +
-        `<span class="rrs-build-pill" style="--bld-col:${escapeHtml(build.color)}">${build.icon} ${escapeHtml(build.name)}</span>` +
         (highlightChips.length > 0 ? `<span class="rrs-chips">${highlightChips.join('')}</span>` : '') +
       `</div>` +
       `<div class="rrs-bar-row">` +
@@ -193,11 +182,7 @@ export function renderProgressionReadinessStrip({
         `<span class="rrs-next-label">${nextText}</span>` +
       `</div>` +
       accoladesHtml +
-      nextSiteHtml +
       rumorHtml;
-    if (success && nextSite && typeof onDiveNextSite === 'function') {
-      debriefEl.querySelector('#btn-rrs-next-site')?.addEventListener('click', () => onDiveNextSite(nextSite));
-    }
     debriefEl.hidden = false;
   }
 

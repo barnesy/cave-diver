@@ -185,11 +185,27 @@ export function createSiteBrowserController({
     siteWorldMapEl.setAttribute('viewBox', formatViewBox(currentMapViewBox));
   }
 
-  function setSiteCategoryFilter() {
-    siteCategoryFilter = 'all';
+  function setSiteCategoryFilter(cat = 'all') {
+    const clean = cat === 'cave' || cat === 'wreck' || cat === 'todo' ? cat : 'all';
+    siteCategoryFilter = clean;
+    if (siteCatTabsEl) {
+      for (const b of siteCatTabsEl.querySelectorAll('button[data-site-cat]')) {
+        const isAct = b.getAttribute('data-site-cat') === clean;
+        b.classList.toggle('active', isAct);
+        b.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      }
+    }
   }
 
-  function getFilteredLevels() {
+  function getFilteredLevels(book = null) {
+    if (siteCategoryFilter === 'cave') return LEVELS.filter((l) => !l.isWreck);
+    if (siteCategoryFilter === 'wreck') return LEVELS.filter((l) => Boolean(l.isWreck));
+    if (siteCategoryFilter === 'todo') {
+      const b = book || loadCareerLogbook();
+      const { completedIds } = computeUnlockedLevelIds(b, LEVELS);
+      const todo = LEVELS.filter((l) => !completedIds.has(l.id));
+      return todo.length > 0 ? todo : LEVELS;
+    }
     return LEVELS;
   }
 

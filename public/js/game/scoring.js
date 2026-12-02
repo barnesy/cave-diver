@@ -139,6 +139,8 @@ export function computeDiverScoreSummary({
   weatherBonusScore = 0,
   trimBonusScore = 0,
   expeditionBonusScore = 0,
+  bossBonusScore = 0,
+  rankScoreMult = 1.0,
   mutatorId = '',
   expeditionModifiers = [],
 }) {
@@ -185,7 +187,8 @@ export function computeDiverScoreSummary({
   const cleanWeatherBonus = alive ? Math.min(MAX_WEATHER_BONUS, Math.max(0, Math.round(Number(weatherBonusScore) || 0))) : 0;
   const cleanTrimBonus = alive ? Math.min(MAX_TRIM_BONUS, Math.max(0, Math.round(Number(trimBonusScore) || 0))) : 0;
   const cleanExpeditionBonus = alive ? Math.min(MAX_EXPEDITION_BONUS, Math.max(0, Math.round(Number(expeditionBonusScore) || 0))) : 0;
-  const preModScore =
+  const cleanBossBonus = alive ? Math.max(0, Math.round(Number(bossBonusScore) || 0)) : 0;
+  const preRankScore =
     healthScore +
     speedScore +
     collectiblesScore +
@@ -197,7 +200,11 @@ export function computeDiverScoreSummary({
     cleanDrillBonus +
     cleanWeatherBonus +
     cleanTrimBonus +
-    cleanExpeditionBonus;
+    cleanExpeditionBonus +
+    cleanBossBonus;
+  const cleanRankMult = alive && Number.isFinite(Number(rankScoreMult)) && Number(rankScoreMult) > 1 ? Number(rankScoreMult) : 1.0;
+  const rankBonusScore = cleanRankMult > 1 ? Math.round(preRankScore * (cleanRankMult - 1)) : 0;
+  const preModScore = preRankScore + rankBonusScore;
   const modCalc = computeModifierScoreMultiplier(expeditionModifiers);
   const modifierBonusScore = alive && modCalc.bonusPct > 0 ? Math.round(preModScore * (modCalc.bonusPct / 100)) : 0;
   const totalScore = preModScore + modifierBonusScore;
@@ -238,6 +245,8 @@ export function computeDiverScoreSummary({
     weatherBonusScore: cleanWeatherBonus,
     trimBonusScore: cleanTrimBonus,
     expeditionBonusScore: cleanExpeditionBonus,
+    bossBonusScore: cleanBossBonus,
+    rankBonusScore,
     modifierBonusScore,
     modifierBonusPct: modCalc.bonusPct,
     healthScore,
@@ -315,7 +324,11 @@ export function computeTeamScoreSummary(localSummary, peerStats = [], { localRes
   const rescueBonus = teamSize > 1 && rescuedCount > 0 ? rescuedCount * 450 : 0;
   const teamSurvivalBonus = teamSize > 1 && allSurvived ? 600 : 0;
 
-  const teamMaxPossible = localSummary.maxPossible + (teamSize > 1 ? 600 : 0);
+  const extraBonusHeadroom =
+    (localSummary.bossBonusScore || 0) +
+    (localSummary.rankBonusScore || 0) +
+    (localSummary.modifierBonusScore || 0);
+  const teamMaxPossible = localSummary.maxPossible + (teamSize > 1 ? 600 : 0) + extraBonusHeadroom;
   const rawTeamScore =
     avgHealthScore +
     avgSpeedScore +
@@ -329,6 +342,9 @@ export function computeTeamScoreSummary(localSummary, peerStats = [], { localRes
     (localSummary.weatherBonusScore || 0) +
     (localSummary.trimBonusScore || 0) +
     (localSummary.expeditionBonusScore || 0) +
+    (localSummary.bossBonusScore || 0) +
+    (localSummary.rankBonusScore || 0) +
+    (localSummary.modifierBonusScore || 0) +
     rescueBonus +
     teamSurvivalBonus;
   const teamScore = Math.min(teamMaxPossible, rawTeamScore);
@@ -338,6 +354,7 @@ export function computeTeamScoreSummary(localSummary, peerStats = [], { localRes
     Math.max(
       1,
       teamMaxPossible -
+        extraBonusHeadroom -
         MAX_PHOTO_BONUS -
         MAX_ENCOUNTER_BONUS -
         MAX_DRILL_BONUS -

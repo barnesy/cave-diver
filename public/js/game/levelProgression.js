@@ -146,13 +146,16 @@ export function computeSiteGearPowerRecommendation(level, levelIndex = 0) {
   const idx = Math.max(0, Number(levelIndex) || 0);
   const depthM = Math.max(10, resolveLevelMaxDepthM(level));
   const isWreck = Boolean(level?.isWreck);
+  const isUnlined = Array.isArray(level?.guideline) ? level.guideline.length === 0 : Boolean(level?.reelMetersPerDiver > 0);
   const hasBoss = Boolean(level?.hasSecretLair || level?.bossId || idx >= 0);
 
-  // Smooth progressive power curve across all 37 campaign sites (0 -> 130) using true max depth!
-  const idxPower = idx * 2.45;
-  const depthPower = Math.max(0, (depthM - 25) * 0.24);
-  const wreckBonus = isWreck ? 6 : 0;
-  const recommendedPower = Math.max(0, Math.round(idxPower + depthPower + wreckBonus));
+  // Smooth progressive power curve anchored to true difficulty (depth + unlined + wreck + gentle campaign progression)
+  // so shallow lined Tier I-II sites never get inflated to Tier IV-V!
+  const depthPower = Math.max(0, (depthM - 24) * 0.42);
+  const idxPower = Math.min(40, idx * 1.12);
+  const unlinedBonus = isUnlined ? 14 : 0;
+  const wreckBonus = isWreck ? 5 : 0;
+  const recommendedPower = Math.max(6, Math.round(depthPower + idxPower + unlinedBonus + wreckBonus));
 
   let tierMeta = GEAR_POWER_TIERS[0];
   for (let i = GEAR_POWER_TIERS.length - 1; i >= 0; i--) {
@@ -162,8 +165,8 @@ export function computeSiteGearPowerRecommendation(level, levelIndex = 0) {
     }
   }
 
-  // Boss HP & aggression multiplier scaled cleanly to site progression (0.82x on Site 1 -> ~1.7x late game)
-  const bossScale = Math.round((0.82 + idx * 0.028 + Math.max(0, (depthM - 45) * 0.0022)) * 100) / 100;
+  // Boss HP & aggression multiplier scaled cleanly to true depth + campaign progression (0.82x early -> ~1.72x endgame)
+  const bossScale = Math.round((0.80 + Math.min(0.45, idx * 0.013) + Math.max(0, (depthM - 30) * 0.0028) + (isUnlined ? 0.06 : 0)) * 100) / 100;
 
   return {
     recommendedPower,

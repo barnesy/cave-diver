@@ -791,37 +791,39 @@ export function getGasSwitchCoach(state, depthM, { ascending = false } = {}) {
 /**
  * Produces a dead-simple "STOP HERE / NOW MOVE HERE" instruction for the ascent phase.
  */
-export function getAscentInstruction(state, depthM, checkpointsHit, ascentConfig = {}, nextCheckpoint = null) {
+export function getAscentInstruction(state, depthM, checkpointsHit, ascentConfig = {}, nextCheckpoint = null, opts = {}) {
   const turnaroundId = ascentConfig?.turnaroundId ?? 'cp4';
   const switchId = ascentConfig?.switchId ?? 'cp5';
   const switchDepthM = Number.isFinite(ascentConfig?.switchDepthM) ? ascentConfig.switchDepthM : 22.0;
+  const autoReg = Boolean(opts?.autoRegulateGas);
 
   if (!checkpointsHit || !checkpointsHit.has(turnaroundId)) return null;
 
   const eanSafeMaxM = Math.max(26.0, switchDepthM + 3.0);
   if ((!checkpointsHit.has(switchId) || depthM > eanSafeMaxM) && depthM > switchDepthM + 0.8) {
-    const deepName = state.mixes?.TMX1455?.name || 'TMX 14/55';
+    const deepName = autoReg ? 'Auto Air' : (state.mixes?.TMX1455?.name || 'TMX 14/55');
     if (state.stopDepthM > switchDepthM + 1.0 && depthM <= state.stopDepthM + 2.2) {
       const rem = Math.max(1, Math.ceil(state.stopRemainingSec));
       return {
         action: 'STOP',
         title: `HOLD ${state.stopDepthM}m DECO · ${rem}s`,
-        detail: `Hold ${state.stopDepthM}m ceiling · Stay on ${deepName}`,
+        detail: autoReg ? `Hold ${state.stopDepthM}m ceiling until deco clears` : `Hold ${state.stopDepthM}m ceiling · Stay on ${deepName}`,
         targetY: state.stopDepthM,
-        targetGas: 'TMX1455',
+        targetGas: autoReg ? state.activeGasId : 'TMX1455',
       };
     }
     const targetStop = state.stopDepthM > switchDepthM + 1.0 ? state.stopDepthM : Math.round(switchDepthM);
     return {
       action: 'MOVE',
       title: `MOVE TO ${targetStop}m LINE`,
-      detail: `Target pace ~9 m/min · Stay on ${deepName}`,
+      detail: autoReg ? 'Target pace ~9 m/min · Ascend smoothly' : `Target pace ~9 m/min · Stay on ${deepName}`,
       targetY: targetStop,
-      targetGas: 'TMX1455',
+      targetGas: autoReg ? state.activeGasId : 'TMX1455',
     };
   }
 
   if (
+    !autoReg &&
     ((depthM > 16.0 && state.activeGasId !== 'EAN32') || (depthM > 6.5 && state.activeGasId === 'TMX1455')) &&
     state.tanks.EAN32.bar > 1
   ) {
@@ -839,9 +841,9 @@ export function getAscentInstruction(state, depthM, checkpointsHit, ascentConfig
     return {
       action: 'STOP',
       title: `HOLD ${state.stopDepthM}m DECO · ${rem}s`,
-      detail: 'Hold depth on EAN32 until intermediate stop clears',
+      detail: autoReg ? 'Hold depth calmly until intermediate stop clears' : 'Hold depth on EAN32 until intermediate stop clears',
       targetY: state.stopDepthM,
-      targetGas: 'EAN32',
+      targetGas: autoReg ? state.activeGasId : 'EAN32',
     };
   }
 
@@ -850,14 +852,14 @@ export function getAscentInstruction(state, depthM, checkpointsHit, ascentConfig
     return {
       action: 'MOVE',
       title: `NOW MOVE TO ${stepTarget}m LINE`,
-      detail: 'Target pace ~9 m/min · On EAN32',
+      detail: autoReg ? 'Target pace ~9 m/min · Approach deco stop' : 'Target pace ~9 m/min · On EAN32',
       targetY: stepTarget,
-      targetGas: 'EAN32',
+      targetGas: autoReg ? state.activeGasId : 'EAN32',
     };
   }
 
   if (state.stopDepthM > 0) {
-    if (state.activeGasId !== 'O2' && state.tanks.O2.bar > 1) {
+    if (!autoReg && state.activeGasId !== 'O2' && state.tanks.O2.bar > 1) {
       return {
         action: 'STOP',
         title: 'STOP HERE (6m) · TAP O2 100%',
@@ -872,7 +874,7 @@ export function getAscentInstruction(state, depthM, checkpointsHit, ascentConfig
       title: `STOP HERE (6m) · HOLD ${rem}s`,
       detail: 'Hover at 6m line until ceiling clears',
       targetY: 6.0,
-      targetGas: 'O2',
+      targetGas: autoReg ? state.activeGasId : 'O2',
     };
   }
 

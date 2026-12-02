@@ -3,8 +3,9 @@
  */
 
 import { escapeHtml } from '../util/common.js';
-import { getLevelById } from '../levels/index.js';
+import { getLevelById, LEVELS } from '../levels/index.js';
 import { computeCertifications } from '../game/logbookModel.js';
+import { computeUnlockedLevelIds } from '../game/levelProgression.js';
 import {
   EXPEDITION_CAMPAIGNS,
   getExpeditionCampaignById,
@@ -100,21 +101,30 @@ export function createCampaignsController({
   function renderCampaignsModal() {
     if (!campaignsGridEl) return;
     const book = loadCareerLogbook();
+    const { unlockedIds } = computeUnlockedLevelIds(book, LEVELS);
     const clearedSet = new Set(Array.isArray(book.completedCampaigns) ? book.completedCampaigns : []);
     campaignsGridEl.innerHTML = '';
     for (const camp of EXPEDITION_CAMPAIGNS) {
       const isCleared = clearedSet.has(camp.id);
+      const firstLegUnlocked = unlockedIds.has(camp.legs[0]);
       const card = document.createElement('div');
-      card.className = `campaign-arc-card${isCleared ? ' cleared' : ''}`;
+      card.className = `campaign-arc-card${isCleared ? ' cleared' : ''}${firstLegUnlocked ? '' : ' locked'}`;
       const legLines = camp.legs
         .map((lid, idx) => {
           const lv = getLevelById(lid);
-          return `<div>Leg ${idx + 1}: ${lv ? `${lv.name} (${lv.maxDepthM || lv.targetDepthM || '?'}m)` : lid}</div>`;
+          const lockMark = unlockedIds.has(lid) ? '' : ' 🔒';
+          return `<div>Leg ${idx + 1}: ${lv ? `${lv.name} (${lv.maxDepthM || lv.targetDepthM || '?'}m)` : lid}${lockMark}</div>`;
         })
         .join('');
       const rewardHtml = camp.reward
         ? `<div class="campaign-reward-strip${isCleared ? ' unlocked' : ''}"><span>${isCleared ? '✓ Unlocked:' : '🎁 Reward:'} ${escapeHtml(camp.reward.label)}</span></div>`
         : '';
+      const firstLv = getLevelById(camp.legs[0]);
+      const btnLabel = !firstLegUnlocked
+        ? `🔒 Unlock ${firstLv?.name || 'Leg 1'} first`
+        : isCleared
+          ? '↺ REPLAY EXPEDITION'
+          : '🚀 START EXPEDITION';
       card.innerHTML = `
         <div class="campaign-arc-head">
           <span class="campaign-arc-title">${camp.icon} ${camp.name}</span>
@@ -123,7 +133,7 @@ export function createCampaignsController({
         <p class="campaign-arc-desc">${camp.desc}</p>
         ${rewardHtml}
         <div class="campaign-legs-list">${legLines}</div>
-        <button class="btn primary tiny" type="button" data-start-campaign="${camp.id}">${isCleared ? '↺ REPLAY EXPEDITION' : '🚀 START EXPEDITION'}</button>
+        <button class="btn primary tiny" type="button" data-start-campaign="${camp.id}" ${firstLegUnlocked ? '' : 'disabled'}>${escapeHtml(btnLabel)}</button>
       `;
       campaignsGridEl.appendChild(card);
     }
@@ -144,9 +154,16 @@ export function createCampaignsController({
     const run = createCampaignRunState(campaignId);
     const camp = getExpeditionCampaignById(campaignId);
     if (!run || !camp) return;
+    const book = loadCareerLogbook();
+    const { unlockedIds } = computeUnlockedLevelIds(book, LEVELS);
+    const firstLegId = camp.legs[0];
+    if (!unlockedIds.has(firstLegId)) {
+      const lv = getLevelById(firstLegId);
+      showToast?.(`🔒 Unlock ${lv?.name || 'Leg 1'} in the campaign before starting ${camp.name}.`, 3.4);
+      return;
+    }
     onCampaignStarted?.(run);
     closeCampaignsModal();
-    const firstLegId = camp.legs[0];
     await selectAndLoadLevel(firstLegId);
     launchOpenCoopDive();
     showToast?.(`${camp.icon} ${camp.name} — Leg 1/3 launched!`, 3.4);
