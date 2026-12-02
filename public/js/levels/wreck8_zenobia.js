@@ -17,7 +17,7 @@ export const WRECK_ZENOBIA = {
   description:
     'Descend the Mediterranean shot line onto the towering 18m starboard hull of the capsized Swedish ferry MS Zenobia. Penetrate the cavernous 32m upper vehicle deck lined with chained articulated lorries on EAN32, switch to TMX 14/55 to breach the 48m lower cargo hold and engine control room, and decompress under golden Cyprus sunbeams.',
   badge: 'Wreck 48m',
-  parTimeSec: 295,
+  parTimeSec: 175,
   lined: true,
   reelMetersPerDiver: 0,
   roughness: 0.14,
@@ -41,7 +41,7 @@ export const WRECK_ZENOBIA = {
     return 22.0 + Math.max(0, (wx + 20) * 0.03);
   },
   shotLine: { x: 12.0, bottomY: 22.0, decoStagesY: [18.0, 6.0] },
-  theme: createLevelTheme('red-sea-coral-wreck'),
+  theme: createLevelTheme('aegean-britannic-wreck'),
 
   openBasins: [
     { kind: 'entry', xMin: -42, xMax: 132, rimHalf: 88, flareAdd: 0, lipTilt: 0, floorY: 21.5, sunAngle: 1.48 },
@@ -93,8 +93,8 @@ export const WRECK_ZENOBIA = {
     { ax: 60, ay: 47.5, bx: 84, by: 46.0, ra: 4.0, rb: 3.5 },
     // Sealed Engine Control Room beyond aft hatch
     { ax: 84, ay: 46.0, bx: 98, by: 45.0, ra: 3.0, rb: 2.7 },
-    // Stern Loading Ramp Exit back up to Open Mediterranean Water (46m -> 25m)
-    { ax: 84, ay: 46.0, bx: 86, by: 25.0, ra: 3.8, rb: 4.6 },
+    // Stern Loading Ramp Exit back up to Open Mediterranean Water (46m -> 22m)
+    { ax: 84, ay: 46.0, bx: 86, by: 22.0, ra: 3.8, rb: 4.8 },
     // Hidden Aft Engine Bulkhead Tunnel -> Scarlet Lionfish Queen Secret Lair (v269)
     { ax: 98, ay: 45.0, bx: 132, by: 45.0, ra: 3.4, rb: 3.4, secretLair: true },
     { ax: 132, ay: 45.0, bx: 164, by: 46.5, ra: 3.5, rb: 4.0, secretLair: true },
@@ -113,6 +113,7 @@ export const WRECK_ZENOBIA = {
     { x: 60, y: 47.5 },
     { x: 84, y: 46.0 },
     { x: 86, y: 26.0 },
+    { x: 86, y: 20.5 },
     { x: 48, y: 20.0 },
     { x: 12, y: 18.0 },
     { x: 12, y: 6.0 },

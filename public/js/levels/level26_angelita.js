@@ -43,7 +43,7 @@ export const LEVEL_26 = {
       { x: 92, y: 31.6, h: 5.2, lean: 0.25 },
     ],
   },
-  parTimeSec: 285,
+  parTimeSec: 170,
   lined: true,
   reelMetersPerDiver: 0,
   turnaroundCheckpointId: 'cp4',

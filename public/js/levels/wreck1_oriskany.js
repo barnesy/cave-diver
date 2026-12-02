@@ -20,7 +20,7 @@ export const WRECK_ORISKANY = {
   description:
     'Descend the charter shot line onto "The Mighty O," a 274m scuttled Essex-class aircraft carrier upright in the Gulf of Mexico. Drop past the radar island to the 42m flight deck, thread the cavernous hangar bay and lower CIC compartments at 64m on TMX 14/55, and clear O2 deco on the 6m trapeze bar.',
   badge: 'Wreck 65m',
-  parTimeSec: 360,
+  parTimeSec: 200,
   lined: true,
   reelMetersPerDiver: 0,
   roughness: 0.14,

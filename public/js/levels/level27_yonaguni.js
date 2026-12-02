@@ -29,7 +29,7 @@ export const LEVEL_27 = {
     name: 'Yonaguni Coral Plateau Boat Mooring',
   },
   haloclineY: 26.0,
-  parTimeSec: 295,
+  parTimeSec: 165,
   lined: true,
   reelMetersPerDiver: 0,
   turnaroundCheckpointId: 'cp4',

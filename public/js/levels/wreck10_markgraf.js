@@ -17,7 +17,7 @@ export const WRECK_MARKGRAF = {
   description:
     'Descend through cold, moody Orkney waters onto the massive inverted steel hull of WWI battleship SMS Markgraf. Penetrate the towering casemate galleries on TMX 14/55, crank open sealed armored magazine hatches past 12-inch gun turrets, and clear a disciplined 6m O2 deco stop on the Scapa Flow shot line.',
   badge: 'Dreadnought 48m',
-  parTimeSec: 300,
+  parTimeSec: 180,
   lined: true,
   reelMetersPerDiver: 0,
   roughness: 0.16,

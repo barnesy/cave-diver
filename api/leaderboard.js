@@ -87,7 +87,11 @@ export async function GET(request) {
     const entries = queryLeaderboardEntries(allEntries, { mode, levelId: level, limit });
     return jsonResponse({ mode, levelId: level, entries });
   } catch (err) {
-    return jsonResponse({ error: err?.message || 'Failed to read leaderboard.' }, 500);
+    const msg = String(err?.message || 'Failed to read leaderboard.');
+    if (/suspended|quota|unauthorized|token|storage/i.test(msg)) {
+      return jsonResponse({ ok: false, degraded: true, mode: 'solo', levelId: 'overall', entries: [], error: msg }, 200);
+    }
+    return jsonResponse({ error: msg }, 500);
   }
 }
 
@@ -145,7 +149,11 @@ export async function POST(request) {
       }
       return jsonResponse({ ok: true, count: validEntries.length, synced: didWrite });
     } catch (err) {
-      return jsonResponse({ error: err?.message || 'Failed to sync leaderboard batch.' }, 500);
+      const msg = String(err?.message || 'Failed to sync leaderboard batch.');
+      if (/suspended|quota|unauthorized|token|storage/i.test(msg)) {
+        return jsonResponse({ ok: false, degraded: true, count: 0, synced: false, error: msg }, 200);
+      }
+      return jsonResponse({ error: msg }, 500);
     }
   }
 
@@ -196,6 +204,10 @@ export async function POST(request) {
       entries: boardAll.slice(0, 20),
     });
   } catch (err) {
-    return jsonResponse({ error: err?.message || 'Failed to save leaderboard entry.' }, 500);
+    const msg = String(err?.message || 'Failed to save leaderboard entry.');
+    if (/suspended|quota|unauthorized|token|storage/i.test(msg)) {
+      return jsonResponse({ ok: false, degraded: true, entry: parsed.entry, entries: [], error: msg }, 200);
+    }
+    return jsonResponse({ error: msg }, 500);
   }
 }

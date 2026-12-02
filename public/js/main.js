@@ -599,7 +599,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=344',
+  mapRasterUrl: './assets/map-expedition.jpg?v=345',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -2416,7 +2416,7 @@ const diverOnboardingCtrl = createDiverOnboardingController({
   onComplete: ({ callsign, avatar }) => {
     if (playerNameInput) { playerNameInput.value = callsign; syncCallsignCount(); }
     if (lan.room) lan.setPlayerStatus({ livery: liveryWorkshop.getActiveRigLivery(), crewRoleId: activeCrewRoleId, avatar, dockDance: getHomeDockAvatarDance() });
-    renderHomeAvatarBadge();
+    renderHomeAvatarBadge(); avatarCreatorCtrl?.syncFirstPlayStrip?.();
   },
   onOpenFullStudio: () => avatarCreatorCtrl.openAvatarCreator(),
 });
@@ -4501,7 +4501,7 @@ btnSetupResetEl?.addEventListener('click', () => {
     savedGearLoadout = { sonar: false, dpv: false, ccr: false };
     saveGearLoadout();
     renderTechGearDock();
-    renderHomeAvatarBadge();
+    renderHomeAvatarBadge(); avatarCreatorCtrl?.syncFirstPlayStrip?.();
   }
   if (activeExpeditionModifiers.length > 0) {
     activeExpeditionModifiers = [];
