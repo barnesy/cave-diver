@@ -12,8 +12,8 @@ export function createRescueDrillsController({
   launchRescueDrill,
 }) {
   const drillsModal = document.getElementById('drills-modal');
-  const btnOpenDrills = document.getElementById('btn-open-drills');
-  const btnSetupDrillsRack = document.getElementById('btn-setup-open-drills');
+  const btnOpenDrills = null;
+  const btnSetupDrillsRack = null;
   const btnDrillsClose = document.getElementById('btn-drills-close');
   const drillsGridEl = document.getElementById('drills-grid');
   const drillsSubEl = document.getElementById('drills-modal-sub');

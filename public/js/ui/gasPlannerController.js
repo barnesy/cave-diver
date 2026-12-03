@@ -15,9 +15,9 @@ export function createGasPlannerController({
   showToast,
 }) {
   const gasPlannerModal = document.getElementById('gas-planner-modal');
-  const btnOpenGasPlanner = document.getElementById('btn-open-gas-planner');
-  const menuGasPillEl = document.getElementById('menu-gas-pill');
-  const homeMenuGasLabelEl = document.getElementById('home-menu-gas-label');
+  const btnOpenGasPlanner = null;
+  const menuGasPillEl = null;
+  const homeMenuGasLabelEl = null;
   const btnGasPlannerClose = document.getElementById('btn-gas-planner-close');
   const gasPlannerSubEl = document.getElementById('gas-planner-sub');
   const gasPresetRowEl = document.getElementById('gas-preset-row');

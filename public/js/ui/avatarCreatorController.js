@@ -139,8 +139,8 @@ export function createAvatarCreatorController({
   const importInput = document.getElementById('avatar-import-input');
   const importCodeBtn = document.getElementById('btn-avatar-import-code');
 
-  const firstPlayStrip = document.getElementById('first-play-avatar-strip');
-  const firstPlayMiniCanvas = document.getElementById('first-play-avatar-mini');
+  const firstPlayStrip = null;
+  const firstPlayMiniCanvas = null;
   const menuOpenBtn = document.getElementById('btn-home-open-avatar');
 
   let draft = loadPlayerAvatar();

@@ -77,7 +77,7 @@ export function createGitHubSyncController({
   const ghSyncDotEl = document.getElementById('gh-sync-dot');
   const logbookGithubBarEl = document.getElementById('logbook-github-bar');
   const btnOpenIssue = document.getElementById('btn-open-issue');
-  const btnHudIssue = document.getElementById('btn-hud-issue');
+  const btnHudIssue = null;
   const modalIssue = document.getElementById('issue-modal');
   const btnIssueClose = document.getElementById('btn-issue-close');
   const issueModalSubEl = document.getElementById('issue-modal-sub');

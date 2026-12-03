@@ -8,12 +8,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Techno Dive" />
   <meta name="theme-color" content="#020b14" />
-  <meta name="app-version" content="348" />
+  <meta name="app-version" content="349" />
   <title>Techno Dive · Technical Cave &amp; Wreck Simulation</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./icons/icon-192.png?v=348" type="image/png" />
-  <link rel="apple-touch-icon" sizes="512x512" href="./icons/icon-512.png?v=348" />
-  <link rel="stylesheet" href="./css/style.css?v=348" />
+  <link rel="icon" href="./icons/icon-192.png?v=349" type="image/png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icons/icon-512.png?v=349" />
+  <link rel="stylesheet" href="./css/style.css?v=349" />
   <link rel="preload" as="image" href="./assets/sky-yucatan.jpg" />
   <link rel="preload" as="image" href="./assets/tex-limestone-wall.jpg" />
   <link rel="preload" as="image" href="./assets/tex-cave-backwall.jpg" />
@@ -27,7 +27,7 @@
     <div class="loader-card">
       <div class="loader-emblem" aria-hidden="true">
         <div class="loader-emblem-pulse"></div>
-        <img src="./icons/icon-192.png?v=348" alt="" class="loader-emblem-icon" />
+        <img src="./icons/icon-192.png?v=349" alt="" class="loader-emblem-icon" />
       </div>
       <div class="menu-eyebrow">System Check · Pre-Dive Setup</div>
       <h1 class="loader-title">Cenote El Abismo</h1>
@@ -61,7 +61,7 @@
     <div class="menu-card">
       <div class="menu-header">
         <div class="menu-brand">
-          <img src="./icons/icon-192.png?v=348" alt="Techno Dive logo" class="menu-brand-icon" />
+          <img src="./icons/icon-192.png?v=349" alt="Techno Dive logo" class="menu-brand-icon" />
           <div>
             <div class="menu-eyebrow">Techno Dive</div>
             <h1 class="menu-title">Cenote El Abismo</h1>
@@ -88,80 +88,31 @@
                 <span>👤 Diver Avatar &amp; Beach Studio</span>
                 <span class="home-menu-chevron" aria-hidden="true">›</span>
               </button>
-              <button id="btn-home-open-livery" class="home-menu-item home-menu-livery-item home-menu-priority" type="button" role="menuitem" title="Customize Drysuit Livery, Technical Torch Optics &amp; Milestone Patches">
-                <span class="home-menu-livery-label">🎨 Gear Workshop</span>
-                <span class="home-menu-chevron" aria-hidden="true">›</span>
-              </button>
               <button id="btn-open-bounties" class="home-menu-item home-menu-priority" type="button" role="menuitem" title="Dockside Wanted Bounty Posters — Deep-Water Folklore &amp; Rumored Waters">
                 <span>📜 Abyssal Bounties</span>
                 <span class="home-menu-chevron" aria-hidden="true">›</span>
               </button>
-              <a id="btn-open-codex" class="home-menu-item home-menu-priority" href="./codex.html" role="menuitem" title="Explore all Armor Sets &amp; Ultra-Rare Legendaries">
-                <span>📖 Sets &amp; Legendaries</span>
-                <span class="home-menu-chevron" aria-hidden="true">›</span>
-              </a>
-              <button id="btn-open-logbook" class="home-menu-item home-menu-priority" type="button" role="menuitem" title="View Career Certifications &amp; Site Mastery">
-                <span>🎖️ Diver Logbook</span>
-                <span class="home-menu-chevron" aria-hidden="true">›</span>
+              <button
+                id="btn-open-daily-calendar"
+                class="home-menu-item home-menu-priority home-daily-menu-item"
+                type="button"
+                role="menuitem"
+                aria-haspopup="dialog"
+                aria-controls="daily-calendar-modal"
+                title="Open Daily Dive &amp; Archive Calendar"
+              >
+                <span class="home-daily-btn-label">📅 Daily Dive</span>
+                <span class="home-menu-livery-right">
+                  <span id="home-daily-streak-badge" class="home-daily-streak-badge">🔥 0d</span>
+                  <span class="home-menu-chevron" aria-hidden="true">›</span>
+                </span>
               </button>
-              <button id="btn-open-leaderboard" class="home-menu-item home-menu-priority" type="button" role="menuitem">
-                <span id="home-menu-lb-label">🏆 Leaderboard</span>
-                <span class="home-menu-chevron" aria-hidden="true">›</span>
-              </button>
-              <button id="btn-home-open-setup" class="home-menu-item home-menu-priority" type="button" role="menuitem" title="Configure Realism Mode, AI Dive Squad, Weather, Livery, Gas &amp; Drills">
-                <span>⚙️ Dive Setup &amp; Modifiers</span>
+              <button id="btn-open-trench" class="home-menu-item home-menu-priority" type="button" role="menuitem" title="Seeded Endless Extraction Descent — Extract &amp; Bank or Push Deeper for Higher Multipliers">
+                <span>🌊 Abyssal Trench</span>
                 <span class="home-menu-chevron" aria-hidden="true">›</span>
               </button>
 
               <div class="home-menu-divider" role="separator"></div>
-              <details id="home-menu-more-modes" class="home-menu-disclosure">
-                <summary class="home-menu-disclosure-sum">
-                  <span>🧭 More Modes &amp; Tools</span>
-                  <span class="home-menu-disclosure-caret" aria-hidden="true">▾</span>
-                </summary>
-                <div class="home-menu-disclosure-body">
-                  <button
-                    id="btn-open-daily-calendar"
-                    class="home-menu-item home-daily-menu-item"
-                    type="button"
-                    role="menuitem"
-                    aria-haspopup="dialog"
-                    aria-controls="daily-calendar-modal"
-                    title="Open Daily Dive &amp; Archive Calendar"
-                  >
-                    <span class="home-daily-btn-label">📅 Daily Dive</span>
-                    <span class="home-menu-livery-right">
-                      <span id="home-daily-streak-badge" class="home-daily-streak-badge">🔥 0d</span>
-                      <span class="home-menu-chevron" aria-hidden="true">›</span>
-                    </span>
-                  </button>
-                  <button id="btn-open-trench" class="home-menu-item" type="button" role="menuitem" title="Seeded Endless Extraction Descent — Extract &amp; Bank or Push Deeper for Higher Multipliers">
-                    <span>🌊 Abyssal Trench</span>
-                    <span class="home-menu-chevron" aria-hidden="true">›</span>
-                  </button>
-                  <button id="btn-open-procedural" class="home-menu-item" type="button" role="menuitem" title="Generate an Infinite Seeded Cave Expedition (Uncharted Sump)">
-                    <span>∞ Uncharted Sump</span>
-                    <span class="home-menu-chevron" aria-hidden="true">›</span>
-                  </button>
-                  <button id="btn-open-campaigns" class="home-menu-item" type="button" role="menuitem" title="Multi-Dive Expedition Campaigns with Repetitive Surface Intervals &amp; Patches">
-                    <span>🗺️ Expedition Campaigns</span>
-                    <span class="home-menu-chevron" aria-hidden="true">›</span>
-                  </button>
-                  <button id="btn-open-drills" class="home-menu-item" type="button" role="menuitem" title="Timed Technical Rescue Drills (Silt-Out Line, Free-Flow Bailout, Buddy OOA &amp; Net Cut)">
-                    <span>⚡ Rescue Drills</span>
-                    <span class="home-menu-chevron" aria-hidden="true">›</span>
-                  </button>
-                  <button id="btn-open-gas-planner" class="home-menu-item" type="button" role="menuitem" title="Blend Custom Trimix / Nitrox Bottom Gas (Dalton's Law MOD &amp; END)">
-                    <span id="home-menu-gas-label">🧪 Gas Blender</span>
-                    <span class="home-menu-chevron" aria-hidden="true">›</span>
-                  </button>
-                  <button id="btn-open-challenge" class="home-menu-item" type="button" role="menuitem" title="Mix any Site + Mutator + Mode + Custom Gas &amp; Share a Challenge Link">
-                    <span id="home-menu-sandbox-label">🎛️ Challenge Sandbox</span>
-                    <span class="home-menu-chevron" aria-hidden="true">›</span>
-                  </button>
-                </div>
-              </details>
-
               <details id="home-menu-account-prefs" class="home-menu-disclosure">
                 <summary class="home-menu-disclosure-sum">
                   <span>👤 Account &amp; Preferences</span>
@@ -191,11 +142,8 @@
                       <span class="home-menu-chevron" aria-hidden="true">›</span>
                     </span>
                   </button>
-                  <button id="btn-menu-radio" class="home-menu-item radio-btn" type="button" role="menuitem" title="Cycle Chill Aquatic Radio">
-                    📻 Music: Off
-                  </button>
-                  <button id="btn-open-audio-mixer" class="home-menu-item" type="button" role="menuitem" title="Spatial 3D Audio, Volume Sliders &amp; Mobile Haptics">
-                    <span>🎛️ Audio &amp; Haptics</span>
+                  <button id="btn-open-audio-mixer" class="home-menu-item" type="button" role="menuitem" title="Spatial 3D Audio, Aquatic Radio Music &amp; Mobile Haptics">
+                    <span>🎛️ Audio &amp; Music</span>
                     <span class="home-menu-chevron" aria-hidden="true">›</span>
                   </button>
                   <button id="btn-ghost-toggle" class="home-menu-item" type="button" role="menuitem" title="Toggle Personal Best Ghost Diver">
@@ -229,7 +177,7 @@
               <div class="home-menu-divider" role="separator"></div>
               <div class="home-menu-ver-row">
                 <span class="home-menu-ver-lbl">Version</span>
-                <button id="btn-pwa-update" class="btn tiny ghost pwa-version-btn" type="button" role="menuitem" title="Check for app updates">v348</button>
+                <button id="btn-pwa-update" class="btn tiny ghost pwa-version-btn" type="button" role="menuitem" title="Check for app updates">v349</button>
               </div>
             </div>
           </div>
@@ -251,7 +199,7 @@
       </div>
       <div class="menu-desc-wrap">
         <p id="menu-desc" class="menu-desc clamped">
-          Navigate overhead caves, manage Trimix &amp; O2 limits, avoid silt-outs, and clear decompression.
+          Explore 37 caves &amp; shipwrecks, uncover off-path gear chests, master stealth &amp; harpoon combat, and conquer hidden Abyssal Guardians.
         </p>
         <button id="btn-desc-toggle" class="menu-desc-toggle" type="button" aria-expanded="false" aria-controls="menu-desc" hidden>More ▾</button>
       </div>
@@ -260,7 +208,7 @@
         <div class="level-picker-head">
           <div class="level-picker-title-wrap">
             <label for="select-level">Expeditions</label>
-            <button id="campaign-progress-pill" class="campaign-progress-pill" type="button" title="Open Career Logbook &amp; Certifications">0 / 35 Cleared</button>
+            <button id="campaign-progress-pill" class="campaign-progress-pill" type="button" title="Open Career Logbook &amp; Certifications">0 / 37 Cleared</button>
             <span id="level-lock-note" class="level-lock-note" hidden>Host controls dive site</span>
           </div>
         </div>
@@ -292,13 +240,6 @@
       </div>
 
       <div id="solo-panel" class="menu-tab-panel" role="tabpanel" aria-label="Expedition Launch">
-        <button id="first-play-avatar-strip" class="first-play-avatar-strip" type="button" hidden>
-          <span class="fpa-left">
-            <canvas id="first-play-avatar-mini" class="fpa-mini-canvas" width="38" height="44" aria-hidden="true"></canvas>
-            <span class="fpa-copy"><strong>Create Your Diver</strong><small>Pick Male / Female &amp; Bathing Suit</small></span>
-          </span>
-          <span class="fpw-cta">Customize →</span>
-        </button>
         <button id="first-play-welcome-strip" class="first-play-welcome-strip" type="button" hidden>
           <span class="fpw-copy">🎁 Free <strong>Welcome Relic</strong></span>
           <span class="fpw-cta">Claim →</span>
@@ -396,7 +337,6 @@
               <button id="btn-stage-mode" class="btn tiny secondary" type="button" title="Toggle Co-op Staging Bay between Scuba Gear and Custom Beach Avatars">🏖️ Beach</button>
               <button id="btn-stage-flash" class="btn tiny secondary" type="button" title="Flash your torch beam in the Staging Bay">🔦 Beam</button>
               <button id="btn-stage-ok" class="btn tiny secondary" type="button" title="Wave an OK hand signal to your squad">👌 OK</button>
-              <button id="btn-stage-role" class="btn tiny secondary" type="button" hidden title="Cycle your Crew Specialty Role live for the squad">🤿 Role</button>
             </div>
           </div>
           <ul id="lan-roster" class="lan-roster"></ul>
@@ -483,17 +423,14 @@
               aria-expanded="false"
               aria-controls="hud-menu-popover"
             >☰</button>
-            <div id="hud-menu-popover" class="hud-menu-popover" role="menu" aria-label="Sound and Sharing Options" hidden>
+            <div id="hud-menu-popover" class="hud-menu-popover" role="menu" aria-label="Sound and Display Options" hidden>
               <button id="btn-hud-invite" class="hud-menu-item util-pill" type="button" role="menuitem" title="Copy Room Invite Link" hidden>🔗 Invite</button>
               <button id="btn-hud-share" class="hud-menu-item" type="button" role="menuitem" title="Share Room Invite Link" hidden>📤 Share Link</button>
-              <button id="btn-hud-radio" class="hud-menu-item radio-hud-btn" type="button" role="menuitem" title="Cycle Chill Aquatic Radio">📻 Radio: Off</button>
-              <button id="btn-hud-audio-mixer" class="hud-menu-item" type="button" role="menuitem" title="Spatial 3D Audio Mixer &amp; Mobile Haptics">🎛️ Audio Mixer</button>
+              <button id="btn-mute" class="hud-menu-item" type="button" role="menuitem" title="Toggle Sound">🔊 Sound: On</button>
+              <button id="btn-hud-audio-mixer" class="hud-menu-item" type="button" role="menuitem" title="Spatial 3D Audio, Aquatic Radio Music &amp; Mobile Haptics">🎛️ Audio &amp; Music</button>
               <button id="btn-hud-torch-stick" class="hud-menu-item" type="button" role="menuitem" title="Toggle Right Flashlight Aim Joystick">🔦 Light Stick: On</button>
               <button id="btn-hud-ghost-toggle" class="hud-menu-item" type="button" role="menuitem" title="Toggle Personal Best Ghost Diver">👻 PB Ghost: Off</button>
               <button id="btn-hud-compact" class="hud-menu-item active" type="button" role="menuitem" title="Toggle Clean Focus HUD vs Full Technical Telemetry">👁️ HUD: Clean</button>
-              <button id="btn-hud-photo-studio" class="hud-menu-item" type="button" role="menuitem" title="Freeze-Frame Underwater Photo Studio (O)">📸 Photo Studio [O]</button>
-              <button id="btn-mute" class="hud-menu-item" type="button" role="menuitem" title="Toggle Sound">🔊 Sound: On</button>
-              <button id="btn-hud-issue" class="hud-menu-item" type="button" role="menuitem" title="Report a Bug or Suggest a Feature on GitHub">🐛 Report Issue</button>
             </div>
           </div>
           <button id="btn-abort" class="util-btn danger" type="button" title="Abort Dive">✕</button>
@@ -1030,10 +967,6 @@
         </div>
       </div>
       <div class="dive-guide-footer">
-        <div id="dive-guide-callsign-row" class="dive-guide-callsign-row" hidden>
-          <label class="dive-guide-callsign-lbl" for="input-guide-callsign">DIVER CALLSIGN</label>
-          <input id="input-guide-callsign" class="dive-guide-callsign-input" type="text" maxlength="18" placeholder="Enter your callsign (default: Explorer)" autocomplete="off" />
-        </div>
         <div class="menu-actions modal-actions-mt">
           <button id="btn-dive-guide-start" class="btn primary" type="button">GOT IT — READY TO DIVE</button>
         </div>
@@ -1056,7 +989,7 @@
       <div class="logbook-export-bar" aria-label="Export or Import Dive Logbook">
         <span class="logbook-export-lbl">Backup &amp; Export</span>
         <div class="logbook-export-btns">
-          <button id="btn-logbook-export-csv" class="btn tiny secondary" type="button" title="Download all 33 expeditions &amp; career stats as spreadsheet CSV">📥 CSV</button>
+          <button id="btn-logbook-export-csv" class="btn tiny secondary" type="button" title="Download all 37 expeditions &amp; career stats as spreadsheet CSV">📥 CSV</button>
           <button id="btn-logbook-export-json" class="btn tiny secondary" type="button" title="Download full structured career logbook &amp; Field Guide JSON">📄 JSON</button>
           <button id="btn-logbook-import-json" class="btn tiny ghost" type="button" title="Restore &amp; smart-merge a previously exported JSON backup">📤 Import</button>
           <input id="input-logbook-import" type="file" accept=".json,application/json" hidden />
@@ -1065,8 +998,8 @@
       <div id="logbook-kpis" class="logbook-kpis"></div>
       <div class="logbook-section-title">TECHNICAL CERTIFICATION LADDER</div>
       <div id="logbook-certs-grid" class="logbook-certs-grid"></div>
-      <div id="logbook-drills-heading" class="logbook-section-title">⚡ TECHNICAL RESCUE DRILLS MASTERY (0/4)</div>
-      <div id="logbook-drills-grid" class="drill-mastery-grid"></div>
+      <div id="logbook-drills-heading" class="logbook-section-title" hidden>⚡ TECHNICAL RESCUE DRILLS MASTERY (0/4)</div>
+      <div id="logbook-drills-grid" class="drill-mastery-grid" hidden></div>
       <div id="logbook-field-guide-heading" class="logbook-section-title">EXPEDITION FIELD GUIDE (0/21 PHOTOGRAPHED)</div>
       <div id="logbook-fg-trophy" class="logbook-fg-trophy"></div>
       <div id="fg-toolbar" class="fg-toolbar" aria-label="Filter and sort Marine Field Guide">
@@ -1097,7 +1030,7 @@
         <div id="logbook-victory-album-heading" class="logbook-section-title">📸 TOPSIDE VICTORY ALBUM (0)</div>
         <div id="logbook-victory-album-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;margin-bottom:14px"></div>
       </div>
-      <div id="logbook-sites-heading" class="logbook-section-title">EXPEDITION MASTERY (33 SITES)</div>
+      <div id="logbook-sites-heading" class="logbook-section-title">EXPEDITION MASTERY (37 SITES)</div>
       <div id="logbook-sites-list" class="logbook-sites-list"></div>
     </div>
   </div>
@@ -1426,7 +1359,7 @@
         <div>
           <div class="lb-stats-kicker">Pre-Dive Briefing · Expedition Config</div>
           <h2 id="dive-setup-title" class="lb-stats-title">⚙️ Dive Setup &amp; Modifiers</h2>
-          <div class="lb-stats-sub">Customize realism, 1–3 AI wingmen (Dive Squad), weather, livery, gas blends, failure drills &amp; procedural caves.</div>
+          <div class="lb-stats-sub">Customize realism, AI Dive Squad, weather, tech gear, failure drills &amp; score modifiers.</div>
         </div>
         <button id="btn-setup-close" class="btn tiny ghost" type="button" aria-label="Close dive setup">✕</button>
       </div>
@@ -1456,14 +1389,6 @@
           <p id="setup-weather-desc" class="dive-setup-item-desc">Crisp noon daylight with full cenote sunbeams, turquoise caustic webs, and calm entry water.</p>
         </div>
 
-        <div id="setup-card-livery" class="dive-setup-item">
-          <div class="dive-setup-item-head">
-            <span class="dive-setup-item-title">Gear Workshop</span>
-            <button id="menu-livery-pill" class="livery-plan-pill" type="button">🎨 Zissou Tech</button>
-          </div>
-          <p id="setup-livery-desc" class="dive-setup-item-desc">Customize drysuit livery, primary torch optics (Halogen, Amber Silt-Piercer, Emerald Spot) &amp; career harness patches.</p>
-        </div>
-
         <div id="setup-card-ai" class="dive-setup-item">
           <div class="dive-setup-item-head">
             <span class="dive-setup-item-title">AI Dive Squad</span>
@@ -1472,28 +1397,11 @@
           <p id="setup-ai-desc" class="dive-setup-item-desc">Cycle 1–3 autonomous AI wingmen (APEX-2, COBRA-3, ORCA-4) on solo dives: staggered torches, hand-signals, snag-cut rescue &amp; 4-diver Hardcore practice.</p>
         </div>
 
-        <div id="setup-card-role" class="dive-setup-item" hidden>
-          <div class="dive-setup-item-head">
-            <span class="dive-setup-item-title">Crew Specialty Role</span>
-            <button id="menu-role-pill" class="gas-plan-pill" type="button">🤿 Standard</button>
-          </div>
-          <p id="setup-role-desc" class="dive-setup-item-desc">Balanced all-around diver. Cycle between Point Navigator (+sonar range), Salvage Engineer (heavy payload trim), and Gas &amp; Deco Safety (-8% gas burn &amp; faster deco).</p>
-        </div>
-
-        <div id="setup-card-gas" class="dive-setup-item">
-          <div class="dive-setup-item-head">
-            <span class="dive-setup-item-title">Technical Gas Blender</span>
-            <button id="menu-gas-pill" class="gas-plan-pill" type="button">🧪 Default Mix</button>
-          </div>
-          <p id="setup-gas-desc" class="dive-setup-item-desc">Customize your bottom Trimix or Nitrox O₂ &amp; Helium ratios to fine-tune MOD, oxygen toxicity, and narcosis depth.</p>
-        </div>
-
         <div id="setup-card-drills" class="dive-setup-item">
           <div class="dive-setup-item-head">
             <span class="dive-setup-item-title">Emergency Failure Drills</span>
             <div class="dive-setup-item-actions">
               <button id="menu-drills-pill" class="drills-plan-pill" type="button">⚡ Drills: Off</button>
-              <button id="btn-setup-open-drills" class="btn tiny secondary" type="button" title="Launch a dedicated 65–95s Timed Rescue Drill Scenario">🎯 Scenarios</button>
             </div>
           </div>
           <p id="setup-drills-desc" class="dive-setup-item-desc">Triggers realistic mid-dive gear emergencies — Mask Flood, Primary Light Failure &amp; Regulator Free-Flow (+200 Mastery bonus each).</p>
@@ -1510,25 +1418,6 @@
             <button type="button" class="setup-mod-chip" data-exp-mod="iron-lung" aria-pressed="false" title="Gas &amp; CCR scrubber consumption +28%">🫁 Iron Lung +20%</button>
           </div>
           <p id="setup-modifiers-desc" class="dive-setup-item-desc">Stack optional high-stakes challenges on any site for multiplicative expedition score bonuses.</p>
-        </div>
-
-        <div id="setup-card-mutator" class="dive-setup-item">
-          <div class="dive-setup-item-head">
-            <span class="dive-setup-item-title">Challenge Sandbox</span>
-            <button id="menu-mutator-pill" class="mutator-plan-pill" type="button">🎛️ Sandbox</button>
-          </div>
-          <p id="setup-mutator-desc" class="dive-setup-item-desc">Activate extreme visibility, current, or gear mutators and generate shareable head-to-head challenge links.</p>
-        </div>
-
-        <div id="setup-card-proc" class="dive-setup-item">
-          <div class="dive-setup-item-head">
-            <span class="dive-setup-item-title">Uncharted Sump &amp; Trench</span>
-            <div class="dive-setup-item-actions">
-              <button id="menu-proc-pill" class="mutator-plan-pill" type="button">∞ Sump</button>
-              <button id="btn-setup-open-trench" class="btn tiny secondary" type="button" title="Launch Endless Seeded Risk-Reward Trench Descent">🌊 Trench</button>
-            </div>
-          </div>
-          <p id="setup-proc-desc" class="dive-setup-item-desc">Generate deterministic seeded caves or push deeper in the Endless Abyssal Trench with Air-Bell extraction multipliers.</p>
         </div>
       </div>
 
@@ -1734,7 +1623,10 @@
 
         <div class="mixer-row">
           <label for="mixer-radio-range">📻 Aquatic Radio Music</label>
-          <span id="mixer-radio-val" class="mixer-pct">65%</span>
+          <span class="mixer-radio-right">
+            <button id="btn-menu-radio" class="btn tiny secondary radio-btn" type="button" title="Cycle Chill Aquatic Radio">📻 Music: Off</button>
+            <span id="mixer-radio-val" class="mixer-pct">65%</span>
+          </span>
         </div>
         <input id="mixer-radio-range" class="mixer-range" type="range" min="0" max="100" value="65" />
       </div>
@@ -2109,137 +2001,137 @@
   <script type="importmap">
     {
       "imports": {
-        "./js/util/common.js": "./js/util/common.js?v=348",
-        "./js/physics/diveModel.js": "./js/physics/diveModel.js?v=348",
-        "./js/game/abyssalTrench.js": "./js/game/abyssalTrench.js?v=348",
-        "./js/game/aquaticRadio.js": "./js/game/aquaticRadio.js?v=348",
-        "./js/game/beachPartyDock.js": "./js/game/beachPartyDock.js?v=348",
-        "./js/game/audio.js": "./js/game/audio.js?v=348",
-        "./js/game/collision.js": "./js/game/collision.js?v=348",
-        "./js/game/input.js": "./js/game/input.js?v=348",
-        "./js/game/hud.js": "./js/game/hud.js?v=348",
-        "./js/game/diverBody.js": "./js/game/diverBody.js?v=348",
-        "./js/game/diveSession.js": "./js/game/diveSession.js?v=348",
-        "./js/game/diveCard.js": "./js/game/diveCard.js?v=348",
-        "./js/game/surveySlate.js": "./js/game/surveySlate.js?v=348",
-        "./js/game/diveSignals.js": "./js/game/diveSignals.js?v=348",
-        "./js/game/sonarPings.js": "./js/game/sonarPings.js?v=348",
-        "./js/game/aiBuddy.js": "./js/game/aiBuddy.js?v=348",
-        "./js/game/weather.js": "./js/game/weather.js?v=348",
-        "./js/game/rigLivery.js": "./js/game/rigLivery.js?v=348",
-        "./js/game/gearStats.js": "./js/game/gearStats.js?v=348",
-        "./js/game/gearProvingGrounds.js": "./js/game/gearProvingGrounds.js?v=348",
-        "./js/game/photoStudio.js": "./js/game/photoStudio.js?v=348",
-        "./js/game/dynamicHazards.js": "./js/game/dynamicHazards.js?v=348",
-        "./js/game/salvagePhysics.js": "./js/game/salvagePhysics.js?v=348",
-        "./js/game/mechanicalFx.js": "./js/game/mechanicalFx.js?v=348",
-        "./js/game/submergedStories.js": "./js/game/submergedStories.js?v=348",
-        "./js/game/expeditionContracts.js": "./js/game/expeditionContracts.js?v=348",
-        "./js/game/expeditionCampaigns.js": "./js/game/expeditionCampaigns.js?v=348",
-        "./js/game/rescueDrills.js": "./js/game/rescueDrills.js?v=348",
-        "./js/game/bossBounties.js": "./js/game/bossBounties.js?v=348",
-        "./js/game/perfMonitor.js": "./js/game/perfMonitor.js?v=348",
-        "./js/game/hyperRealSprites.js": "./js/game/hyperRealSprites.js?v=348",
-        "./js/game/playerAvatar.js": "./js/game/playerAvatar.js?v=348",
-        "./js/ui/avatarCreatorController.js": "./js/ui/avatarCreatorController.js?v=348",
-        "./js/ui/diverOnboardingController.js": "./js/ui/diverOnboardingController.js?v=348",
-        "./js/ui/campaignsAndDebriefUi.js": "./js/ui/campaignsAndDebriefUi.js?v=348",
-        "./js/ui/modalManager.js": "./js/ui/modalManager.js?v=348",
-        "./js/ui/debriefChart.js": "./js/ui/debriefChart.js?v=348",
-        "./js/ui/replayController.js": "./js/ui/replayController.js?v=348",
-        "./js/ui/gasPlannerController.js": "./js/ui/gasPlannerController.js?v=348",
-        "./js/ui/leaderboardController.js": "./js/ui/leaderboardController.js?v=348",
-        "./js/ui/siteBrowserController.js": "./js/ui/siteBrowserController.js?v=348",
-        "./js/ui/liveryWorkshopController.js": "./js/ui/liveryWorkshopController.js?v=348",
-        "./js/ui/gearUnlockShowcase.js": "./js/ui/gearUnlockShowcase.js?v=348",
-        "./js/ui/pwaAndAudioController.js": "./js/ui/pwaAndAudioController.js?v=348",
-        "./js/ui/trophyGalleryRenderer.js": "./js/ui/trophyGalleryRenderer.js?v=348",
-        "./js/ui/logbookModalController.js": "./js/ui/logbookModalController.js?v=348",
-        "./js/ui/sandboxAndProceduralController.js": "./js/ui/sandboxAndProceduralController.js?v=348",
-        "./js/ui/githubSyncController.js": "./js/ui/githubSyncController.js?v=348",
-        "./js/ui/rescueDrillsController.js": "./js/ui/rescueDrillsController.js?v=348",
-        "./js/ui/bountiesController.js": "./js/ui/bountiesController.js?v=348",
-        "./js/ui/trenchController.js": "./js/ui/trenchController.js?v=348",
-        "./js/ui/dailyChallengeController.js": "./js/ui/dailyChallengeController.js?v=348",
-        "./js/ui/photoStudioController.js": "./js/ui/photoStudioController.js?v=348",
-        "./js/ui/coopInviteController.js": "./js/ui/coopInviteController.js?v=348",
-        "./js/ui/touchFeedback.js": "./js/ui/touchFeedback.js?v=348",
-        "./js/game/challengeLink.js": "./js/game/challengeLink.js?v=348",
-        "./js/game/scoring.js": "./js/game/scoring.js?v=348",
-        "./js/game/leaderboardModel.js": "./js/game/leaderboardModel.js?v=348",
-        "./js/game/logbookModel.js": "./js/game/logbookModel.js?v=348",
-        "./js/game/worldMapData.js": "./js/game/worldMapData.js?v=348",
-        "./js/game/renderer.js": "./js/game/renderer.js?v=348",
-        "./js/game/renderers/chunkBaker.js": "./js/game/renderers/chunkBaker.js?v=348",
-        "./js/game/renderers/surfaceRenderer.js": "./js/game/renderers/surfaceRenderer.js?v=348",
-        "./js/game/renderers/wreckAndInteractivesRenderer.js": "./js/game/renderers/wreckAndInteractivesRenderer.js?v=348",
-        "./js/game/renderers/lightingAndFxRenderer.js": "./js/game/renderers/lightingAndFxRenderer.js?v=348",
-        "./js/game/renderers/submergedStoriesRenderer.js": "./js/game/renderers/submergedStoriesRenderer.js?v=348",
-        "./js/game/renderers/topsideAtmosphereRenderer.js": "./js/game/renderers/topsideAtmosphereRenderer.js?v=348",
-        "./js/game/renderers/danceChoreography.js": "./js/game/renderers/danceChoreography.js?v=348",
-        "./js/game/renderers/topsidePeopleRenderer.js": "./js/game/renderers/topsidePeopleRenderer.js?v=348",
-        "./js/game/renderers/victoryStageRenderer.js": "./js/game/renderers/victoryStageRenderer.js?v=348",
-        "./js/game/renderers/bossAndLairRenderer.js": "./js/game/renderers/bossAndLairRenderer.js?v=348",
-        "./js/game/renderers/bossGuardiansRenderer.js": "./js/game/renderers/bossGuardiansRenderer.js?v=348",
-        "./js/game/renderers/underwaterJuiceRenderer.js": "./js/game/renderers/underwaterJuiceRenderer.js?v=348",
-        "./js/game/renderers/foregroundDepthRenderer.js": "./js/game/renderers/foregroundDepthRenderer.js?v=348",
-        "./js/game/renderers/diverAndSquadRenderer.js": "./js/game/renderers/diverAndSquadRenderer.js?v=348",
-        "./js/game/bossSpecs.js": "./js/game/bossSpecs.js?v=348",
-        "./js/game/secretLairs.js": "./js/game/secretLairs.js?v=348",
-        "./js/game/artSprites.js": "./js/game/artSprites.js?v=348",
-        "./js/game/silt.js": "./js/game/silt.js?v=348",
-        "./js/game/lighting.js": "./js/game/lighting.js?v=348",
-        "./js/game/marineLife.js": "./js/game/marineLife.js?v=348",
-        "./js/levels/themes.js": "./js/levels/themes.js?v=348",
-        "./js/levels/campaign.js": "./js/levels/campaign.js?v=348",
-        "./js/levels/caveInteractives.js": "./js/levels/caveInteractives.js?v=348",
-        "./js/levels/proceduralLevel.js": "./js/levels/proceduralLevel.js?v=348",
-        "./js/levels/level1.js": "./js/levels/level1.js?v=348",
-        "./js/levels/level2.js": "./js/levels/level2.js?v=348",
-        "./js/levels/level3.js": "./js/levels/level3.js?v=348",
-        "./js/levels/level4.js": "./js/levels/level4.js?v=348",
-        "./js/levels/level5.js": "./js/levels/level5.js?v=348",
-        "./js/levels/level6.js": "./js/levels/level6.js?v=348",
-        "./js/levels/level7.js": "./js/levels/level7.js?v=348",
-        "./js/levels/level8.js": "./js/levels/level8.js?v=348",
-        "./js/levels/level9.js": "./js/levels/level9.js?v=348",
-        "./js/levels/level10.js": "./js/levels/level10.js?v=348",
-        "./js/levels/level11.js": "./js/levels/level11.js?v=348",
-        "./js/levels/level12.js": "./js/levels/level12.js?v=348",
-        "./js/levels/level13.js": "./js/levels/level13.js?v=348",
-        "./js/levels/level14.js": "./js/levels/level14.js?v=348",
-        "./js/levels/level15.js": "./js/levels/level15.js?v=348",
-        "./js/levels/level16.js": "./js/levels/level16.js?v=348",
-        "./js/levels/level17.js": "./js/levels/level17.js?v=348",
-        "./js/levels/level18.js": "./js/levels/level18.js?v=348",
-        "./js/levels/level19.js": "./js/levels/level19.js?v=348",
-        "./js/levels/level20.js": "./js/levels/level20.js?v=348",
-        "./js/levels/level21_ojamo.js": "./js/levels/level21_ojamo.js?v=348",
-        "./js/levels/level22_scoresby.js": "./js/levels/level22_scoresby.js?v=348",
-        "./js/levels/level23_bermuda.js": "./js/levels/level23_bermuda.js?v=348",
-        "./js/levels/level24_bimini.js": "./js/levels/level24_bimini.js?v=348",
-        "./js/levels/level25_krubera.js": "./js/levels/level25_krubera.js?v=348",
-        "./js/levels/level26_angelita.js": "./js/levels/level26_angelita.js?v=348",
-        "./js/levels/level27_yonaguni.js": "./js/levels/level27_yonaguni.js?v=348",
-        "./js/levels/wreck1_oriskany.js": "./js/levels/wreck1_oriskany.js?v=348",
-        "./js/levels/wreck2_andrea_doria.js": "./js/levels/wreck2_andrea_doria.js?v=348",
-        "./js/levels/wreck3_britannic.js": "./js/levels/wreck3_britannic.js?v=348",
-        "./js/levels/wreck4_hms_victoria.js": "./js/levels/wreck4_hms_victoria.js?v=348",
-        "./js/levels/wreck5_edmund_fitzgerald.js": "./js/levels/wreck5_edmund_fitzgerald.js?v=348",
-        "./js/levels/wreck6_thistlegorm.js": "./js/levels/wreck6_thistlegorm.js?v=348",
-        "./js/levels/wreck7_u1206.js": "./js/levels/wreck7_u1206.js?v=348",
-        "./js/levels/wreck8_zenobia.js": "./js/levels/wreck8_zenobia.js?v=348",
-        "./js/levels/wreck9_fujikawa.js": "./js/levels/wreck9_fujikawa.js?v=348",
-        "./js/levels/wreck10_markgraf.js": "./js/levels/wreck10_markgraf.js?v=348",
-        "./js/levels/index.js": "./js/levels/index.js?v=348",
-        "./js/vendor/trystero-nostr.min.js": "./js/vendor/trystero-nostr.min.js?v=348",
-        "./js/net/leaderboardClient.js": "./js/net/leaderboardClient.js?v=348",
-        "./js/net/githubClient.js": "./js/net/githubClient.js?v=348",
-        "./js/net/p2pRoomHost.js": "./js/net/p2pRoomHost.js?v=348",
-        "./js/net/lanClient.js": "./js/net/lanClient.js?v=348"
+        "./js/util/common.js": "./js/util/common.js?v=349",
+        "./js/physics/diveModel.js": "./js/physics/diveModel.js?v=349",
+        "./js/game/abyssalTrench.js": "./js/game/abyssalTrench.js?v=349",
+        "./js/game/aquaticRadio.js": "./js/game/aquaticRadio.js?v=349",
+        "./js/game/beachPartyDock.js": "./js/game/beachPartyDock.js?v=349",
+        "./js/game/audio.js": "./js/game/audio.js?v=349",
+        "./js/game/collision.js": "./js/game/collision.js?v=349",
+        "./js/game/input.js": "./js/game/input.js?v=349",
+        "./js/game/hud.js": "./js/game/hud.js?v=349",
+        "./js/game/diverBody.js": "./js/game/diverBody.js?v=349",
+        "./js/game/diveSession.js": "./js/game/diveSession.js?v=349",
+        "./js/game/diveCard.js": "./js/game/diveCard.js?v=349",
+        "./js/game/surveySlate.js": "./js/game/surveySlate.js?v=349",
+        "./js/game/diveSignals.js": "./js/game/diveSignals.js?v=349",
+        "./js/game/sonarPings.js": "./js/game/sonarPings.js?v=349",
+        "./js/game/aiBuddy.js": "./js/game/aiBuddy.js?v=349",
+        "./js/game/weather.js": "./js/game/weather.js?v=349",
+        "./js/game/rigLivery.js": "./js/game/rigLivery.js?v=349",
+        "./js/game/gearStats.js": "./js/game/gearStats.js?v=349",
+        "./js/game/gearProvingGrounds.js": "./js/game/gearProvingGrounds.js?v=349",
+        "./js/game/photoStudio.js": "./js/game/photoStudio.js?v=349",
+        "./js/game/dynamicHazards.js": "./js/game/dynamicHazards.js?v=349",
+        "./js/game/salvagePhysics.js": "./js/game/salvagePhysics.js?v=349",
+        "./js/game/mechanicalFx.js": "./js/game/mechanicalFx.js?v=349",
+        "./js/game/submergedStories.js": "./js/game/submergedStories.js?v=349",
+        "./js/game/expeditionContracts.js": "./js/game/expeditionContracts.js?v=349",
+        "./js/game/expeditionCampaigns.js": "./js/game/expeditionCampaigns.js?v=349",
+        "./js/game/rescueDrills.js": "./js/game/rescueDrills.js?v=349",
+        "./js/game/bossBounties.js": "./js/game/bossBounties.js?v=349",
+        "./js/game/perfMonitor.js": "./js/game/perfMonitor.js?v=349",
+        "./js/game/hyperRealSprites.js": "./js/game/hyperRealSprites.js?v=349",
+        "./js/game/playerAvatar.js": "./js/game/playerAvatar.js?v=349",
+        "./js/ui/avatarCreatorController.js": "./js/ui/avatarCreatorController.js?v=349",
+        "./js/ui/diverOnboardingController.js": "./js/ui/diverOnboardingController.js?v=349",
+        "./js/ui/campaignsAndDebriefUi.js": "./js/ui/campaignsAndDebriefUi.js?v=349",
+        "./js/ui/modalManager.js": "./js/ui/modalManager.js?v=349",
+        "./js/ui/debriefChart.js": "./js/ui/debriefChart.js?v=349",
+        "./js/ui/replayController.js": "./js/ui/replayController.js?v=349",
+        "./js/ui/gasPlannerController.js": "./js/ui/gasPlannerController.js?v=349",
+        "./js/ui/leaderboardController.js": "./js/ui/leaderboardController.js?v=349",
+        "./js/ui/siteBrowserController.js": "./js/ui/siteBrowserController.js?v=349",
+        "./js/ui/liveryWorkshopController.js": "./js/ui/liveryWorkshopController.js?v=349",
+        "./js/ui/gearUnlockShowcase.js": "./js/ui/gearUnlockShowcase.js?v=349",
+        "./js/ui/pwaAndAudioController.js": "./js/ui/pwaAndAudioController.js?v=349",
+        "./js/ui/trophyGalleryRenderer.js": "./js/ui/trophyGalleryRenderer.js?v=349",
+        "./js/ui/logbookModalController.js": "./js/ui/logbookModalController.js?v=349",
+        "./js/ui/sandboxAndProceduralController.js": "./js/ui/sandboxAndProceduralController.js?v=349",
+        "./js/ui/githubSyncController.js": "./js/ui/githubSyncController.js?v=349",
+        "./js/ui/rescueDrillsController.js": "./js/ui/rescueDrillsController.js?v=349",
+        "./js/ui/bountiesController.js": "./js/ui/bountiesController.js?v=349",
+        "./js/ui/trenchController.js": "./js/ui/trenchController.js?v=349",
+        "./js/ui/dailyChallengeController.js": "./js/ui/dailyChallengeController.js?v=349",
+        "./js/ui/photoStudioController.js": "./js/ui/photoStudioController.js?v=349",
+        "./js/ui/coopInviteController.js": "./js/ui/coopInviteController.js?v=349",
+        "./js/ui/touchFeedback.js": "./js/ui/touchFeedback.js?v=349",
+        "./js/game/challengeLink.js": "./js/game/challengeLink.js?v=349",
+        "./js/game/scoring.js": "./js/game/scoring.js?v=349",
+        "./js/game/leaderboardModel.js": "./js/game/leaderboardModel.js?v=349",
+        "./js/game/logbookModel.js": "./js/game/logbookModel.js?v=349",
+        "./js/game/worldMapData.js": "./js/game/worldMapData.js?v=349",
+        "./js/game/renderer.js": "./js/game/renderer.js?v=349",
+        "./js/game/renderers/chunkBaker.js": "./js/game/renderers/chunkBaker.js?v=349",
+        "./js/game/renderers/surfaceRenderer.js": "./js/game/renderers/surfaceRenderer.js?v=349",
+        "./js/game/renderers/wreckAndInteractivesRenderer.js": "./js/game/renderers/wreckAndInteractivesRenderer.js?v=349",
+        "./js/game/renderers/lightingAndFxRenderer.js": "./js/game/renderers/lightingAndFxRenderer.js?v=349",
+        "./js/game/renderers/submergedStoriesRenderer.js": "./js/game/renderers/submergedStoriesRenderer.js?v=349",
+        "./js/game/renderers/topsideAtmosphereRenderer.js": "./js/game/renderers/topsideAtmosphereRenderer.js?v=349",
+        "./js/game/renderers/danceChoreography.js": "./js/game/renderers/danceChoreography.js?v=349",
+        "./js/game/renderers/topsidePeopleRenderer.js": "./js/game/renderers/topsidePeopleRenderer.js?v=349",
+        "./js/game/renderers/victoryStageRenderer.js": "./js/game/renderers/victoryStageRenderer.js?v=349",
+        "./js/game/renderers/bossAndLairRenderer.js": "./js/game/renderers/bossAndLairRenderer.js?v=349",
+        "./js/game/renderers/bossGuardiansRenderer.js": "./js/game/renderers/bossGuardiansRenderer.js?v=349",
+        "./js/game/renderers/underwaterJuiceRenderer.js": "./js/game/renderers/underwaterJuiceRenderer.js?v=349",
+        "./js/game/renderers/foregroundDepthRenderer.js": "./js/game/renderers/foregroundDepthRenderer.js?v=349",
+        "./js/game/renderers/diverAndSquadRenderer.js": "./js/game/renderers/diverAndSquadRenderer.js?v=349",
+        "./js/game/bossSpecs.js": "./js/game/bossSpecs.js?v=349",
+        "./js/game/secretLairs.js": "./js/game/secretLairs.js?v=349",
+        "./js/game/artSprites.js": "./js/game/artSprites.js?v=349",
+        "./js/game/silt.js": "./js/game/silt.js?v=349",
+        "./js/game/lighting.js": "./js/game/lighting.js?v=349",
+        "./js/game/marineLife.js": "./js/game/marineLife.js?v=349",
+        "./js/levels/themes.js": "./js/levels/themes.js?v=349",
+        "./js/levels/campaign.js": "./js/levels/campaign.js?v=349",
+        "./js/levels/caveInteractives.js": "./js/levels/caveInteractives.js?v=349",
+        "./js/levels/proceduralLevel.js": "./js/levels/proceduralLevel.js?v=349",
+        "./js/levels/level1.js": "./js/levels/level1.js?v=349",
+        "./js/levels/level2.js": "./js/levels/level2.js?v=349",
+        "./js/levels/level3.js": "./js/levels/level3.js?v=349",
+        "./js/levels/level4.js": "./js/levels/level4.js?v=349",
+        "./js/levels/level5.js": "./js/levels/level5.js?v=349",
+        "./js/levels/level6.js": "./js/levels/level6.js?v=349",
+        "./js/levels/level7.js": "./js/levels/level7.js?v=349",
+        "./js/levels/level8.js": "./js/levels/level8.js?v=349",
+        "./js/levels/level9.js": "./js/levels/level9.js?v=349",
+        "./js/levels/level10.js": "./js/levels/level10.js?v=349",
+        "./js/levels/level11.js": "./js/levels/level11.js?v=349",
+        "./js/levels/level12.js": "./js/levels/level12.js?v=349",
+        "./js/levels/level13.js": "./js/levels/level13.js?v=349",
+        "./js/levels/level14.js": "./js/levels/level14.js?v=349",
+        "./js/levels/level15.js": "./js/levels/level15.js?v=349",
+        "./js/levels/level16.js": "./js/levels/level16.js?v=349",
+        "./js/levels/level17.js": "./js/levels/level17.js?v=349",
+        "./js/levels/level18.js": "./js/levels/level18.js?v=349",
+        "./js/levels/level19.js": "./js/levels/level19.js?v=349",
+        "./js/levels/level20.js": "./js/levels/level20.js?v=349",
+        "./js/levels/level21_ojamo.js": "./js/levels/level21_ojamo.js?v=349",
+        "./js/levels/level22_scoresby.js": "./js/levels/level22_scoresby.js?v=349",
+        "./js/levels/level23_bermuda.js": "./js/levels/level23_bermuda.js?v=349",
+        "./js/levels/level24_bimini.js": "./js/levels/level24_bimini.js?v=349",
+        "./js/levels/level25_krubera.js": "./js/levels/level25_krubera.js?v=349",
+        "./js/levels/level26_angelita.js": "./js/levels/level26_angelita.js?v=349",
+        "./js/levels/level27_yonaguni.js": "./js/levels/level27_yonaguni.js?v=349",
+        "./js/levels/wreck1_oriskany.js": "./js/levels/wreck1_oriskany.js?v=349",
+        "./js/levels/wreck2_andrea_doria.js": "./js/levels/wreck2_andrea_doria.js?v=349",
+        "./js/levels/wreck3_britannic.js": "./js/levels/wreck3_britannic.js?v=349",
+        "./js/levels/wreck4_hms_victoria.js": "./js/levels/wreck4_hms_victoria.js?v=349",
+        "./js/levels/wreck5_edmund_fitzgerald.js": "./js/levels/wreck5_edmund_fitzgerald.js?v=349",
+        "./js/levels/wreck6_thistlegorm.js": "./js/levels/wreck6_thistlegorm.js?v=349",
+        "./js/levels/wreck7_u1206.js": "./js/levels/wreck7_u1206.js?v=349",
+        "./js/levels/wreck8_zenobia.js": "./js/levels/wreck8_zenobia.js?v=349",
+        "./js/levels/wreck9_fujikawa.js": "./js/levels/wreck9_fujikawa.js?v=349",
+        "./js/levels/wreck10_markgraf.js": "./js/levels/wreck10_markgraf.js?v=349",
+        "./js/levels/index.js": "./js/levels/index.js?v=349",
+        "./js/vendor/trystero-nostr.min.js": "./js/vendor/trystero-nostr.min.js?v=349",
+        "./js/net/leaderboardClient.js": "./js/net/leaderboardClient.js?v=349",
+        "./js/net/githubClient.js": "./js/net/githubClient.js?v=349",
+        "./js/net/p2pRoomHost.js": "./js/net/p2pRoomHost.js?v=349",
+        "./js/net/lanClient.js": "./js/net/lanClient.js?v=349"
       }
     }
   </script>
-  <script type="module" src="./js/main.js?v=348"></script>
+  <script type="module" src="./js/main.js?v=349"></script>
 </body>
 </html>

@@ -18018,3 +18018,11 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   font-size: 0.61rem;
   line-height: 1.2;
 }
+
+
+/* v349 Unified Audio & Radio Mixer Row */
+.mixer-radio-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

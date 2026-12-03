@@ -2587,7 +2587,7 @@ test('v102 Career logbook hooks, underwater depth acoustics/ambience, and post-l
   // 1. Verify Bundle 1 & Bundle 3 HTML hooks exist cleanly
   const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('id="modal-logbook"'), 'Missing Career Logbook modal');
-  assert.ok(html.includes('id="btn-open-logbook"'), 'Missing Logbook menu button');
+  assert.ok(html.includes('id="btn-home-quick-logbook"'), 'Missing Logbook button');
   assert.ok(html.includes('id="site-browser" class="site-browser view-split"'), 'Site browser must default to permanent Split view (filters removed in v198)');
   assert.ok(html.includes('data-signal="HOLD DECO 🛑"'), 'Missing HOLD DECO co-op quick signal');
 
@@ -5980,10 +5980,9 @@ test('v143 UX, Mobile Ergonomics, Accessibility & Design System Overhaul: modal 
   assert.ok(stackBlock.indexOf('challengeModal') < stackBlock.indexOf('diveSetupModalEl'), 'Challenge Sandbox must close before Dive Setup');
   assert.ok(stackBlock.indexOf('proceduralModal') < stackBlock.indexOf('diveSetupModalEl'), 'Uncharted Sump must close before Dive Setup');
 
-  // 2. Home Screen Streamline: Prominent Dive Setup & Daily Dive buttons, Hamburger Setup parity, Collapsible Co-op Dock & Sticky Debrief CTA
-  assert.ok(html.includes('id="btn-setup-drawer"') && html.includes('menu-actions-secondary'), 'Prominent Dive Setup & Daily Dive action row must exist');
-  assert.ok(html.includes('id="btn-home-open-setup"'), 'Hamburger menu must link directly to Dive Setup');
-  assert.ok(html.includes('id="btn-home-open-livery"'), 'Hamburger menu must link directly to Gear Workshop');
+  // 2. Home Screen Streamline: Prominent Dive Setup & Core-4 buttons, Collapsible Co-op Dock & Sticky Debrief CTA
+  assert.ok(html.includes('id="btn-setup-drawer"') && html.includes('menu-actions-secondary'), 'Prominent Dive Setup & Core-4 action row must exist');
+  assert.ok(html.includes('id="btn-home-quick-livery"'), 'Home Core-4 row must link directly to Gear Workshop');
   assert.ok(html.includes('id="btn-coop-dock-toggle"'), 'Co-op Join Dock must have collapsible toggle');
   assert.ok(html.includes('debrief-sticky-actions'), 'Debrief actions must be sticky at bottom');
 
@@ -9344,11 +9343,11 @@ test('v188 Home Screen Gear Workshop Move (Callsign-Only Row) & Boss/Lesser Enem
   assert.equal(idRowMatch[0].includes('<button'), false, '#menu-identity-row must contain only Callsign label and input');
   assert.ok(idRowMatch[0].includes('id="input-player-name"'), 'Diver Callsign input must remain in #menu-identity-row');
 
-  // 2. Gear Workshop (#btn-home-open-livery) lives cleanly inside #home-menu-popover without redundant mini avatar
+  // 2. Home menu popover stays clean without redundant mini avatar or duplicate Gear Workshop button (v349)
   const menuPopStart = html.indexOf('id="home-menu-popover"');
   const menuPopEnd = html.indexOf('id="pwa-update-banner"');
   const menuPopSlice = html.slice(menuPopStart, menuPopEnd);
-  assert.ok(menuPopSlice.includes('id="btn-home-open-livery"'), 'Gear Workshop must live inside #home-menu-popover');
+  assert.ok(html.includes('id="btn-home-quick-livery"'), 'Gear Workshop must remain accessible from Home Core-4 row');
   assert.equal(menuPopSlice.includes('id="home-avatar-canvas"'), false, 'Menu should not render redundant diver avatar canvas');
 
   // 3. Simultaneous floating upgrade/hit callouts stagger vertically so they never overlap
@@ -12346,30 +12345,18 @@ test('v226 Main Menu Core-4 Priority (Gear Workshop, Logbook, Leaderboard, Setup
   }
   assert.ok(!core4Html.includes('id="btn-open-daily-calendar"'), 'Secondary Daily Dive button should not clutter Core-4 row');
 
-  // 2. Hamburger menu places Core 4 ahead of collapsed secondary disclosures
+  // 2. Decluttered hamburger menu (v349): Avatar, Bounties, Daily Dive & Abyssal Trench above collapsed Account & Preferences
   const popStart = html.indexOf('id="home-menu-popover"');
-  const moreStart = html.indexOf('<details id="home-menu-more-modes"', popStart);
-  const moreEnd = html.indexOf('</details>', moreStart);
-  const acctStart = html.indexOf('<details id="home-menu-account-prefs"', moreEnd);
+  const acctStart = html.indexOf('<details id="home-menu-account-prefs"', popStart);
   const acctEnd = html.indexOf('</details>', acctStart);
-  assert.ok(popStart > 0 && moreStart > popStart && acctStart > moreEnd, 'Collapsible secondary drawers must follow Core 4 in #home-menu-popover');
-  const coreSlice = html.slice(popStart, moreStart);
-  for (const id of ['btn-home-open-livery', 'btn-open-bounties', 'btn-open-logbook', 'btn-open-leaderboard', 'btn-home-open-setup']) {
-    assert.ok(coreSlice.includes(`id="${id}"`), `Priority item ${id} must appear before secondary disclosures`);
-  }
-  assert.ok(
-    coreSlice.indexOf('id="btn-home-open-livery"') < coreSlice.indexOf('id="btn-open-bounties"') &&
-      coreSlice.indexOf('id="btn-open-bounties"') < coreSlice.indexOf('id="btn-open-logbook"'),
-    'Abyssal Bounties must appear immediately below Gear Workshop in #home-menu-popover'
-  );
-  const moreSlice = html.slice(moreStart, moreEnd);
-  assert.ok(!moreSlice.startsWith('<details id="home-menu-more-modes" open'), 'More Modes & Tools drawer must start collapsed');
-  for (const id of ['btn-open-daily-calendar', 'btn-open-trench', 'btn-open-procedural', 'btn-open-campaigns', 'btn-open-drills', 'btn-open-gas-planner', 'btn-open-challenge']) {
-    assert.ok(moreSlice.includes(`id="${id}"`), `Secondary mode/tool ${id} must be tucked inside More Modes & Tools drawer`);
+  assert.ok(popStart > 0 && acctStart > popStart, 'Account & Preferences drawer must follow top items in #home-menu-popover');
+  const coreSlice = html.slice(popStart, acctStart);
+  for (const id of ['btn-home-open-avatar', 'btn-open-bounties', 'btn-open-daily-calendar', 'btn-open-trench']) {
+    assert.ok(coreSlice.includes(`id="${id}"`), `Priority item ${id} must appear before Account & Preferences`);
   }
   const acctSlice = html.slice(acctStart, acctEnd);
   assert.ok(!acctSlice.startsWith('<details id="home-menu-account-prefs" open'), 'Account & Preferences drawer must start collapsed');
-  for (const id of ['input-player-name', 'btn-github-account', 'btn-menu-radio', 'btn-open-reset-account']) {
+  for (const id of ['input-player-name', 'btn-github-account', 'btn-open-audio-mixer', 'btn-open-reset-account']) {
     assert.ok(acctSlice.includes(`id="${id}"`), `Account/pref control ${id} must be tucked inside Account & Preferences drawer`);
   }
 });
@@ -13952,14 +13939,8 @@ test('v271 Codex Promoted to Top Section of Home Menu & Simplified Sets/Legendar
   const indexHtml = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   const codexHtml = fs.readFileSync(new URL('../public/codex.html', import.meta.url), 'utf8');
 
-  // 1. Codex link lives in the top priority Menu section ahead of More Modes drawer
-  const popStart = indexHtml.indexOf('id="home-menu-popover"');
-  const moreStart = indexHtml.indexOf('<details id="home-menu-more-modes"', popStart);
-  const moreEnd = indexHtml.indexOf('</details>', moreStart);
-  const topSlice = indexHtml.slice(popStart, moreStart);
-  const moreSlice = indexHtml.slice(moreStart, moreEnd);
-  assert.ok(topSlice.includes('id="btn-open-codex"'), '#btn-open-codex must appear in the top section of #home-menu-popover');
-  assert.ok(!moreSlice.includes('id="btn-open-codex"'), '#btn-open-codex must not be buried inside More Modes drawer');
+  // 1. Codex remains accessible inside Gear Workshop & Set Bonuses (deduplicated from Home Menu in v349)
+  assert.ok(indexHtml.includes('id="btn-livery-codex"') && indexHtml.includes('id="btn-sets-open-codex"'), 'Codex links must stay inside Gear Workshop & Set Bonuses');
 
   // 2. Simplified Codex page focuses cleanly on Armor Sets & Legendaries
   assert.ok(codexHtml.includes('data-tab="sets"') && codexHtml.includes('data-tab="legendaries"'), 'Codex must expose Sets and Legendaries tabs');
@@ -17185,7 +17166,7 @@ test('v343 Progression & Gameplay Simplification: Dance-First Win Screen, Main M
   assert.ok(mockDebrief.innerHTML.includes('+140 Doubloons'), 'Debrief rank banner must display earned Doubloons');
 
   const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-  assert.ok(html.includes('id="setup-card-role" class="dive-setup-item" hidden'), 'Crew Specialty Role selector must be hidden');
+  assert.equal(html.includes('id="setup-card-role"'), false, 'Crew Specialty Role selector must be removed from Dive Setup');
 });
 
 test('v344 Diver Onboarding Modal, gearOnlyLoot Grade Ceiling, Shadow Glide Corridor Stealth & Chuuk Lagoon Sky', async () => {
@@ -17367,4 +17348,54 @@ test('v348 Endgame Boss Escalation (L28-L35) & 4-Phase Nightmare Final Boss (L37
   applyBossDamage(s37, s37.secretLair.boss.aegisHp + 50, { crit: true });
   assert.equal(s37.secretLair.boss.aegisHp, 0);
   assert.ok(s37.secretLair.boss.hp < hpBeforeAegisHit);
+});
+
+test('v349 Menu Declutter: remove obsolete Gas Blender/Role/Strips, eliminate duplicates, trim side modes & unify Audio/Radio', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+
+  // 1. Obsolete items removed from Home & Dive Setup
+  for (const obsoleteId of [
+    'first-play-avatar-strip',
+    'btn-stage-role',
+    'dive-guide-callsign-row',
+    'setup-card-role',
+    'setup-card-gas',
+    'setup-card-livery',
+    'setup-card-mutator',
+    'setup-card-proc',
+    'btn-setup-open-drills',
+    'btn-setup-open-trench',
+    'home-menu-more-modes',
+    'btn-open-gas-planner',
+    'btn-open-challenge',
+    'btn-open-procedural',
+    'btn-open-campaigns',
+    'btn-open-drills',
+  ]) {
+    assert.equal(html.includes(`id="${obsoleteId}"`), false, `Obsolete/redundant menu element #${obsoleteId} must be removed`);
+  }
+
+  // 2. Hamburger menu has zero duplication with Home Screen Core-4 and promotes Daily Dive + Abyssal Trench
+  const popStart = html.indexOf('id="home-menu-popover"');
+  const popEnd = html.indexOf('id="pwa-update-banner"');
+  const popSlice = html.slice(popStart, popEnd);
+  for (const dupId of ['btn-home-open-livery', 'btn-open-logbook', 'btn-open-leaderboard', 'btn-home-open-setup', 'btn-open-codex']) {
+    assert.equal(popSlice.includes(`id="${dupId}"`), false, `Duplicate Home Core-4 item #${dupId} must not repeat in #home-menu-popover`);
+  }
+  for (const keepId of ['btn-home-open-avatar', 'btn-open-bounties', 'btn-open-daily-calendar', 'btn-open-trench']) {
+    assert.ok(popSlice.includes(`id="${keepId}"`), `Promoted menu item #${keepId} must live in #home-menu-popover`);
+  }
+
+  // 3. In-dive menu trimmed & Radio unified inside Audio & Music modal
+  const hudStart = html.indexOf('id="hud-menu-popover"');
+  const hudEnd = html.indexOf('id="btn-abort"', hudStart);
+  const hudSlice = html.slice(hudStart, hudEnd);
+  for (const trimmedId of ['btn-hud-radio', 'btn-hud-photo-studio', 'btn-hud-issue']) {
+    assert.equal(hudSlice.includes(`id="${trimmedId}"`), false, `Trimmed in-dive menu item #${trimmedId} must be removed`);
+  }
+  const mixerStart = html.indexOf('id="audio-mixer-modal"');
+  const mixerEnd = html.indexOf('id="issue-modal"', mixerStart);
+  assert.ok(html.slice(mixerStart, mixerEnd).includes('id="btn-menu-radio"'), 'Aquatic Radio toggle must be unified inside #audio-mixer-modal');
+  assert.ok(html.includes('0 / 37 Cleared') && html.includes('EXPEDITION MASTERY (37 SITES)'), 'Menu labels must reflect 37 campaign sites');
 });

@@ -94,7 +94,7 @@ export function createCampaignsController({
   onCampaignStarted,
 } = {}) {
   const campaignsModal = document.getElementById('campaigns-modal');
-  const btnOpenCampaigns = document.getElementById('btn-open-campaigns');
+  const btnOpenCampaigns = null;
   const btnCampaignsClose = document.getElementById('btn-campaigns-close');
   const campaignsGridEl = document.getElementById('campaigns-grid');
 

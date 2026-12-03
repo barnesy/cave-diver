@@ -37,7 +37,7 @@ export function createTrenchController({
 }) {
   const modalEl = document.getElementById('modal-trench');
   const btnOpenHome = document.getElementById('btn-open-trench');
-  const btnOpenSetup = document.getElementById('btn-setup-open-trench');
+  const btnOpenSetup = null;
   const btnClose = document.getElementById('btn-trench-close');
   const recordsEl = document.getElementById('trench-records-bar');
   const seedInputEl = document.getElementById('input-trench-seed');

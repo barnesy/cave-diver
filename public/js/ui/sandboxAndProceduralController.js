@@ -40,9 +40,9 @@ export function createSandboxAndProceduralController({
   showToast,
 }) {
   const challengeModal = document.getElementById('challenge-modal');
-  const btnOpenChallenge = document.getElementById('btn-open-challenge');
-  const menuMutatorPillEl = document.getElementById('menu-mutator-pill');
-  const homeMenuSandboxLabelEl = document.getElementById('home-menu-sandbox-label');
+  const btnOpenChallenge = null;
+  const menuMutatorPillEl = null;
+  const homeMenuSandboxLabelEl = null;
   const btnChallengeModalClose = document.getElementById('btn-challenge-modal-close');
   const sandboxMutatorGridEl = document.getElementById('sandbox-mutator-grid');
   const sandboxDiffSelect = document.getElementById('sandbox-diff-select');
@@ -304,8 +304,8 @@ export function createSandboxAndProceduralController({
 
   // Procedural Endless Expeditions ("Uncharted Sump Generator", v125)
   const proceduralModal = document.getElementById('procedural-modal');
-  const btnOpenProcedural = document.getElementById('btn-open-procedural');
-  const menuProcPillEl = document.getElementById('menu-proc-pill');
+  const btnOpenProcedural = null;
+  const menuProcPillEl = null;
   const btnProcModalClose = document.getElementById('btn-proc-modal-close');
   const procSeedInput = document.getElementById('proc-seed-input');
   const btnProcRandom = document.getElementById('btn-proc-random');

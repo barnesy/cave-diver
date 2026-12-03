@@ -292,7 +292,7 @@ const playerNameInput = document.getElementById('input-player-name');
 const btnHomeMenu = document.getElementById('btn-home-menu');
 const homeMenuPopover = document.getElementById('home-menu-popover');
 const homeMenuUpdateDot = document.getElementById('home-menu-update-dot');
-const homeMenuLbLabel = document.getElementById('home-menu-lb-label');
+const homeMenuLbLabel = null;
 const btnLbBack = document.getElementById('btn-lb-back');
 const menuDescEl = document.getElementById('menu-desc');
 const btnDescToggle = document.getElementById('btn-desc-toggle');
@@ -304,7 +304,7 @@ const siteMapRegionBadgeEl = document.getElementById('site-map-region-badge');
 const siteMapCoordsEl = document.getElementById('site-map-coords');
 const btnMapZoom = document.getElementById('btn-map-zoom');
 const btnPlaySolo = document.getElementById('btn-play-solo');
-const btnOpenLeaderboard = document.getElementById('btn-open-leaderboard');
+const btnOpenLeaderboard = null;
 const leaderboardPanel = document.getElementById('leaderboard-panel');
 const lbCareerSummaryEl = document.getElementById('lb-career-summary');
 const selectLbSite = document.getElementById('select-lb-site');
@@ -332,7 +332,7 @@ const lanSquadSynergyStrip = document.getElementById('lan-squad-synergy-strip');
 const btnStageLobby = document.getElementById('btn-stage-lobby');
 const btnStageFlash = document.getElementById('btn-stage-flash');
 const btnStageOk = document.getElementById('btn-stage-ok');
-const btnStageRole = document.getElementById('btn-stage-role');
+const btnStageRole = null;
 const btnStageMode = document.getElementById('btn-stage-mode');
 let stagingBeachMode = false;
 btnStageMode?.addEventListener('click', () => {
@@ -368,7 +368,7 @@ const btnPauseResume = document.getElementById('btn-pause-resume');
 const btnPauseAbort = document.getElementById('btn-pause-abort');
 const btnNextLevel = document.getElementById('btn-next-level');
 const btnMenuRadio = document.getElementById('btn-menu-radio');
-const btnHudRadio = document.getElementById('btn-hud-radio');
+const btnHudRadio = null;
 const btnPwaUpdate = document.getElementById('btn-pwa-update');
 const pwaUpdateBanner = document.getElementById('pwa-update-banner');
 const pwaUpdateText = document.getElementById('pwa-update-text');
@@ -601,7 +601,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=348',
+  mapRasterUrl: './assets/map-expedition.jpg?v=349',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -1984,7 +1984,6 @@ syncAiBuddyUi();
 // Player classes / Crew Specialty Roles disabled in v344 for streamlined gear-first progression
 const CREW_ROLE_PREF_KEY = 'caveDiverCrewRole_v1';
 let activeCrewRoleId = 'balanced';
-const menuRolePillEl = document.getElementById('menu-role-pill');
 const syncCrewRoleUi = () => { activeCrewRoleId = 'balanced'; syncSetupDrawerSummary(); };
 const cycleCrewRolePreference = () => syncCrewRoleUi();
 syncCrewRoleUi();
@@ -2142,10 +2141,6 @@ btnHudGhostToggle?.addEventListener('click', toggleGhostOption);
 
 function openDiveGuideModal(launchAfter = false) {
   pendingGuideLaunch = Boolean(launchAfter);
-  const csRow = document.getElementById('dive-guide-callsign-row');
-  const csInp = document.getElementById('input-guide-callsign');
-  if (csRow) csRow.hidden = !pendingGuideLaunch || Boolean(getEnteredCallsign());
-  if (csInp && !csRow?.hidden) csInp.value = '';
   if (modalDiveGuide) modalDiveGuide.hidden = false;
   setHomeMenuOpen(false);
 }
@@ -2157,7 +2152,7 @@ function closeDiveGuideModal(startNow = false) {
   pendingGuideLaunch = false;
   if (!shouldLaunch) return;
   if (!getEnteredCallsign() && playerNameInput) {
-    playerNameInput.value = document.getElementById('input-guide-callsign')?.value?.trim() || 'Explorer';
+    playerNameInput.value = 'Explorer';
     playerNameInput.dispatchEvent(new Event('input', { bubbles: true }));
   }
   launchOpenCoopDive();
@@ -2170,7 +2165,7 @@ modalDiveGuide?.addEventListener('click', (e) => {
   if (e.target === modalDiveGuide) closeDiveGuideModal(false);
 });
 
-const btnOpenLogbook = document.getElementById('btn-open-logbook');
+const btnOpenLogbook = null;
 const btnProgressPill = document.getElementById('campaign-progress-pill');
 const modalLogbook = document.getElementById('modal-logbook');
 const btnLogbookClose = document.getElementById('btn-logbook-close');
@@ -4285,13 +4280,8 @@ function syncSetupDrawerSummary() {
   // Update active card highlights & readable live descriptions inside the Dive Setup Panel
   document.getElementById('setup-card-mode')?.classList.toggle('active-card', modeMod);
   document.getElementById('setup-card-weather')?.classList.toggle('active-card', weatherMod);
-  document.getElementById('setup-card-livery')?.classList.toggle('active-card', liveryMod);
   document.getElementById('setup-card-ai')?.classList.toggle('active-card', aiMod);
-  document.getElementById('setup-card-role')?.classList.toggle('active-card', roleMod);
-  document.getElementById('setup-card-gas')?.classList.toggle('active-card', gasMod);
   document.getElementById('setup-card-drills')?.classList.toggle('active-card', drillsMod);
-  document.getElementById('setup-card-mutator')?.classList.toggle('active-card', mutMod);
-  document.getElementById('setup-card-proc')?.classList.toggle('active-card', procMod);
 
   const modeDescEl = document.getElementById('setup-mode-desc');
   if (modeDescEl) {
@@ -4305,15 +4295,6 @@ function syncSetupDrawerSummary() {
         ? `Live Auto (${rw.icon} ${rw.label}): ${rw.desc}`
         : rw.desc;
   }
-  const liveryDescEl = document.getElementById('setup-livery-desc');
-  if (liveryDescEl) {
-    const suit = getSuitLivery(currentLivery.suitId);
-    const torch = getTorchOptic(currentLivery.torchId);
-    const patch = getMilestonePatch(currentLivery.patchId);
-    liveryDescEl.textContent = liveryMod
-      ? `Equipped: ${suit.name} · ${torch.name} (${torch.specText}) · Patch: ${patch.name}.`
-      : 'Customize drysuit livery, primary torch optics (Halogen, Amber Silt-Piercer, Emerald Spot) & career harness patches.';
-  }
   const aiDescEl = document.getElementById('setup-ai-desc');
   if (aiDescEl) {
     const aiProf = getAiDifficultyProfile(currentDiff);
@@ -4324,48 +4305,14 @@ function syncSetupDrawerSummary() {
       aiDescEl.textContent = `Cycle 1–3 AI wingmen (APEX-2, COBRA-3, ORCA-4). Active profile in this mode — ${aiProf.badge}: ${aiProf.shortDesc}`;
     }
   }
-  const gasDescEl = document.getElementById('setup-gas-desc');
-  if (gasDescEl) {
-    if (gasMod) {
-      try {
-        const targetDepthM = getLevelMaxDepthM(activeLevel) || 50;
-        const b = buildCustomGasBlend({
-          o2Pct: getCustomGasPlan().o2Pct,
-          hePct: getCustomGasPlan().hePct,
-          targetDepthM,
-          baseGas: getSiteDefaultBottomMix(activeLevel),
-        });
-        gasDescEl.textContent = `Active custom bottom mix: ${b.name} (MOD ${Math.round(b.mod14M)}m · END ${Math.round(b.endAtTargetM)}m at ${Math.round(targetDepthM)}m). Tap to adjust or revert.`;
-      } catch {
-        gasDescEl.textContent = 'Custom bottom gas blend active. Tap to adjust or revert to site defaults.';
-      }
-    } else {
-      gasDescEl.textContent = 'Customize your bottom Trimix or Nitrox O₂ & Helium ratios to fine-tune MOD, oxygen toxicity, and narcosis depth.';
-    }
-  }
-  const mutDescEl = document.getElementById('setup-mutator-desc');
-  if (mutDescEl) {
-    const mut = currentMutId ? getDailyMutatorById(currentMutId) : null;
-    mutDescEl.textContent = mut
-      ? `Active mutator: ${mut.icon} ${mut.name} — ${mut.shortDesc}`
-      : 'Activate extreme visibility, current, or gear mutators and generate shareable head-to-head challenge links.';
-  }
-  const procDescEl = document.getElementById('setup-proc-desc');
-  if (procDescEl) {
-    procDescEl.textContent = procMod
-      ? `Active procedural sump: ${activeLevel.name} (Max ${activeLevel.maxDepthM || '?'}m). Tap to roll a new seed, tier, or biome.`
-      : 'Generate infinite deterministic seeded cave expeditions across 4 technical depth tiers and 5 distinct geological biomes.';
-  }
   if (resetBtn) {
     resetBtn.disabled = activeCount === 0;
   }
 }
 
-document.getElementById('btn-home-open-setup')?.addEventListener('click', () => { setHomeMenuOpen(false); openDiveSetupModal(); });
-document.getElementById('btn-home-open-livery')?.addEventListener('click', () => { setHomeMenuOpen(false); openLiveryModal(); });
 document.getElementById('btn-home-quick-livery')?.addEventListener('click', () => openLiveryModal());
-document.getElementById('btn-home-quick-logbook')?.addEventListener('click', () => btnOpenLogbook?.click());
-document.getElementById('btn-home-quick-leaderboard')?.addEventListener('click', () => btnOpenLeaderboard?.click());
+document.getElementById('btn-home-quick-logbook')?.addEventListener('click', () => openLogbookModal());
+document.getElementById('btn-home-quick-leaderboard')?.addEventListener('click', () => setActiveMenuTab(activeMenuTab === 'leaderboards' ? 'solo' : 'leaderboards'));
 
 // Collapsible Co-op Join Dock on Home Screen (v143)
 const btnCoopDockToggle = document.getElementById('btn-coop-dock-toggle');
@@ -4414,11 +4361,6 @@ btnHudCompactEl?.addEventListener('click', () => {
   syncCompactHudUi();
   setHudMenuOpen(false);
   showToast(compactHudEnabled ? '👁️ Clean Focus HUD enabled' : '👁️ Full Technical Telemetry restored', 1.8);
-});
-const btnHudPhotoStudioEl = document.getElementById('btn-hud-photo-studio');
-btnHudPhotoStudioEl?.addEventListener('click', () => {
-  setHudMenuOpen(false);
-  setPhotoModeActive(true);
 });
 
 const btnHudGearMoreEl = document.getElementById('btn-hud-gear-more');

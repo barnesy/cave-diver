@@ -182,8 +182,8 @@ export function createLiveryWorkshopController({
     return out;
   }
 
-  const menuLiveryPillEl = document.getElementById('menu-livery-pill');
-  const btnHomeOpenLiveryEl = document.getElementById('btn-home-open-livery');
+  const menuLiveryPillEl = null;
+  const btnHomeOpenLiveryEl = null;
   const btnHomeQuickLiveryEl = document.getElementById('btn-home-quick-livery');
   const liveryModalEl = document.getElementById('livery-modal');
   const liveryPreviewCanvasEl = document.getElementById('livery-preview-canvas');
