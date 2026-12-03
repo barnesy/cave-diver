@@ -20,6 +20,45 @@ import {
 import { classifyPlaystyleBuild } from '../game/playstyleBuilds.js';
 
 const LIVERY_KEY = 'caveDiverLivery_v1';
+const RANK_RING_CIRCUMFERENCE = 150.8; // 2 * PI * 24 (matches viewBox 52x52, r=24)
+const RANK_RING_COLORS = [
+  '#38bdf8', // Rank 1: Open Water
+  '#22d3ee', // Rank 2: Reef Specialist
+  '#34d399', // Rank 3: Cavern Explorer
+  '#a78bfa', // Rank 4: Trimix Tech
+  '#fb923c', // Rank 5: Abyssal Pioneer
+  '#facc15', // Rank 6: Hadal Master
+];
+
+export function syncHomeAvatarRankRing(rank = null) {
+  if (typeof document === 'undefined' || !rank) return;
+  const rankNum = Math.max(1, Math.min(6, Number(rank.rank) || 1));
+  const pct = Math.max(0, Math.min(100, Number(rank.progressPct) || 0));
+  const ringColor = RANK_RING_COLORS[rankNum - 1] || RANK_RING_COLORS[0];
+  const arcEl = document.getElementById('home-avatar-rank-arc');
+  if (arcEl) {
+    // Show a subtle minimum arc sliver (4%) when pct is 0 so the ring accent is still readable
+    const visualFrac = rank.nextRank ? Math.max(0.04, pct / 100) : 1;
+    const offset = Math.round(RANK_RING_CIRCUMFERENCE * (1 - visualFrac) * 100) / 100;
+    arcEl.setAttribute('stroke-dashoffset', String(offset));
+    arcEl.style.stroke = ringColor;
+  }
+  const badgeEl = document.getElementById('home-avatar-rank-badge');
+  if (badgeEl) {
+    badgeEl.textContent = `R${rankNum}`;
+    badgeEl.style.borderColor = ringColor;
+    badgeEl.style.color = ringColor;
+  }
+  const menuBtn = document.getElementById('btn-home-menu');
+  if (menuBtn) {
+    const progTxt = rank.nextRank
+      ? `${rank.clearedCount}/${rank.nextRank.reqClears} to Rank ${rank.nextRank.rank}`
+      : 'Max Rank';
+    const summary = `Rank ${rankNum} · ${rank.title} (${progTxt}) — Open Menu`;
+    menuBtn.title = summary;
+    menuBtn.setAttribute('aria-label', summary);
+  }
+}
 
 function _loadSavedLiveryFallback() {
   try {
@@ -124,15 +163,22 @@ export function renderProgressionReadinessStrip({
   const { rank, siteRec, rigPower, readinessLabel, readinessTone, bossRumor } = snap;
 
   if (hostEl) {
+    syncHomeAvatarRankRing(rank);
+    const inMenu = Boolean(hostEl.classList?.contains?.('in-menu'));
     const nextText = rank.nextRank
       ? `Next: ${rank.nextRank.icon} ${escapeHtml(rank.nextRank.skillName)} (${rank.clearedCount}/${rank.nextRank.reqClears} clears)`
       : `👑 Max Rank · ${escapeHtml(rank.skillName)}`;
+    const skillDescHtml =
+      inMenu && rank.skillDesc
+        ? `<div class="rrs-skill-desc">${escapeHtml(rank.skillDesc)}</div>`
+        : '';
     hostEl.innerHTML =
       `<div class="rrs-col rrs-rank">` +
         `<div class="rrs-top">` +
           `<span class="rrs-rank-badge">${rank.icon} Rank ${rank.rank} · ${escapeHtml(rank.title)}</span>` +
           `<span class="rrs-skill-active" title="${escapeHtml(rank.skillDesc)}">${escapeHtml(rank.skillName)}</span>` +
         `</div>` +
+        skillDescHtml +
         `<div class="rrs-bar-row">` +
           `<div class="rrs-bar-track"><div class="rrs-bar-fill" style="width:${rank.progressPct}%"></div></div>` +
           `<span class="rrs-next-label">${nextText}</span>` +

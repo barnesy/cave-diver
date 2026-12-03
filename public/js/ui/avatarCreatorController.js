@@ -141,6 +141,7 @@ export function createAvatarCreatorController({
 
   const firstPlayStrip = null;
   const firstPlayMiniCanvas = null;
+  const homeMenuAvatarCanvas = document.getElementById('home-menu-avatar-canvas');
   const menuOpenBtn = document.getElementById('btn-home-open-avatar');
 
   let draft = loadPlayerAvatar();
@@ -176,8 +177,40 @@ export function createAvatarCreatorController({
     drawTopsidePerson(ctx, w * 0.5, h - 4, h * 0.44, 1.4, spec);
   }
 
+  function renderHomeMenuAvatarPortrait(avOverride = null) {
+    if (!homeMenuAvatarCanvas) return;
+    const ctx = homeMenuAvatarCanvas.getContext?.('2d');
+    if (!ctx) return;
+    const w = homeMenuAvatarCanvas.width || 96;
+    const h = homeMenuAvatarCanvas.height || 96;
+    ctx.clearRect(0, 0, w, h);
+    const av = avOverride || loadPlayerAvatar();
+    // Soft deep-sea backlit bokeh inside the circular portrait frame
+    const bg = ctx.createRadialGradient(w * 0.5, h * 0.34, w * 0.08, w * 0.5, h * 0.52, w * 0.56);
+    bg.addColorStop(0, 'rgba(56, 189, 248, 0.36)');
+    bg.addColorStop(0.65, 'rgba(12, 34, 62, 0.92)');
+    bg.addColorStop(1, 'rgba(4, 13, 28, 0.98)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Tight headshot framing matching the Avatar Studio Face-Zoom calibration
+    const zoomScale = Math.round(h * 1.18);
+    const headLift = av.gender === 'male' ? 1.62 : 1.56;
+    const pyZoom = Math.round(h * 0.56 + headLift * zoomScale);
+    const spec = buildTopsideSpecFromAvatar(av, {
+      id: 888099,
+      role: 'portrait',
+      view: 'front',
+      seed: 11,
+      facing: 1,
+      hypeEnergy: 0,
+    });
+    drawTopsidePerson(ctx, Math.round(w * 0.5), pyZoom, zoomScale, 0.25, spec);
+  }
+
   function syncFirstPlayStrip() {
     const saved = loadPlayerAvatar();
+    renderHomeMenuAvatarPortrait(saved);
     if (firstPlayStrip) {
       firstPlayStrip.hidden = Boolean(saved.configured);
       if (!saved.configured) renderMiniStripIcon();

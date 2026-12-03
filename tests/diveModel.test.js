@@ -17399,3 +17399,57 @@ test('v349 Menu Declutter: remove obsolete Gas Blender/Role/Strips, eliminate du
   assert.ok(html.slice(mixerStart, mixerEnd).includes('id="btn-menu-radio"'), 'Aquatic Radio toggle must be unified inside #audio-mixer-modal');
   assert.ok(html.includes('0 / 37 Cleared') && html.includes('EXPEDITION MASTERY (37 SITES)'), 'Menu labels must reflect 37 campaign sites');
 });
+
+test('v350 Circular Avatar + Rank Progress Ring Menu Button & Full Rank Card inside Menu Popover', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/css/style.css', import.meta.url), 'utf8');
+
+  // 1. #btn-home-menu uses circular avatar portrait + SVG progress ring + rank badge (not old ☰ glyph)
+  const btnStart = html.indexOf('id="btn-home-menu"');
+  const btnEnd = html.indexOf('</button>', btnStart);
+  const btnSlice = html.slice(btnStart, btnEnd);
+  assert.ok(btnSlice.includes('id="home-menu-avatar-canvas"'), 'Avatar menu button must render circular avatar head canvas');
+  assert.ok(btnSlice.includes('id="home-avatar-rank-arc"'), 'Avatar menu button must include SVG rank progress ring arc');
+  assert.ok(btnSlice.includes('id="home-avatar-rank-badge"'), 'Avatar menu button must show compact current rank badge');
+  assert.equal(btnSlice.includes('home-menu-glyph'), false, 'Old hamburger glyph must be replaced by avatar button');
+
+  // 2. Full #menu-rank-strip lives inside #home-menu-popover, NOT under #menu-site-picker
+  const popStart = html.indexOf('id="home-menu-popover"');
+  const popEnd = html.indexOf('id="pwa-update-banner"');
+  const popSlice = html.slice(popStart, popEnd);
+  assert.ok(popSlice.includes('id="menu-rank-strip"'), 'Full rank info card must live inside #home-menu-popover');
+  const pickerStart = html.indexOf('id="menu-site-picker"');
+  const pickerEnd = html.indexOf('id="solo-panel"');
+  assert.equal(html.slice(pickerStart, pickerEnd).includes('id="menu-rank-strip"'), false, 'Home screen site picker must not duplicate rank strip');
+
+  // 3. syncHomeAvatarRankRing computes exact SVG stroke-dashoffset & badge label
+  const { syncHomeAvatarRankRing, renderProgressionReadinessStrip } = await import('../public/js/ui/progressionPanel.js');
+  const mockArc = { attrs: {}, style: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  const mockBadge = { textContent: '', style: {} };
+  const mockBtn = { title: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  const mockHost = { innerHTML: '', hidden: true, classList: { contains: (c) => c === 'in-menu' } };
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    getElementById(id) {
+      if (id === 'home-avatar-rank-arc') return mockArc;
+      if (id === 'home-avatar-rank-badge') return mockBadge;
+      if (id === 'btn-home-menu') return mockBtn;
+      return null;
+    },
+  };
+  try {
+    const book = { sites: { [LEVELS[0].id]: { clears: 1 }, [LEVELS[1].id]: { clears: 1 } } };
+    const snap = renderProgressionReadinessStrip({ logbook: book, level: LEVELS[2], levels: LEVELS, hostEl: mockHost });
+    assert.equal(mockBadge.textContent, `R${snap.rank.rank}`, 'Rank badge must display R<rank>');
+    assert.ok(Number(mockArc.attrs['stroke-dashoffset']) < 150.8, 'Progress ring stroke-dashoffset must advance with cleared sites');
+    assert.ok(mockHost.innerHTML.includes('rrs-skill-desc'), 'In-menu rank panel must display full active skill description');
+    syncHomeAvatarRankRing({ rank: 6, title: 'Hadal Master', progressPct: 100, nextRank: null, clearedCount: 37 });
+    assert.equal(mockBadge.textContent, 'R6');
+    assert.equal(mockArc.attrs['stroke-dashoffset'], '0', 'Max Rank 6 must fill 100% of progress ring');
+  } finally {
+    globalThis.document = prevDoc;
+  }
+
+  assert.ok(css.includes('.home-avatar-menu-btn') && css.includes('.home-avatar-rank-badge'), 'CSS must style the circular avatar + rank progress ring button');
+});

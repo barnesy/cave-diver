@@ -18026,3 +18026,129 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   align-items: center;
   gap: 8px;
 }
+
+
+/* v350 Circular Avatar + Rank Progress Ring Menu Button & In-Menu Rank Card */
+#screen-menu .home-menu-btn.home-avatar-menu-btn {
+  position: relative;
+  width: 48px !important;
+  height: 48px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  border: none !important;
+  background: rgba(6, 18, 36, 0.82) !important;
+  overflow: visible !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42) !important;
+}
+#screen-menu .home-menu-btn.home-avatar-menu-btn:hover {
+  transform: translateY(-1.5px) scale(1.04);
+  box-shadow: 0 12px 28px rgba(14, 165, 233, 0.34) !important;
+}
+#screen-menu .home-menu-btn.home-avatar-menu-btn.active {
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.32), 0 10px 26px rgba(14, 165, 233, 0.36) !important;
+}
+.home-avatar-ring-canvas {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: block;
+  object-fit: cover;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(186, 230, 253, 0.16);
+}
+.home-avatar-ring-svg {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+  overflow: visible;
+}
+.home-avatar-ring-track {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.24);
+  stroke-width: 3.2;
+}
+.home-avatar-ring-arc {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.55));
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.28s ease;
+}
+.home-avatar-rank-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 21px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #0b1b32, #040d1c);
+  border: 1.5px solid #38bdf8;
+  color: #38bdf8;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+.home-avatar-menu-btn .home-menu-update-dot {
+  top: -1px;
+  right: -1px;
+}
+
+/* Full Rank & Readiness Card inside the Popover Menu */
+.home-menu-popover .rank-readiness-strip.in-menu {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  margin: 2px 0 4px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: linear-gradient(155deg, rgba(12, 32, 58, 0.92), rgba(6, 18, 36, 0.88));
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  font-size: 0.7rem;
+}
+.home-menu-popover .rank-readiness-strip.in-menu .rrs-rank {
+  flex: none;
+}
+.home-menu-popover .rank-readiness-strip.in-menu .rrs-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 6px;
+}
+.home-menu-popover .rank-readiness-strip.in-menu .rrs-skill-desc {
+  color: #cbd5e1;
+  font-size: 0.64rem;
+  line-height: 1.3;
+}
+.home-menu-popover .rank-readiness-strip.in-menu .rrs-bar-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.home-menu-popover .rank-readiness-strip.in-menu .rrs-bar-track {
+  width: 100%;
+  min-width: 0;
+}
+.home-menu-popover .rank-readiness-strip.in-menu .rrs-next-label {
+  font-size: 0.62rem;
+  color: #94a3b8;
+}
+.home-menu-popover .rank-readiness-strip.in-menu .rrs-power-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
