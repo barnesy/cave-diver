@@ -17439,7 +17439,7 @@ test('v350 Circular Avatar + Rank Progress Ring Menu Button & Full Rank Card ins
     },
   };
   try {
-    const book = { sites: { [LEVELS[0].id]: { clears: 1 }, [LEVELS[1].id]: { clears: 1 } } };
+    const book = { cleared: { [LEVELS[0].id]: { clears: 1 }, [LEVELS[1].id]: { clears: 1 } } };
     const snap = renderProgressionReadinessStrip({ logbook: book, level: LEVELS[2], levels: LEVELS, hostEl: mockHost });
     assert.equal(mockBadge.textContent, `R${snap.rank.rank}`, 'Rank badge must display R<rank>');
     assert.ok(Number(mockArc.attrs['stroke-dashoffset']) < 150.8, 'Progress ring stroke-dashoffset must advance with cleared sites');
@@ -17452,4 +17452,42 @@ test('v350 Circular Avatar + Rank Progress Ring Menu Button & Full Rank Card ins
   }
 
   assert.ok(css.includes('.home-avatar-menu-btn') && css.includes('.home-avatar-rank-badge'), 'CSS must style the circular avatar + rank progress ring button');
+});
+
+test('v351 Menu Progress Bar Fix, Per-Rank Progress Math & Gear Workshop UX Overhaul', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/css/style.css', import.meta.url), 'utf8');
+  const workshopSrc = fs.readFileSync(new URL('../public/js/ui/liveryWorkshopController.js', import.meta.url), 'utf8');
+  const { computeDiverRankProfile } = await import('../public/js/game/progressionSkills.js');
+  const { BOSS_BOUNTIES } = await import('../public/js/game/bossBounties.js');
+
+  // 1. Per-rank segment progress starts at 0% on fresh rank-up and tracks Boss alternate path
+  const r2Fresh = computeDiverRankProfile({ cleared: { a: { clears: 1 } } });
+  assert.equal(r2Fresh.rank, 2);
+  assert.equal(r2Fresh.progressPct, 0, 'Fresh Rank 2 (1/1 clear) must start at 0% toward Rank 3 (not 33%)');
+  const r2Mid = computeDiverRankProfile({ cleared: { a: { clears: 1 }, b: { clears: 1 } } });
+  assert.equal(r2Mid.rank, 2);
+  assert.equal(r2Mid.progressPct, 50, '2 clears (halfway between Rank 2 req=1 and Rank 3 req=3) must be 50%');
+  const r4Boss = computeDiverRankProfile({
+    cleared: { a: { clears: 1 } },
+    artifacts: { [BOSS_BOUNTIES[0].trophyRelicId]: 1, [BOSS_BOUNTIES[1].trophyRelicId]: 1 },
+  });
+  assert.equal(r4Boss.rank, 4);
+  assert.equal(r4Boss.progressPct, 50, '2/3 bosses (1->3 span) must show 50% progress toward Rank 5');
+
+  // 2. Menu progress bar CSS fixes flex-basis vertical height bug & label wrapping
+  assert.ok(css.includes('.home-menu-popover .rank-readiness-strip.in-menu .rrs-bar-track') && css.includes('flex: none !important;'), 'In-menu progress bar must override flex: 0 0 86px with flex: none');
+  assert.ok(css.includes('.home-menu-popover .rank-readiness-strip.in-menu .rrs-next-label') && css.includes('white-space: normal !important;'), 'In-menu next-rank label must wrap cleanly');
+
+  // 3. Gear Workshop toolbar, target=_blank Codex, wallet pill in Swap modal, Set preview exit & safe Sell/Buyback
+  assert.ok(html.includes('class="livery-action-toolbar"'), 'Workshop quick actions must sit in dedicated toolbar below canvas');
+  assert.equal(html.includes('livery-preview-overlay-left'), false, 'Overlay pills must no longer clutter the diver preview canvas');
+  assert.ok(html.includes('id="btn-livery-codex"') && html.includes('target="_blank" rel="noopener"'), 'Codex links must open in a new tab so live session state is preserved');
+  assert.ok(html.includes('id="gear-slot-wallet-pill"'), 'Swap Gear modal must display player Doubloons balance');
+  assert.ok(html.includes('class="livery-chroma-note"'), 'Colors & FX tab must explain Doubloons are for cosmetic coatings');
+  assert.ok(workshopSrc.includes('btn-insp-set-exit') && workshopSrc.includes('btn-insp-set-test'), 'Full-Set Try preview must render Test Set & Exit Preview controls');
+  assert.ok(workshopSrc.includes('Sell +${sellVal}') && workshopSrc.includes('Buy Back -${cost}') && workshopSrc.includes('Lost to loot pool'), 'Sell/Buyback buttons must be explicit and warn on permanent chest/world loss');
+  assert.ok(workshopSrc.includes('data-slot-sell-cancel'), 'Sell confirmation must provide a Cancel button');
+  assert.ok(workshopSrc.includes('all 9 slots'), 'Best Rig toast must reference all 9 slots');
 });

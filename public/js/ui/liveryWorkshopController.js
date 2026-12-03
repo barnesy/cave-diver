@@ -1004,6 +1004,35 @@ export function createLiveryWorkshopController({
 
   function renderInspectorBar() {
     if (!liveryInspectorBarEl) return;
+    // v351: Full-Set Preview bar so players can test the previewed set or exit cleanly without touching their real loadout!
+    if (lockedTryOn?.isSet) {
+      liveryInspectorBarEl.hidden = false;
+      liveryInspectorBarEl.dataset.state = 'upgrade';
+      liveryInspectorBarEl.innerHTML = `
+        <div class="livery-insp-row">
+          <span class="livery-insp-kicker">SET PREVIEW</span>
+          <strong class="livery-insp-name">${escapeHtml(lockedTryOn.name || 'Full Set Preview')}</strong>
+          ${lockedTryOn.hint ? `<span class="livery-insp-pill fx">${escapeHtml(lockedTryOn.hint)}</span>` : ''}
+          <span class="livery-insp-actions">
+            <button type="button" id="btn-insp-set-test" class="btn tiny secondary livery-insp-act">🧪 Test Set</button>
+            <button type="button" id="btn-insp-set-exit" class="btn tiny primary livery-insp-act">↺ Exit Preview</button>
+          </span>
+        </div>
+      `;
+      liveryInspectorBarEl.querySelector('#btn-insp-set-test')?.addEventListener('click', () => {
+        startFieldTestDive({
+          trialLivery: { ...activeRigLivery, ...(lockedTryOn.patch || {}) },
+          trialLabel: lockedTryOn.name || 'Set Preview',
+        });
+      });
+      liveryInspectorBarEl.querySelector('#btn-insp-set-exit')?.addEventListener('click', () => {
+        lockedTryOn = null;
+        hoveredGear = null;
+        pinnedInspect = null;
+        renderLiveryWorkshopModal();
+      });
+      return;
+    }
     const tuningCtx = getWorkshopTuningCtx(workshopTuningMode);
     const activeTarget = hoveredGear || (pinnedInspect ? pinnedInspect : null) || (lockedTryOn && !lockedTryOn.isSet
       ? (() => {
@@ -1594,6 +1623,8 @@ export function createLiveryWorkshopController({
     const visibleVisors = _sortByLadder(VISOR_TINTS.filter((v) => !v.secret || unlocks.visors.has(v.id)));
     const visibleTanks = _sortByLadder(TANK_FINISHES.filter((tk) => !tk.secret || unlocks.tanks.has(tk.id)));
     const visibleTorches = _sortByLadder(TORCH_OPTICS.filter((t) => !t.secret || unlocks.torches.has(t.id)));
+    const visibleScooters = _sortByLadder(SCOOTER_MODELS.filter((sc) => !sc.secret || unlocks.scooters?.has(sc.id)));
+    const visibleHarpoons = _sortByLadder(HARPOON_MODELS.filter((hp) => !hp.secret || unlocks.harpoons?.has(hp.id)));
     const visiblePatches = _sortByLadder(MILESTONE_PATCHES.filter((p) => !p.secret || unlocks.patches.has(p.id)));
 
     const totalItems =
@@ -1603,6 +1634,8 @@ export function createLiveryWorkshopController({
       visibleVisors.length +
       visibleTanks.length +
       visibleTorches.length +
+      visibleScooters.length +
+      visibleHarpoons.length +
       visiblePatches.length;
     const totalUnlocked =
       unlocks.suits.size +
@@ -1621,13 +1654,14 @@ export function createLiveryWorkshopController({
     const activeLeadsCount = Array.isArray(loadCareerLogbook()?.treasureMapLeads) ? loadCareerLogbook().treasureMapLeads.length : 0;
     if (liveryUnlockSummaryEl) {
       const leadNote = activeLeadsCount > 0 ? ` · 🗺️ ${activeLeadsCount} map${activeLeadsCount === 1 ? '' : 's'}` : '';
-      liveryUnlockSummaryEl.textContent = `${totalUnlocked} owned${leadNote}`;
+      liveryUnlockSummaryEl.textContent = `${totalUnlocked}/${totalItems} owned${leadNote}`;
     }
 
     // First-Play Expedition Welcome Crate & Starter Outfitting Stage (v222)
     const wcState = getWelcomeCrateState();
     if (btnLiveryLaunchDiveEl) {
-      btnLiveryLaunchDiveEl.hidden = !wcState.isNewDiver;
+      // Avoid duplicating the Welcome Ready banner's Launch Dive CTA once claimed
+      btnLiveryLaunchDiveEl.hidden = !wcState.isNewDiver || Boolean(wcState.claimedChoice);
     }
     if (liveryWelcomeStageEl) {
       if (!wcState.isNewDiver) {
@@ -1753,7 +1787,11 @@ export function createLiveryWorkshopController({
             .join('')}</div>`
         : '';
 
-      // v252: Keep the hero metrics bar under the avatar crisp & compact (set bonuses & powers live in the Set Bonuses panel!)
+      const extraResHtml = extraRes.length > 0
+        ? `<div class="livery-perf-res-row">${extraRes.map((r) => `<span class="livery-res-chip">${escapeHtml(r)}</span>`).join('')}</div>`
+        : '';
+
+      // v351: Crisp 6-stat bar + compact passive resistance chips (Shield/Armor/Cold/Stealth)
       liveryPerfPanelEl.innerHTML = `
         <div class="livery-perf-compact-grid">
           ${bars
@@ -1765,6 +1803,7 @@ export function createLiveryWorkshopController({
             )
             .join('')}
         </div>
+        ${extraResHtml}
         ${deltaHtml}
       `;
     }
@@ -1778,11 +1817,13 @@ export function createLiveryWorkshopController({
       btnLiverySetsEl.textContent = activeSetCount > 0
         ? `✨ Sets · ${activeSetCount}`
         : powerCount > 0
-          ? `✨ Sets · ${powerCount}`
+          ? `⚡ Powers · ${powerCount}`
           : '✨ Sets';
       btnLiverySetsEl.title = activeSetCount > 0
         ? `${activeSetCount} active set bonus${activeSetCount > 1 ? 'es' : ''} — tap to inspect Set Bonuses & Powers`
-        : 'Inspect Gear Set Bonuses & Powers';
+        : powerCount > 0
+          ? `${powerCount} active gear power${powerCount > 1 ? 's' : ''} — tap to inspect Set Bonuses & Powers`
+          : 'Inspect Gear Set Bonuses & Powers';
     }
 
     // v231 Clean Equipped-Only Workshop: hide undiscovered progression spoilers, ONLY surface newly earned unlocks banner if any!
@@ -2005,7 +2046,7 @@ export function createLiveryWorkshopController({
     // Salvage Doubloons Wallet & Gear Color / Animated Coating Foundry (v229 / v232)
     const doubloonsBal = Math.max(0, Math.round(Number(careerBook?.doubloons) || 0));
     if (liveryWalletPillEl) {
-      liveryWalletPillEl.textContent = `🪙 ${doubloonsBal.toLocaleString()}`;
+      liveryWalletPillEl.textContent = `🪙 ${doubloonsBal.toLocaleString()} · Paints`;
     }
     const activeDyeId = activeRigLivery.dyeId || 'none';
     const renderChromaCard = (ch) => {
@@ -2100,9 +2141,14 @@ export function createLiveryWorkshopController({
 
   function renderGearSlotModal() {
     if (!gearSlotModalEl || !activeCompareSlot) return;
+    const scrollBodyEl = gearSlotModalEl.querySelector('.gear-slot-scroll-body');
+    const prevScrollTop = scrollBodyEl ? scrollBodyEl.scrollTop : 0;
     const unlocks = getCurrentLiveryUnlocks();
     const pal = resolveDiverLiveryPalette(activeRigLivery);
     const tuningCtx = getWorkshopTuningCtx(workshopTuningMode);
+    const balNow = Math.max(0, Math.round(Number(loadCareerLogbook()?.doubloons) || 0));
+    const slotWalletEl = document.getElementById('gear-slot-wallet-pill');
+    if (slotWalletEl) slotWalletEl.textContent = `🪙 ${balNow.toLocaleString()}`;
     const slotDefs = {
       suit: { slot: 'suit', field: 'suitId', setKey: 'suits', icon: '🤿', label: 'Drysuit', list: SUIT_LIVERIES, equipped: pal.suit },
       trim: { slot: 'trim', field: 'trimId', setKey: 'trims', icon: '⚡', label: 'Harness & Fins', list: ACCENT_TRIMS, equipped: pal.trimSpec },
@@ -2134,14 +2180,23 @@ export function createLiveryWorkshopController({
       gearSlotModalSubEl.textContent = `${otherOwned.length + 1} owned`;
     }
 
+    const buildSellButtonsHtml = (item, sellVal, isConfirm) => {
+      if (sellVal <= 0) return '';
+      if (!isConfirm) {
+        return `<button type="button" class="btn tiny ghost livery-sell-btn" data-slot-sell="${escapeHtml(item.id)}" title="Sell for +${sellVal} Doubloons">Sell +${sellVal} 🪙</button>`;
+      }
+      const isPerm = item.source === 'chest' || item.source === 'world';
+      const warnTxt = isPerm ? 'Lost to loot pool' : 'Buybackable';
+      return `<div class="gear-slot-sell-confirm-row">
+        <button type="button" class="btn tiny danger" data-slot-sell-confirm="${escapeHtml(item.id)}" title="${warnTxt}">Confirm +${sellVal} 🪙 · ${warnTxt}</button>
+        <button type="button" class="btn tiny ghost" data-slot-sell-cancel="1" aria-label="Cancel sell" title="Cancel">✕</button>
+      </div>`;
+    };
+
     const eqKey = `${cfg.slot}:${eqItem?.id || ''}`;
     const eqSellVal = isGearSellable(eqItem) ? getGearSellValue(eqItem?.tier) : 0;
     const eqConfirm = pendingSellKey === eqKey;
-    const eqSellBtn = eqSellVal > 0
-      ? eqConfirm
-        ? `<button type="button" class="btn tiny danger" data-slot-sell-confirm="${escapeHtml(eqItem.id)}">Confirm +${eqSellVal} 🪙</button>`
-        : `<button type="button" class="btn tiny ghost livery-sell-btn" data-slot-sell="${escapeHtml(eqItem.id)}" title="Sell for +${eqSellVal} Doubloons">🪙 ${eqSellVal}</button>`
-      : '';
+    const eqSellBtn = buildSellButtonsHtml(eqItem, eqSellVal, eqConfirm);
 
     if (gearSlotEquippedHeroEl) {
       const eqArt = renderGearArtworkSvg(cfg.slot, eqItem, { suitFallback: pal.suit, size: 76 });
@@ -2149,7 +2204,7 @@ export function createLiveryWorkshopController({
       if (eqStats.power) {
         eqPills.push(`<span class="livery-power-badge" title="${escapeHtml(eqStats.power.desc)}">⚡ ${escapeHtml(eqStats.power.name)}</span>`);
       }
-      const eqTierBadge = eqTier.rank >= 3
+      const eqTierBadge = eqTier.rank >= 2
         ? `<span class="livery-tier-pill tier-${eqTier.id}">${eqTier.badge}</span>`
         : '';
       gearSlotEquippedHeroEl.className = `gear-slot-equipped-hero tier-${eqTier.id}`;
@@ -2169,12 +2224,12 @@ export function createLiveryWorkshopController({
 
     if (gearSlotOwnedHeadingEl) {
       gearSlotOwnedHeadingEl.hidden = otherOwned.length === 0;
-      gearSlotOwnedHeadingEl.textContent = `OWNED (${otherOwned.length})`;
+      gearSlotOwnedHeadingEl.textContent = `OWNED (${otherOwned.length}) · Tap card to preview`;
     }
 
     if (gearSlotOwnedListEl) {
       if (otherOwned.length === 0) {
-        gearSlotOwnedListEl.innerHTML = `<div class="gear-slot-empty">No other ${escapeHtml(cfg.label.toLowerCase())} owned yet.</div>`;
+        gearSlotOwnedListEl.innerHTML = `<div class="gear-slot-empty">No other ${escapeHtml(cfg.label.toLowerCase())} owned yet.<br/><small>Find more in off-path World Caches, Sunken Chests, or Career Milestones.</small></div>`;
       } else {
         gearSlotOwnedListEl.innerHTML = otherOwned
           .map((item) => {
@@ -2184,6 +2239,7 @@ export function createLiveryWorkshopController({
             const key = `${cfg.slot}:${item.id}`;
             const sellVal = isGearSellable(item) ? getGearSellValue(item.tier) : 0;
             const isConfirm = pendingSellKey === key;
+            const isPreviewing = hoveredGear?.item?.id === item.id;
             const itemArt = renderGearArtworkSvg(cfg.slot, item, { suitFallback: pal.suit, size: 66 });
 
             // Unified single stat row: show net deltas vs. equipped (no triple repetition!)
@@ -2208,15 +2264,11 @@ export function createLiveryWorkshopController({
               }
             }
 
-            const tierPill = tierMeta.rank >= 3
+            const tierPill = tierMeta.rank >= 2
               ? `<span class="livery-tier-pill tier-${tierMeta.id}">${tierMeta.badge}</span>`
               : '';
-            const sellBtn = sellVal > 0
-              ? isConfirm
-                ? `<button type="button" class="btn tiny danger" data-slot-sell-confirm="${escapeHtml(item.id)}">Confirm +${sellVal}</button>`
-                : `<button type="button" class="btn tiny ghost livery-sell-btn" data-slot-sell="${escapeHtml(item.id)}" title="Sell for +${sellVal} Doubloons">🪙 ${sellVal}</button>`
-              : '';
-            return `<div class="gear-slot-cmp-card tier-${tierMeta.id}" data-cmp-item-id="${escapeHtml(item.id)}">
+            const sellBtn = buildSellButtonsHtml(item, sellVal, isConfirm);
+            return `<div class="gear-slot-cmp-card tier-${tierMeta.id}${isPreviewing ? ' is-previewing' : ''}" data-cmp-item-id="${escapeHtml(item.id)}">
               <div class="gear-slot-art-box">${itemArt}</div>
               <div class="gear-slot-cmp-body">
                 <div class="gear-slot-cmp-title-wrap">
@@ -2237,12 +2289,11 @@ export function createLiveryWorkshopController({
 
     if (gearSlotBuybackWrapEl && gearSlotBuybackListEl) {
       if (soldForSlot.length > 0) {
-        const bal = Math.max(0, Math.round(Number(loadCareerLogbook()?.doubloons) || 0));
         gearSlotBuybackWrapEl.hidden = false;
         gearSlotBuybackListEl.innerHTML = soldForSlot
           .map((item) => {
             const cost = getGearBuybackCost(item.tier);
-            const canAfford = bal >= cost;
+            const canAfford = balNow >= cost;
             const bbArt = renderGearArtworkSvg(cfg.slot, item, { suitFallback: pal.suit, size: 54 });
             return `<div class="gear-slot-cmp-card is-buyback">
               <div class="gear-slot-art-box is-sm">${bbArt}</div>
@@ -2252,7 +2303,7 @@ export function createLiveryWorkshopController({
                 </div>
               </div>
               <div class="gear-slot-cmp-actions">
-                <button type="button" class="btn tiny ${canAfford ? 'primary' : 'secondary'}" data-slot-buyback="${escapeHtml(item.id)}" ${canAfford ? '' : 'disabled'}>🪙 ${cost}</button>
+                <button type="button" class="btn tiny ${canAfford ? 'primary' : 'secondary'}" data-slot-buyback="${escapeHtml(item.id)}" ${canAfford ? '' : 'disabled'}>Buy Back -${cost} 🪙</button>
               </div>
             </div>`;
           })
@@ -2263,7 +2314,7 @@ export function createLiveryWorkshopController({
       }
     }
 
-    // Bind live hover preview on the pinned diver avatar + Equip, 2-step Sell & Buyback actions inside the modal
+    // Bind live hover + touch tap-to-preview on the pinned diver avatar + Equip, safe 2-step Sell & Buyback actions
     const bindInModal = (root) => {
       if (!root) return;
       root.querySelectorAll('.gear-slot-cmp-card[data-cmp-item-id]').forEach((card) => {
@@ -2275,13 +2326,25 @@ export function createLiveryWorkshopController({
           renderLiveryPreviewFrame(performance.now() * 0.001);
         };
         const leavePrev = () => {
-          if (hoveredGear?.item?.id === item.id) {
+          if (hoveredGear?.item?.id === item.id && !card.classList.contains('is-previewing')) {
             hoveredGear = null;
             renderLiveryPreviewFrame(performance.now() * 0.001);
           }
         };
         card.addEventListener('mouseenter', enterPrev);
         card.addEventListener('mouseleave', leavePrev);
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          const already = card.classList.contains('is-previewing');
+          root.querySelectorAll('.gear-slot-cmp-card.is-previewing').forEach((el) => el.classList.remove('is-previewing'));
+          if (already) {
+            hoveredGear = null;
+          } else {
+            card.classList.add('is-previewing');
+            hoveredGear = { slot: cfg.slot, field: cfg.field, item, unlocked: true };
+          }
+          renderLiveryPreviewFrame(performance.now() * 0.001);
+        });
       });
       root.querySelectorAll('button[data-slot-equip]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -2299,6 +2362,12 @@ export function createLiveryWorkshopController({
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-slot-sell');
           pendingSellKey = `${cfg.slot}:${id}`;
+          renderGearSlotModal();
+        });
+      });
+      root.querySelectorAll('button[data-slot-sell-cancel]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          pendingSellKey = null;
           renderGearSlotModal();
         });
       });
@@ -2322,6 +2391,7 @@ export function createLiveryWorkshopController({
     bindInModal(gearSlotEquippedHeroEl);
     bindInModal(gearSlotOwnedListEl);
     bindInModal(gearSlotBuybackListEl);
+    if (scrollBodyEl) scrollBodyEl.scrollTop = prevScrollTop;
   }
 
   function openGearSlotModal(slot) {
@@ -2631,7 +2701,7 @@ export function createLiveryWorkshopController({
     showToast(
       best.activeSetName
         ? `⚡ Equipped Best Rig (${best.activeSetName} ${best.activeSetCount}pc${best.isCapstone ? ' Capstone' : ''})!`
-        : '⚡ Equipped your strongest unlocked gear across all 7 slots!',
+        : '⚡ Equipped your strongest unlocked gear across all 9 slots!',
       2.6
     );
   });
@@ -2672,7 +2742,37 @@ export function createLiveryWorkshopController({
   liveryModalEl?.addEventListener('click', (e) => {
     if (e.target === liveryModalEl) closeLiveryModal();
   });
+  let resetConfirmArmedUntil = 0;
+  let resetConfirmTimer = 0;
+  function disarmResetBtn() {
+    resetConfirmArmedUntil = 0;
+    if (resetConfirmTimer) { clearTimeout(resetConfirmTimer); resetConfirmTimer = 0; }
+    if (btnLiveryResetEl) {
+      btnLiveryResetEl.textContent = '↺ Reset';
+      btnLiveryResetEl.classList.remove('danger');
+    }
+  }
   btnLiveryResetEl?.addEventListener('click', () => {
+    // If previewing a set/item, first tap safely exits preview without wiping equipped gear!
+    if (lockedTryOn) {
+      lockedTryOn = null;
+      hoveredGear = null;
+      pinnedInspect = null;
+      disarmResetBtn();
+      renderLiveryWorkshopModal();
+      showToast('↺ Exited preview — your equipped rig is intact.', 2.0);
+      return;
+    }
+    const now = performance.now();
+    if (now > resetConfirmArmedUntil) {
+      resetConfirmArmedUntil = now + 4500;
+      btnLiveryResetEl.textContent = '⚠ Tap Again to Reset';
+      btnLiveryResetEl.classList.add('danger');
+      if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
+      resetConfirmTimer = setTimeout(disarmResetBtn, 4600);
+      return;
+    }
+    disarmResetBtn();
     lockedTryOn = null;
     hoveredGear = null;
     pinnedInspect = null;

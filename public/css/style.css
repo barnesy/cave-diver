@@ -18152,3 +18152,194 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   padding-top: 6px;
   border-top: 1px solid rgba(148, 163, 184, 0.14);
 }
+
+
+/* v351 Menu Progress Bar Fix, Diver Profile Header & Gear Workshop UX Overhaul */
+.home-menu-popover {
+  width: 278px;
+  max-width: calc(100vw - 24px);
+}
+.home-menu-popover .rank-readiness-strip.in-menu .rrs-profile-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.home-menu-popover .rank-readiness-strip.in-menu .rrs-profile-name {
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-menu-popover .rank-readiness-strip.in-menu .rrs-profile-pct {
+  font-size: 0.66rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.home-menu-popover .rank-readiness-strip.in-menu .rrs-bar-track {
+  flex: none !important;
+  width: 100% !important;
+  height: 7px !important;
+  min-width: 0;
+}
+.home-menu-popover .rank-readiness-strip.in-menu .rrs-next-label {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  line-height: 1.3;
+  font-size: 0.63rem;
+}
+
+/* Gear Workshop: opaque frosted sticky preview (zero bleed-through!), clean action toolbar & aspect fixes */
+#livery-modal .livery-preview-wrap {
+  background: linear-gradient(180deg, rgba(6, 17, 34, 0.98) 0%, rgba(5, 14, 29, 0.96) 86%, rgba(5, 14, 29, 0.88) 100%) !important;
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+  padding-bottom: 8px !important;
+  margin-bottom: 6px;
+}
+#livery-modal .livery-canvas-stage {
+  max-height: clamp(148px, 24dvh, 224px);
+  overflow: hidden;
+}
+#livery-preview-canvas {
+  max-height: clamp(148px, 24dvh, 224px);
+  object-fit: contain;
+}
+#gear-slot-preview-canvas {
+  aspect-ratio: 580 / 317 !important;
+}
+@media (max-width: 640px) {
+  #livery-modal .livery-preview-wrap {
+    position: static !important;
+    top: auto !important;
+  }
+}
+
+.livery-action-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 8px 2px;
+}
+.livery-action-toolbar .livery-tank-pill {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 10px;
+  background: rgba(15, 34, 62, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  color: #e2e8f0;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.livery-action-toolbar .livery-tank-pill:hover {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: rgba(14, 116, 144, 0.34);
+  transform: translateY(-1px);
+}
+.livery-action-toolbar .livery-tank-pill.has-active-set {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: rgba(161, 98, 7, 0.28);
+  color: #fef08a;
+}
+.livery-action-toolbar .livery-tank-pill.field-test {
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+
+.livery-perf-res-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 5px;
+}
+.livery-res-chip {
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 34, 62, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: #bae6fd;
+}
+.livery-chroma-note {
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(14, 116, 144, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  color: #bae6fd;
+  font-size: 0.71rem;
+  line-height: 1.35;
+}
+.livery-wallet-pill.is-static {
+  cursor: default;
+  pointer-events: none;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+}
+.gear-slot-sell-confirm-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+#gear-slot-modal .gear-slot-cmp-card {
+  cursor: pointer;
+}
+#gear-slot-modal .gear-slot-cmp-card.is-previewing {
+  border: 1.5px solid rgba(56, 189, 248, 0.85) !important;
+  background: rgba(14, 116, 144, 0.22) !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18) !important;
+}
+
+/* Restore crisp subtle Rarity / Tier Visual Hierarchy on Workshop & Swap Cards */
+#livery-modal .livery-equipped-card.tier-uncommon,
+#gear-slot-modal .gear-slot-cmp-card.tier-uncommon {
+  border: 1px solid rgba(52, 211, 153, 0.34) !important;
+  background: linear-gradient(160deg, rgba(16, 185, 129, 0.10), rgba(8, 20, 38, 0.56)) !important;
+}
+#livery-modal .livery-equipped-card.tier-rare,
+#gear-slot-modal .gear-slot-cmp-card.tier-rare {
+  border: 1px solid rgba(56, 189, 248, 0.42) !important;
+  background: linear-gradient(160deg, rgba(14, 165, 233, 0.13), rgba(8, 20, 38, 0.58)) !important;
+}
+#livery-modal .livery-equipped-card.tier-epic,
+#gear-slot-modal .gear-slot-cmp-card.tier-epic {
+  border: 1px solid rgba(167, 139, 250, 0.48) !important;
+  background: linear-gradient(160deg, rgba(139, 92, 246, 0.16), rgba(10, 18, 40, 0.62)) !important;
+}
+#livery-modal .livery-equipped-card.tier-mythic,
+#gear-slot-modal .gear-slot-cmp-card.tier-mythic {
+  border: 1px solid rgba(250, 204, 21, 0.54) !important;
+  background: linear-gradient(160deg, rgba(234, 179, 8, 0.16), rgba(16, 18, 34, 0.66)) !important;
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.18) !important;
+}
+#livery-modal .livery-equipped-card.tier-legendary,
+#gear-slot-modal .gear-slot-cmp-card.tier-legendary {
+  border: 1px solid rgba(251, 146, 60, 0.62) !important;
+  background: linear-gradient(160deg, rgba(249, 115, 22, 0.18), rgba(20, 14, 28, 0.68)) !important;
+  box-shadow: 0 0 14px rgba(251, 146, 60, 0.16), inset 0 1px 0 rgba(254, 215, 170, 0.22) !important;
+}
+#livery-modal .livery-equipped-card.has-new-alt {
+  box-shadow: 0 0 0 1.5px rgba(56, 189, 248, 0.72), 0 0 14px rgba(56, 189, 248, 0.22) !important;
+}
+#livery-modal .livery-welcome-card.previewing {
+  border: 1.5px solid rgba(56, 189, 248, 0.85) !important;
+  background: rgba(14, 116, 144, 0.24) !important;
+}

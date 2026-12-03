@@ -179,9 +179,21 @@ export function computeDiverRankProfile(logbook = null) {
   }
   const next = DIVER_RANK_SKILLS.find((r) => r.rank === current.rank + 1) || null;
   const unlockedSkills = DIVER_RANK_SKILLS.filter((r) => r.rank <= current.rank);
-  const progressPct = next
-    ? Math.max(0, Math.min(100, Math.round((clearedCount / Math.max(1, next.reqClears)) * 100)))
-    : 100;
+  let progressPct = 100;
+  let clearProgressPct = 100;
+  let bossProgressPct = 100;
+  if (next) {
+    const clearSpan = Math.max(1, next.reqClears - (current.reqClears || 0));
+    const clearFrac = Math.max(0, Math.min(1, (clearedCount - (current.reqClears || 0)) / clearSpan));
+    clearProgressPct = Math.round(clearFrac * 100);
+    let bossFrac = 0;
+    if (next.reqBosses > 0) {
+      const bossSpan = Math.max(1, next.reqBosses - (current.reqBosses || 0));
+      bossFrac = Math.max(0, Math.min(1, (bossesClaimed - (current.reqBosses || 0)) / bossSpan));
+    }
+    bossProgressPct = Math.round(bossFrac * 100);
+    progressPct = Math.max(0, Math.min(100, Math.round(Math.max(clearFrac, bossFrac) * 100)));
+  }
   return {
     rank: current.rank,
     id: current.id,
@@ -193,6 +205,8 @@ export function computeDiverRankProfile(logbook = null) {
     unlockedSkills,
     nextRank: next,
     progressPct,
+    clearProgressPct,
+    bossProgressPct,
     clearedCount,
     bossesClaimed,
   };

@@ -52,12 +52,27 @@ export function syncHomeAvatarRankRing(rank = null) {
   const menuBtn = document.getElementById('btn-home-menu');
   if (menuBtn) {
     const progTxt = rank.nextRank
-      ? `${rank.clearedCount}/${rank.nextRank.reqClears} to Rank ${rank.nextRank.rank}`
+      ? `${rank.progressPct}% to Rank ${rank.nextRank.rank}`
       : 'Max Rank';
     const summary = `Rank ${rankNum} · ${rank.title} (${progTxt}) — Open Menu`;
     menuBtn.title = summary;
     menuBtn.setAttribute('aria-label', summary);
   }
+}
+
+function _getActiveCallsignLabel() {
+  try {
+    if (typeof document !== 'undefined') {
+      const inp = document.getElementById('input-player-name');
+      const v = String(inp?.value || '').trim();
+      if (v) return v;
+    }
+    if (typeof localStorage !== 'undefined') {
+      const s = String(localStorage.getItem('caveDiverName') || '').trim();
+      if (s) return s;
+    }
+  } catch {}
+  return '';
 }
 
 function _loadSavedLiveryFallback() {
@@ -165,22 +180,33 @@ export function renderProgressionReadinessStrip({
   if (hostEl) {
     syncHomeAvatarRankRing(rank);
     const inMenu = Boolean(hostEl.classList?.contains?.('in-menu'));
+    const ringColor = RANK_RING_COLORS[Math.max(0, Math.min(RANK_RING_COLORS.length - 1, (rank.rank || 1) - 1))];
+    const bossAlt = rank.nextRank?.reqBosses > 0 ? ` or ${rank.bossesClaimed || 0}/${rank.nextRank.reqBosses} bosses` : '';
     const nextText = rank.nextRank
-      ? `Next: ${rank.nextRank.icon} ${escapeHtml(rank.nextRank.skillName)} (${rank.clearedCount}/${rank.nextRank.reqClears} clears)`
+      ? `Next: ${rank.nextRank.icon} ${escapeHtml(rank.nextRank.skillName)} (${rank.clearedCount}/${rank.nextRank.reqClears} clears${bossAlt})`
       : `👑 Max Rank · ${escapeHtml(rank.skillName)}`;
+    const callsign = inMenu ? _getActiveCallsignLabel() : '';
+    const profileRowHtml =
+      inMenu && callsign
+        ? `<div class="rrs-profile-row"><strong class="rrs-profile-name">${escapeHtml(callsign)}</strong><span class="rrs-profile-pct" style="color:${ringColor}">${rank.nextRank ? `${rank.progressPct}%` : 'MAX'}</span></div>`
+        : '';
     const skillDescHtml =
       inMenu && rank.skillDesc
         ? `<div class="rrs-skill-desc">${escapeHtml(rank.skillDesc)}</div>`
         : '';
+    const fillStyle = inMenu
+      ? `width:${Math.max(rank.nextRank ? 4 : 100, rank.progressPct)}%;background:${ringColor}`
+      : `width:${rank.progressPct}%`;
     hostEl.innerHTML =
       `<div class="rrs-col rrs-rank">` +
+        profileRowHtml +
         `<div class="rrs-top">` +
-          `<span class="rrs-rank-badge">${rank.icon} Rank ${rank.rank} · ${escapeHtml(rank.title)}</span>` +
+          `<span class="rrs-rank-badge" style="${inMenu ? `border-color:${ringColor};color:${ringColor}` : ''}">${rank.icon} Rank ${rank.rank} · ${escapeHtml(rank.title)}</span>` +
           `<span class="rrs-skill-active" title="${escapeHtml(rank.skillDesc)}">${escapeHtml(rank.skillName)}</span>` +
         `</div>` +
         skillDescHtml +
         `<div class="rrs-bar-row">` +
-          `<div class="rrs-bar-track"><div class="rrs-bar-fill" style="width:${rank.progressPct}%"></div></div>` +
+          `<div class="rrs-bar-track"><div class="rrs-bar-fill" style="${fillStyle}"></div></div>` +
           `<span class="rrs-next-label">${nextText}</span>` +
         `</div>` +
       `</div>` +
