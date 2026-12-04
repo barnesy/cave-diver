@@ -1130,16 +1130,26 @@ export function createAvatarCreatorController({
   copyCodeBtn?.addEventListener('click', async () => {
     const code = encodeAvatarShareCode(draft);
     if (importInput) importInput.value = code;
-    try {
-      if (navigator?.clipboard?.writeText) {
+    let copied = false;
+    if (navigator?.clipboard?.writeText) {
+      try {
         await navigator.clipboard.writeText(code);
-        showToast?.('🔗 Copied Avatar Share Code to clipboard!', 2.0);
-        return;
-      }
-    } catch {
-      // Clipboard blocked in insecure/headless context — code is shown in input box
+        copied = true;
+      } catch {}
     }
-    showToast?.('🔗 Share Code generated in box below — copy & share!', 2.2);
+    if (!copied && importInput) {
+      try {
+        importInput.focus();
+        importInput.select();
+        importInput.setSelectionRange?.(0, code.length);
+        copied = Boolean(document.execCommand?.('copy'));
+      } catch {}
+    }
+    if (copied) {
+      showToast?.('🔗 Copied Avatar Share Code to clipboard!', 2.0);
+    } else {
+      showToast?.('🔗 Share Code generated in box below — copy & share!', 2.2);
+    }
   });
 
   importCodeBtn?.addEventListener('click', () => {

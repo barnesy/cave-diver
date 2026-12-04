@@ -315,6 +315,8 @@ export function finalizeTrenchRun(runState, { extracted = true } = {}) {
 export function buildTrenchShareUrl(baseUrl, seedRaw) {
   const seed = normalizeTrenchSeed(seedRaw);
   const url = new URL(baseUrl || 'https://cave-diver.vercel.app/');
+  url.search = '';
+  url.hash = '';
   url.searchParams.set('trenchSeed', seed);
   return url.toString();
 }

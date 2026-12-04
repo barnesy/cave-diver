@@ -17580,3 +17580,40 @@ test('v353 Prominent GitHub Onboarding Step 2 & Post-Dance Debrief Leaderboard S
   assert.ok(rendered.includes('debrief-lb-ellipsis') && rendered.includes('>#7<') && rendered.includes('ReefHawk'), 'Player ranked below Top 5 must still see their own highlighted rank row');
   assert.ok(rendered.includes('data-debrief-gh-login="1"'), 'Signed-out divers must see 1-click Connect GitHub CTA under debrief leaderboard');
 });
+
+test('v354 Link Sharing Fixes (Invite, Challenge, Procedural, Trench, Relays) & Frame Stability', async () => {
+  const fs = await import('node:fs');
+  const { buildTrenchShareUrl, parseTrenchFromSearch } = await import('../public/js/game/abyssalTrench.js');
+  const mainSrc = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
+  const sandboxSrc = fs.readFileSync(new URL('../public/js/ui/sandboxAndProceduralController.js', import.meta.url), 'utf8');
+  const lanSrc = fs.readFileSync(new URL('../public/js/net/lanClient.js', import.meta.url), 'utf8');
+
+  // 1. Regression guard: main.js must NEVER reference undefined cachedLanUrls or reassign const draftProcedural
+  assert.ok(!/\bcachedLanUrls\b/.test(mainSrc), 'main.js must not reference undefined cachedLanUrls (broke Copy/Share Invite Link)');
+  assert.ok(!/\bdraftProcedural\s*=/.test(mainSrc), 'main.js must not reassign const draftProcedural (broke ?proc=1 deep links)');
+  assert.ok(mainSrc.includes('Object.assign(draftProcedural,'), 'main.js must mutate draftProcedural via Object.assign');
+
+  // 2. Notification permission prompt must not run BEFORE copyText / navigator.share (preserves user gesture)
+  const copyFn = mainSrc.slice(mainSrc.indexOf('async function copyCurrentInviteLink'), mainSrc.indexOf('let upgradingDiveRoom'));
+  assert.ok(copyFn.indexOf('await copyText(') < copyFn.indexOf('requestDiverNotificationPermission()'), 'copyCurrentInviteLink must copy before requesting Notification permission');
+  const shareFn = mainSrc.slice(mainSrc.indexOf('async function shareCurrentInviteLink'), mainSrc.indexOf("btnCopyInvite?.addEventListener"));
+  assert.ok(shareFn.indexOf('await navigator.share(') < shareFn.indexOf('requestDiverNotificationPermission()'), 'shareCurrentInviteLink must invoke navigator.share before requesting Notification permission');
+
+  // 3. Trench share links strip stale ?room= / #hash params and bootGame opens incoming ?trenchSeed=
+  const trenchUrl = buildTrenchShareUrl('https://cave-diver.vercel.app/?room=ABCD#top', 'ab9z2q');
+  assert.equal(trenchUrl, 'https://cave-diver.vercel.app/?trenchSeed=AB9Z2Q', 'buildTrenchShareUrl must strip stale ?room= and #hash params');
+  assert.equal(parseTrenchFromSearch(new URL(trenchUrl).search)?.seed, 'AB9Z2Q');
+  assert.ok(mainSrc.includes('incomingTrenchSeed') && mainSrc.includes('openTrenchModal?.(incomingTrenchSeed)'), 'bootGame must open Trench modal for incoming ?trenchSeed= links');
+
+  // 4. Incoming Challenge & Procedural links bypass career lock so friends can race any site
+  assert.ok(mainSrc.includes('bypassUnlock = false') && sandboxSrc.includes('bypassUnlock: true'), 'Challenge & procedural links must pass bypassUnlock: true');
+  assert.ok(sandboxSrc.includes("execCommand?.('copy')"), 'Sandbox/Challenge share helpers must include execCommand copy fallback');
+
+  // 5. Live Nostr P2P relays replace timed-out nos.lol & nostr.mom
+  assert.ok(!lanSrc.includes('wss://nos.lol') && !lanSrc.includes('wss://nostr.mom'), 'Dead Nostr relays must be replaced');
+  assert.ok(lanSrc.includes('wss://offchain.pub') && lanSrc.includes('wss://relay.damus.io'), 'Verified live Nostr relays must be configured');
+
+  // 6. Resilient frame loop try/catch recovery & pause background canvas behind onboarding/avatar modals
+  assert.ok(mainSrc.includes('function frameStep(nowMs)') && mainSrc.includes('[TechnoDive] Frame error recovered:'), 'rAF frame loop must recover from transient exceptions');
+  assert.ok(mainSrc.includes('diverOnboardingCtrl?.isOpen?.()') && mainSrc.includes('avatarCreatorCtrl?.isOpen?.()'), 'Menu canvas must pause behind onboarding and avatar studio modals');
+});

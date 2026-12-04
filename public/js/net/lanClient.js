@@ -12,11 +12,11 @@ const SESSION_STORAGE_KEY = 'caveDiverLanSession_v1';
 const SESSION_MAX_AGE_MS = 10 * 60 * 1000;
 const TRYSTERO_APP_ID = 'cave-diver-coop-v1';
 const TRYSTERO_RELAYS = [
+  'wss://offchain.pub',
+  'wss://relay.damus.io',
   'wss://nostr.bitcoiner.social',
-  'wss://nos.lol',
-  'wss://relay.primal.net',
   'wss://relay.snort.social',
-  'wss://nostr.mom',
+  'wss://relay.primal.net',
 ];
 const P2P_RTC_CONFIG = {
   config: {
@@ -41,7 +41,7 @@ const nowMs = () => (typeof performance !== 'undefined' && performance.now ? per
 let trysteroModulePromise = null;
 function loadTrystero() {
   if (!trysteroModulePromise) {
-    trysteroModulePromise = import('../vendor/trystero-nostr.min.js?v=353');
+    trysteroModulePromise = import('../vendor/trystero-nostr.min.js?v=354');
   }
   return trysteroModulePromise;
 }

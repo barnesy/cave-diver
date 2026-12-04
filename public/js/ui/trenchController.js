@@ -236,10 +236,39 @@ export function createTrenchController({
     currentSeed = seed;
     if (seedInputEl) seedInputEl.value = seed;
     const shareUrl = buildTrenchShareUrl(window.location?.href, seed);
-    try {
-      await navigator.clipboard?.writeText(shareUrl);
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      } catch {}
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = shareUrl;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange?.(0, shareUrl.length);
+        copied = Boolean(document.execCommand?.('copy'));
+        ta.remove();
+      } catch {}
+    }
+    if (copied) {
       showToast?.(`📋 Copied Trench Seed ${seed} link!`, 2.4);
-    } catch {
+    } else if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: `Abyssal Trench Seed ${seed}`, text: `Race my Abyssal Trench seed ${seed}!`, url: shareUrl });
+        showToast?.(`🔗 Shared Trench Seed ${seed}!`, 2.4);
+      } catch {
+        showToast?.(`🌊 Trench Seed: ${seed}`, 2.4);
+      }
+    } else {
       showToast?.(`🌊 Trench Seed: ${seed}`, 2.4);
     }
     playUiToggle?.();

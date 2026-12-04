@@ -601,7 +601,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=353',
+  mapRasterUrl: './assets/map-expedition.jpg?v=354',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -4013,12 +4013,12 @@ function resetLobbyUiState(statusText = '') {
 }
 
 let menuBgBakeTimer = null;
-async function selectAndLoadLevel(chosenId, { focusMap = true } = {}) {
+async function selectAndLoadLevel(chosenId, { focusMap = true, bypassUnlock = false } = {}) {
   if (lan.room && !lan.isHost()) {
     showToast('Host selects the expedition site in co-op.', 2.0);
     return;
   }
-  if (!isLevelUnlocked(chosenId, loadCareerLogbook(), LEVELS)) {
+  if (!bypassUnlock && !isLevelUnlocked(chosenId, loadCareerLogbook(), LEVELS)) {
     const req = getUnlockRequirementForLevel(chosenId, LEVELS);
     showToast(`🔒 Clear L${req?.prevIndex || 1} first to unlock`, 2.4);
     return;
@@ -4478,21 +4478,22 @@ async function launchOpenCoopDive() {
   }
   try {
     lan.connect();
-    const roomTimeoutMs = alreadyReady ? 350 : 1600;
-    const roomPromise =
+    const roomTimeoutMs = alreadyReady ? 900 : 1800;
+    const rawRoomCreate =
       typeof navigator !== 'undefined' && navigator.onLine === false
         ? Promise.resolve(null)
-        : Promise.race([
-            lan
-              .createRoom(diverName, activeLevel.id, 4, {
-                checkpoints: [],
-                collectibles: [],
-                bodyRecovered: false,
-                playerLines: [],
-              })
-              .catch(() => null),
-            new Promise((resolve) => setTimeout(() => resolve(null), roomTimeoutMs)),
-          ]);
+        : lan
+            .createRoom(diverName, activeLevel.id, 4, {
+              checkpoints: [],
+              collectibles: [],
+              bodyRecovered: false,
+              playerLines: [],
+            })
+            .catch(() => null);
+    const roomPromise = Promise.race([
+      rawRoomCreate,
+      new Promise((resolve) => setTimeout(() => resolve(null), roomTimeoutMs)),
+    ]);
     const [, room] = await Promise.all([
       ensureLevelLoaded(activeLevel.id, { showOverlay: !alreadyReady }),
       roomPromise,
@@ -4503,6 +4504,15 @@ async function launchOpenCoopDive() {
       startDiveRun(true);
     } else {
       startDiveRun(false);
+      rawRoomCreate.then((lateRoom) => {
+        if (lateRoom?.code && mode === 'diving' && session && !isMultiplayer && lan.room?.code === lateRoom.code) {
+          isMultiplayer = true;
+          activeDiveSeq = lateRoom.diveSeq || 1;
+          if (coopCommsEl) coopCommsEl.hidden = false;
+          syncBrowserRoomUrl(lateRoom.code);
+          syncRoomInviteUi(lateRoom);
+        }
+      });
     }
     return true;
   } finally {
@@ -4800,11 +4810,10 @@ btnStageRole?.addEventListener('click', () => {
 });
 
 async function copyCurrentInviteLink() {
-  if (!lan.room) return;
-  requestDiverNotificationPermission();
-  if (cachedLanUrls.length === 0) await fetchLanUrls();
+  if (!lan.room) return false;
   syncRoomInviteUi(lan.room);
-  const inviteUrl = lanInviteUrlInput?.value || buildRoomInviteUrl(lan.room.code);
+  const inviteUrl = buildRoomInviteUrl(lan.room.code) || lanInviteUrlInput?.value || '';
+  if (!inviteUrl) return false;
   const ok = await copyText(inviteUrl, `Copied invite link for Room ${lan.room.code}!`, {
     selectEl: lanInviteUrlInput,
   });
@@ -4830,6 +4839,8 @@ async function copyCurrentInviteLink() {
       }
     }, 2000);
   }
+  requestDiverNotificationPermission();
+  return ok;
 }
 
 let upgradingDiveRoom = false;
@@ -4838,6 +4849,14 @@ async function upgradeDiveToCoopRoom({ share = false } = {}) {
     return share ? shareCurrentInviteLink() : copyCurrentInviteLink();
   }
   if (mode !== 'diving' || !session || upgradingDiveRoom) return;
+  if (lan.room && lan.room.levelId === activeLevel.id) {
+    isMultiplayer = true;
+    activeDiveSeq = lan.room.diveSeq || 1;
+    if (coopCommsEl) coopCommsEl.hidden = false;
+    syncBrowserRoomUrl(lan.room.code);
+    syncRoomInviteUi(lan.room);
+    return share ? shareCurrentInviteLink() : copyCurrentInviteLink();
+  }
   if (lan.room && !isMultiplayer) {
     lan.leaveRoom();
   }
@@ -4845,7 +4864,6 @@ async function upgradeDiveToCoopRoom({ share = false } = {}) {
   if (btnHudInvite) btnHudInvite.disabled = true;
   try {
     const diverName = playerNameInput?.value.trim() || 'Lead Diver';
-    requestDiverNotificationPermission();
     lan.connect();
     const room = await lan.createRoom(diverName, activeLevel.id, 4, {
       checkpoints: Array.from(session.checkpointsHit || []),
@@ -4882,11 +4900,8 @@ async function shareCurrentInviteLink() {
     return upgradeDiveToCoopRoom({ share: true });
   }
   if (!lan.room || typeof navigator.share !== 'function') {
-    copyCurrentInviteLink();
-    return;
+    return copyCurrentInviteLink();
   }
-  requestDiverNotificationPermission();
-  if (cachedLanUrls.length === 0) await fetchLanUrls();
   const url = buildRoomInviteUrl(lan.room.code);
   const lvl = getLevelById(lan.room.levelId);
   try {
@@ -4895,9 +4910,10 @@ async function shareCurrentInviteLink() {
       text: `Join my Techno Dive co-op dive (${lvl.name}) — Room ${lan.room.code}`,
       url,
     });
+    requestDiverNotificationPermission();
   } catch (err) {
     if (err?.name !== 'AbortError') {
-      copyCurrentInviteLink();
+      return copyCurrentInviteLink();
     }
   }
 }
@@ -6954,7 +6970,21 @@ const _frameGhostPose = { x: 0, y: 0, angle: 0, finished: false, isPar: false };
 
 let lastIdleRenderMs = 0;
 
+let lastFrameErrAt = 0;
 function frame(nowMs) {
+  try {
+    frameStep(nowMs);
+  } catch (err) {
+    const now = Date.now();
+    if (now - lastFrameErrAt > 4000) {
+      lastFrameErrAt = now;
+      console.error('[TechnoDive] Frame error recovered:', err);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function frameStep(nowMs) {
   const rawDeltaMs = lastFrameMs ? nowMs - lastFrameMs : 16.67;
   const dt = lastFrameMs ? Math.min(0.05, rawDeltaMs / 1000) : 0.016;
   lastFrameMs = nowMs;
@@ -6962,23 +6992,24 @@ function frame(nowMs) {
 
   if (typeof document !== 'undefined' && document.hidden) {
     perfMonitor.reset();
-    requestAnimationFrame(frame);
     return;
   }
 
-  // Throttle idle menu/debrief background work (~15 FPS) & pause full-canvas render behind full-screen modals (v171)
+  // Throttle idle menu/debrief background work (~15 FPS) & pause full-canvas render behind full-screen modals (v171/v354)
   const isIdleScreen = mode === 'menu' || mode === 'debrief';
-  const modalOccludingMenu = mode === 'menu' && modalManager.getOpenCount() > 0;
+  const modalOccludingMenu =
+    mode === 'menu' &&
+    (modalManager.getOpenCount() > 0 ||
+      Boolean(diverOnboardingCtrl?.isOpen?.()) ||
+      Boolean(avatarCreatorCtrl?.isOpen?.()));
   if (isIdleScreen) {
     if (liveryModalEl && !liveryModalEl.hidden) {
       renderLiveryPreviewFrame(menuTimeSec);
     }
     if (modalOccludingMenu) {
-      requestAnimationFrame(frame);
       return;
     }
     if (nowMs - lastIdleRenderMs < 66) {
-      requestAnimationFrame(frame);
       return;
     }
     lastIdleRenderMs = nowMs;
@@ -7215,8 +7246,6 @@ function frame(nowMs) {
       });
     }
   }
-
-  requestAnimationFrame(frame);
 }
 
 function setupPwaSupport() {
@@ -7248,19 +7277,24 @@ async function bootGame() {
     validMutatorIds: DAILY_MUTATORS.map((m) => m.id),
   });
   const incomingProc = parseProceduralFromSearch(location.search);
+  const incomingTrenchSeed = trenchCtrl?.getIncomingTrenchSeed?.() || null;
   if (incomingChallenge && !INITIAL_ROOM_CODE) {
     applyIncomingChallenge(incomingChallenge).catch(() => {});
   } else if (incomingProc && !INITIAL_ROOM_CODE) {
-    draftProcedural = {
+    Object.assign(draftProcedural, {
       seed: incomingProc.seed,
       tier: incomingProc.tier,
       biome: incomingProc.biome,
       unlined: incomingProc.unlined,
-    };
+    });
     applyProceduralLevelToMenu(draftProcedural, { launchImmediately: false }).catch(() => {});
-    try {
-      history.replaceState(null, '', `${location.origin}${location.pathname}`);
-    } catch {}
+    try { history.replaceState(null, '', `${location.origin}${location.pathname}`); } catch {}
+  } else if (incomingTrenchSeed && !INITIAL_ROOM_CODE) {
+    try { history.replaceState(null, '', `${location.origin}${location.pathname}`); } catch {}
+    setTimeout(() => {
+      trenchCtrl?.openTrenchModal?.(incomingTrenchSeed);
+      showToast(`🌊 Loaded Trench Seed ${incomingTrenchSeed} — hit Descend to race!`, 3.2);
+    }, 80);
   }
   if (INITIAL_ROOM_CODE) {
     beginRoomJoinLoading(INITIAL_ROOM_CODE, {
@@ -7323,8 +7357,10 @@ async function bootGame() {
     const savedCallsign = getEnteredCallsign();
     const rejoinToken = savedSession?.code === INITIAL_ROOM_CODE ? savedSession.reconnectToken : '';
     if (savedCallsign) {
-      lanStatus.className = 'lan-status';
-      lanStatus.textContent = `Auto-joining room ${INITIAL_ROOM_CODE}...`;
+      if (lanStatus) {
+        lanStatus.className = 'lan-status';
+        lanStatus.textContent = `Auto-joining room ${INITIAL_ROOM_CODE}...`;
+      }
       lan.joinRoom(INITIAL_ROOM_CODE, savedCallsign, { reconnectToken: rejoinToken });
     } else if (loaderCallsignGateEl && loaderCallsignInput && btnLoaderJoin) {
       setLoaderProgress(18, `Room ${INITIAL_ROOM_CODE} ready`);

@@ -169,6 +169,41 @@ export function createSandboxAndProceduralController({
     syncSandboxPillUi();
   }
 
+  async function copyUrlWithFallback(url, selectEl = null) {
+    if (!url) return false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(url);
+        return true;
+      } catch {}
+    }
+    if (selectEl) {
+      try {
+        selectEl.focus();
+        selectEl.select();
+        selectEl.setSelectionRange?.(0, url.length);
+        if (document.execCommand?.('copy')) return true;
+      } catch {}
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange?.(0, url.length);
+      const ok = Boolean(document.execCommand?.('copy'));
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
   async function copyOrShareChallengeUrl(url, shareText) {
     if (!url) return false;
     try {
@@ -180,14 +215,12 @@ export function createSandboxAndProceduralController({
     } catch (err) {
       if (err?.name === 'AbortError') return false;
     }
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        showToast('📋 Challenge link copied! Send it to a friend to race!', 2.8);
-        return true;
-      }
-    } catch {}
-    showToast('Select & copy the Challenge URL above!', 2.4);
+    const copied = await copyUrlWithFallback(url, sandboxUrlInput && !challengeModal?.hidden ? sandboxUrlInput : null);
+    if (copied) {
+      showToast('📋 Challenge link copied! Send it to a friend to race!', 2.8);
+      return true;
+    }
+    showToast(`Copy Challenge link: ${url}`, 4.2);
     return false;
   }
 
@@ -232,7 +265,7 @@ export function createSandboxAndProceduralController({
     syncGasPlanBadges();
 
     if (ch.siteId && ch.siteId !== getActiveLevel()?.id) {
-      await selectAndLoadLevel(ch.siteId, { focusMap: false });
+      await selectAndLoadLevel(ch.siteId, { focusMap: false, bypassUnlock: true });
     }
     renderIncomingChallengeBanner();
     try {
@@ -275,13 +308,10 @@ export function createSandboxAndProceduralController({
   btnSandboxCopy?.addEventListener('click', async () => {
     const url = sandboxUrlInput?.value || '';
     if (!url) return;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        showToast('📋 Challenge URL copied to clipboard!', 2.4);
-        return;
-      }
-    } catch {}
+    if (await copyUrlWithFallback(url, sandboxUrlInput)) {
+      showToast('📋 Challenge URL copied to clipboard!', 2.4);
+      return;
+    }
     sandboxUrlInput?.select();
     showToast('Challenge URL selected — press Ctrl+C to copy.', 2.2);
   });
@@ -365,7 +395,7 @@ export function createSandboxAndProceduralController({
 
   async function applyProceduralLevelToMenu(cfg, { launchImmediately = false } = {}) {
     const procId = buildProceduralLevelId(cfg);
-    await selectAndLoadLevel(procId, { focusMap: false });
+    await selectAndLoadLevel(procId, { focusMap: false, bypassUnlock: true });
     if (menuProcPillEl) {
       const s = normalizeProceduralSeed(cfg.seed);
       menuProcPillEl.textContent = `∞ #${s}`;
@@ -400,13 +430,10 @@ export function createSandboxAndProceduralController({
   btnProcCopy?.addEventListener('click', async () => {
     const url = procUrlInput?.value || '';
     if (!url) return;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        showToast('📋 Uncharted Sump seed URL copied!', 2.4);
-        return;
-      }
-    } catch {}
+    if (await copyUrlWithFallback(url, procUrlInput)) {
+      showToast('📋 Uncharted Sump seed URL copied!', 2.4);
+      return;
+    }
     procUrlInput?.select();
     showToast('Seed URL selected — press Ctrl+C to copy.', 2.2);
   });
