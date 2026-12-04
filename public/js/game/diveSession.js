@@ -98,6 +98,10 @@ export { WATER_DANCE_CATALOG };
 export function toggleHarpoonMode(session, forceState = null) {
   const lair = session?.secretLair;
   if (!lair || session?.diveState?.alive === false) return { ok: false, armed: false };
+  // v352: Harpoon is Battle-Mode-only (grabbed at Boss Armory) unless alwaysHarpoon is explicitly enabled
+  if (!session.alwaysHarpoon && !lair.harpoonAlwaysReady) {
+    return { ok: false, armed: Boolean(lair.combatMode && lair.weaponEquipped && !lair.bossDefeated) };
+  }
   const next = typeof forceState === 'boolean' ? forceState : !Boolean(lair.harpoonArmed);
   lair.harpoonArmed = next;
   lair.weaponEquipped = next || Boolean(lair.combatMode && !lair.bossDefeated);
@@ -579,6 +583,7 @@ export function createDiveSession(
     gearOnlyLoot = false,
     autoRegulateGas = false,
     alwaysHarpoon = false,
+    enableTunnelEnemies = false,
     careerLogbook = null,
     siteIndex = null,
   } = {}
@@ -916,7 +921,9 @@ export function createDiveSession(
     siteIndex: siteIndex !== null && siteIndex !== undefined && Number.isFinite(Number(siteIndex)) ? Number(siteIndex) : null,
     bossVeilBreadcrumb: { active: false, intensity: 0, distM: Infinity, x: 0, y: 0 },
     wingmanDraftActive: false,
-    hardcoreEnemies: spawnHardcoreCaveEnemies(level, { difficulty: cleanDiff, siteIndex: siteIndex ?? 0 }),
+    hardcoreEnemies: enableTunnelEnemies
+      ? spawnHardcoreCaveEnemies(level, { difficulty: cleanDiff, siteIndex: siteIndex ?? 0 })
+      : [],
     hardcoreKills: 0,
     hardcoreKillScore: 0,
     stealthEvades: 0,
@@ -4205,7 +4212,7 @@ function stepWreckAndCaveInteractives(session, dt, callbacks, ctx) {
     session.wreckActionPrompt = {
       kind: 'power-relay',
       label: '⚡ RESTORE AUX POWER [E]',
-      detail: `${nearRelay.label} · 17m Floodlights · Stuns Predators · +40% DPV`,
+      detail: `${nearRelay.label} · 17m Floodlights · +40% DPV`,
       progress: 0,
     };
   } else if (session.blackBox && !session.blackBox.recovered && Math.hypot(diver.x - session.blackBox.x, diver.y - session.blackBox.y) <= 3.8) {

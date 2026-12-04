@@ -601,7 +601,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=351',
+  mapRasterUrl: './assets/map-expedition.jpg?v=352',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -2768,7 +2768,7 @@ function startDiveRun(multiplayer = false, restoredState = null) {
     isRescueDrill: isDrillLaunch,
     gearOnlyLoot: true,
     autoRegulateGas: true,
-    alwaysHarpoon: true, careerLogbook: loadCareerLogbook(), siteIndex: LEVELS.findIndex((l) => l.id === activeLevel.id),
+    alwaysHarpoon: false, careerLogbook: loadCareerLogbook(), siteIndex: LEVELS.findIndex((l) => l.id === activeLevel.id),
   });
   const runMutMeta = session.mutatorId ? getDailyMutatorById(session.mutatorId) : null;
   session._dailyBadgeLabel = runMutMeta

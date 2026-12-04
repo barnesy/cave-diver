@@ -16076,7 +16076,7 @@ test('v329 Toggleable Harpoon Mode (Enemy-Only) & Hardcore Mode Lesser Cave Enem
   }
 
   // 2. Harpoon toggles cleanly OFF -> ON -> OFF (cannot fire when holstered!)
-  const sess = createDiveSession(LEVELS[0], { difficulty: 'hardcore', gearOnlyLoot: true, autoRegulateGas: true, alwaysHarpoon: true });
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'hardcore', gearOnlyLoot: true, autoRegulateGas: true, alwaysHarpoon: true, enableTunnelEnemies: true });
   assert.ok(sess.hardcoreEnemies.length >= 3);
   assert.equal(fireSpeargun(sess, { aimAngle: 0, isTap: true, isLocal: true }).ok, false, 'Holstered harpoon must not fire');
   const armRes = toggleHarpoonMode(sess);
@@ -16345,7 +16345,7 @@ test('v333 All-Level Stealth Enemies, Clean Air Depth Zones, Duo Synergy & Rank 
   const rDarkCalm = computeEnemyDetectionRadius(enemy, { torchOn: false, vx: 0.4, vy: 0 }, { stealth: 0.3 }, 'standard');
   assert.ok(rDarkCalm < rLoud * 0.55, `Expected torch-off calm stealth (${rDarkCalm.toFixed(2)}) < 55% of loud (${rLoud.toFixed(2)})`);
 
-  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, gearOnlyLoot: true, autoRegulateGas: true });
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, gearOnlyLoot: true, autoRegulateGas: true, enableTunnelEnemies: true });
   const patrol = sess.hardcoreEnemies[0];
   patrol.stealthable = true;
   patrol.state = 'patrol';
@@ -16434,7 +16434,7 @@ test('v334 Stealth 2.0 (? -> ! Awareness & Shadow Glide), Unified-Air Polish, Mo
   const { computeProgressionSnapshot } = await import('../public/js/ui/progressionPanel.js');
 
   // 1. Stealth 2.0: 2-stage ? suspicion builds smoothly in outer torch envelope and cools down when cutting light!
-  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true });
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true, enableTunnelEnemies: true });
   const en = sess.hardcoreEnemies[0];
   en.x = 60;
   en.y = 26;
@@ -16533,7 +16533,7 @@ test('v336 Atmospheric Audio Cues (Stealth, Duo Synergy, Boss Veil Thrum, Stage 
   assert.equal(audio.stepBossVeilThrum(0.016, 0.8), 0, 'Graceful no-op without WebAudio context');
 
   // 2. Stealth 2.0 & Duo Synergy fire audio callbacks on exact state transitions
-  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true });
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true, enableTunnelEnemies: true });
   const fired = [];
   const cbs = {
     onStealthSuspicion: () => fired.push('suspicion'),
@@ -16641,7 +16641,7 @@ test('v338 Distinct Playstyle Builds (Shadow Diver / Apex Hunter / Endurance Tec
   assert.equal(classifyPlaystyleBuild({ bonusStartBar: 25, gasBurnMult: 0.90 }).id, 'endurance-tech');
 
   // 2. Shadow Diver awards +100 Ghost Evade (vs +75 standard) & cools suspicion faster
-  const shadowSess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true });
+  const shadowSess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true, enableTunnelEnemies: true });
   shadowSess.playstyleBuild = PLAYSTYLE_BUILDS['shadow-diver'];
   const en = shadowSess.hardcoreEnemies[0];
   shadowSess.hardcoreEnemies = [en];
@@ -16655,7 +16655,7 @@ test('v338 Distinct Playstyle Builds (Shadow Diver / Apex Hunter / Endurance Tec
   assert.equal(shadowSess.hardcoreKillScore, 100, 'Shadow Diver must earn +100 Ghost Evade');
 
   // 3. Apex Hunter gains +25% larger predator Air drops on harpoon defeats
-  const hunterSess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true, alwaysHarpoon: true });
+  const hunterSess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true, alwaysHarpoon: true, enableTunnelEnemies: true });
   hunterSess.playstyleBuild = PLAYSTYLE_BUILDS['apex-hunter'];
   const target = hunterSess.hardcoreEnemies[0];
   target.hp = 10;
@@ -16895,7 +16895,7 @@ test('v341 Purposeful Field Interactives: Supply Beacon (+Air/DPV/Scan), Intel C
   const { stepHardcoreCaveEnemies } = await import('../public/js/game/hardcoreEnemies.js');
   const { drawCraftedSupplyBeacon, drawCraftedIntelCore } = await import('../public/js/game/tacticalPickups.js');
 
-  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', autoRegulateGas: true, alwaysHarpoon: true });
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', autoRegulateGas: true, alwaysHarpoon: true, enableTunnelEnemies: true });
 
   // 1. Supply Beacon gives meaningful Air boost (up to 215b even from 192b!), +35% DPV, +25% Shield & live sonar wave
   sess.diveState.tanks.EAN32.bar = 192;
@@ -17113,7 +17113,7 @@ test('v343 Progression & Gameplay Simplification: Dance-First Win Screen, Main M
   assert.ok(siltR < clearR * 0.72, `Dense silt must reduce predator detection (${siltR.toFixed(2)} vs ${clearR.toFixed(2)})`);
 
   // 3. Predator kill populates causeOfFailure + failureDetail cleanly
-  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true });
+  const sess = createDiveSession(LEVELS[0], { difficulty: 'standard', siteIndex: 0, autoRegulateGas: true, enableTunnelEnemies: true });
   sess.diveState.health = 5;
   const pred = sess.hardcoreEnemies[0];
   pred.x = sess.diver.x;
@@ -17490,4 +17490,47 @@ test('v351 Menu Progress Bar Fix, Per-Rank Progress Math & Gear Workshop UX Over
   assert.ok(workshopSrc.includes('Sell +${sellVal}') && workshopSrc.includes('Buy Back -${cost}') && workshopSrc.includes('Lost to loot pool'), 'Sell/Buyback buttons must be explicit and warn on permanent chest/world loss');
   assert.ok(workshopSrc.includes('data-slot-sell-cancel'), 'Sell confirmation must provide a Cancel button');
   assert.ok(workshopSrc.includes('all 9 slots'), 'Best Rig toast must reference all 9 slots');
+});
+
+test('v352 Revert Main-Tunnel Enemies & Open-Water Harpoon (Battle Mode Armory Pickup Only)', async () => {
+  const fs = await import('node:fs');
+  const { createDiveSession, toggleHarpoonMode } = await import('../public/js/game/diveSession.js');
+  const { breachSecretLairVeil, claimSecretLairWeapon, fireSpeargun } = await import('../public/js/game/secretLairs.js');
+
+  // 1. Default sessions across all difficulties spawn ZERO main-tunnel enemies
+  for (const diff of ['guided', 'standard', 'hardcore']) {
+    const s = createDiveSession(LEVELS[0], { difficulty: diff, autoRegulateGas: true, siteIndex: 0 });
+    assert.equal(s.hardcoreEnemies.length, 0, `${diff} main tunnels must spawn zero lesser enemies by default`);
+    assert.equal(s.alwaysHarpoon, false, 'alwaysHarpoon must default to false');
+    assert.equal(s.secretLair.weaponEquipped, false, 'Speargun must NOT be equipped in main tunnels');
+    assert.equal(s.secretLair.combatMode, false, 'combatMode must be false before Armory pickup');
+
+    // Toggling harpoon or firing in main tunnels must be blocked
+    const tog = toggleHarpoonMode(s, true);
+    assert.equal(tog.ok, false, 'toggleHarpoonMode must not arm harpoon outside Battle Mode');
+    assert.equal(s.secretLair.weaponEquipped, false);
+    const shot = fireSpeargun(s, { aimAngle: 0, isTap: true });
+    assert.equal(shot.ok, false, 'fireSpeargun must not fire outside Battle Mode');
+  }
+
+  // 2. Grabbing the Speargun at the Secret Lair Armory enables Battle Mode & firing cleanly
+  const bossSess = createDiveSession(LEVELS[0], { difficulty: 'standard', autoRegulateGas: true, siteIndex: 0 });
+  const lair = bossSess.secretLair;
+  bossSess.diver.x = lair.spec.veil.x;
+  bossSess.diver.y = lair.spec.veil.y;
+  breachSecretLairVeil(bossSess);
+  bossSess.diver.x = lair.spec.armory.x;
+  bossSess.diver.y = lair.spec.armory.y;
+  const claimed = claimSecretLairWeapon(bossSess);
+  assert.equal(claimed.ok, true, 'Grabbing Speargun from Boss Armory must succeed');
+  assert.equal(lair.combatMode, true, 'Armory pickup must enter Battle Mode');
+  assert.equal(lair.weaponEquipped, true, 'Armory pickup must equip Speargun');
+  const battleShot = fireSpeargun(bossSess, { aimAngle: 0, isTap: true, originX: bossSess.diver.x, originY: bossSess.diver.y });
+  assert.equal(battleShot.ok, true, 'Speargun must fire cleanly once Battle Mode is active');
+
+  // 3. main.js launches dives with alwaysHarpoon: false and index.html hides #btn-hud-spear by default
+  const mainSrc = fs.readFileSync(new URL('../public/js/main.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.ok(mainSrc.includes('alwaysHarpoon: false'), 'main.js must pass alwaysHarpoon: false when starting a dive');
+  assert.ok(html.includes('id="btn-hud-spear" class="gear-hud-btn spear" type="button" hidden'), '#btn-hud-spear must be hidden by default');
 });

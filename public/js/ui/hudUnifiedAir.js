@@ -164,10 +164,8 @@ export function syncTechGearHudView(sess, els, state = {}) {
   if (btnHudTorch) {
     btnHudTorch.innerHTML = torchOn
       ? '🔦 LIGHT <span class="kbd-hint">[L]</span>'
-      : shadowGlide
-        ? '🕶️ STEALTH <span class="kbd-hint">[L]</span>'
-        : '🕶️ DARK <span class="kbd-hint">[L]</span>';
-    btnHudTorch.className = `gear-hud-btn torch-stealth${!torchOn ? ' dark-active' : ''}${shadowGlide ? ' shadow-glide' : ''}`;
+      : '🔦 DARK <span class="kbd-hint">[L]</span>';
+    btnHudTorch.className = `gear-hud-btn torch-stealth${!torchOn ? ' dark-active' : ''}`;
     btnHudTorch.setAttribute('aria-pressed', String(!torchOn));
   }
   if (btnHudSonar) {
