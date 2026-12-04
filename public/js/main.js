@@ -601,7 +601,7 @@ const siteBrowser = createSiteBrowserController({
   getLevelDifficultyLabel,
   renderModeBadgeHtml: (...a) => renderModeBadgeHtml(...a),
   formatRunClock: (...a) => formatRunClock(...a),
-  mapRasterUrl: './assets/map-expedition.jpg?v=352',
+  mapRasterUrl: './assets/map-expedition.jpg?v=353',
   els: {
     siteWorldMapEl,
     btnMapZoom,
@@ -2407,13 +2407,23 @@ const avatarCreatorCtrl = createAvatarCreatorController({
     }
   },
 });
+const syncOnboardedProfile = ({ callsign, avatar }) => {
+  if (playerNameInput) { playerNameInput.value = callsign; syncCallsignCount(); }
+  if (lan.room) lan.setPlayerStatus({ livery: liveryWorkshop.getActiveRigLivery(), crewRoleId: activeCrewRoleId, avatar, dockDance: getHomeDockAvatarDance() });
+  renderHomeAvatarBadge(); avatarCreatorCtrl?.syncFirstPlayStrip?.(); renderLevelCards();
+};
 const diverOnboardingCtrl = createDiverOnboardingController({
   sanitizeCallsign: sanitizeCallsignInput,
   showToast,
-  onComplete: ({ callsign, avatar }) => {
-    if (playerNameInput) { playerNameInput.value = callsign; syncCallsignCount(); }
-    if (lan.room) lan.setPlayerStatus({ livery: liveryWorkshop.getActiveRigLivery(), crewRoleId: activeCrewRoleId, avatar, dockDance: getHomeDockAvatarDance() });
-    renderHomeAvatarBadge(); avatarCreatorCtrl?.syncFirstPlayStrip?.();
+  isGitHubAuthenticated: () => Boolean(github?.authenticated),
+  onProfileSaved: syncOnboardedProfile,
+  onConnectGitHub: () => triggerGitHubLogin(),
+  onComplete: ({ callsign, avatar, autoLaunch }) => {
+    syncOnboardedProfile({ callsign, avatar });
+    if (autoLaunch && mode === 'menu' && !INITIAL_ROOM_CODE && !lan.room) {
+      try { localStorage.setItem(BRIEFED_PREF_KEY, '1'); } catch {}
+      launchOpenCoopDive();
+    }
   },
   onOpenFullStudio: () => avatarCreatorCtrl.openAvatarCreator(),
 });
@@ -3746,8 +3756,10 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
   debriefAnimFrame = requestAnimationFrame(stepOdometer);
 
   if (debriefLeaderboardEl) {
-    debriefLeaderboardEl.hidden = true;
-    debriefLeaderboardEl.innerHTML = '';
+    debriefLeaderboardEl.hidden = !success;
+    debriefLeaderboardEl.innerHTML = success
+      ? `<div class="debrief-lb-head"><span class="debrief-section-title" style="margin:0">🏆 LEADERBOARD · ${escapeHtml(level.name)}</span><span class="debrief-lb-rank">Syncing rank...</span></div>`
+      : '';
   }
   if (success) {
     const subMode = teamSummary.isTeam ? 'team' : 'solo';
@@ -3836,18 +3848,11 @@ function finishDiveRun(success, title, detail, outcomeScore = null) {
           console.warn('Leaderboard submit failed:', res?.error);
           return;
         }
-        const boardLabel = subMode === 'team' ? 'TEAM LEADERBOARD' : 'INDIVIDUAL LEADERBOARD';
-        const srcTag = res.source === 'global' ? 'Global' : res.pendingSync ? 'Saved Offline · Auto-Sync' : 'Local PB';
-        const rankText = res.rank ? `${srcTag} Rank #${res.rank} of ${res.total || res.rank}` : srcTag;
-        leaderboardCtrl.setLastDebriefEntries((res.entries || []).slice(0, 5));
         debriefLeaderboardEl.hidden = false;
-        debriefLeaderboardEl.innerHTML = `
-          <div class="debrief-lb-head">
-            <span class="debrief-section-title" style="margin:0">${boardLabel} · ${escapeHtml(level.name)}</span>
-            <span class="debrief-lb-rank">${escapeHtml(rankText)}</span>
-          </div>
-          ${renderLeaderboardRowsHtml(leaderboardCtrl.getLastDebriefEntries(), { highlightKey: res.entry?.entryKey })}
-        `;
+        debriefLeaderboardEl.innerHTML = renderDebriefLeaderboardHtml(res, {
+          subMode,
+          levelName: level.name,
+        });
         if (leaderboardPanel && !leaderboardPanel.hidden) {
           refreshMenuLeaderboard();
         }
@@ -3888,6 +3893,7 @@ const {
   closeLeaderboardStatsModal,
   openLeaderboardStatsModal,
   renderLeaderboardRowsHtml,
+  renderDebriefLeaderboardHtml,
   renderCareerSummary,
   populateLbSiteSelect,
   refreshMenuLeaderboard,
@@ -4651,6 +4657,10 @@ leaderboardPanel?.addEventListener('click', (e) => {
 });
 
 debriefLeaderboardEl?.addEventListener('click', (e) => {
+  if (e.target.closest('button[data-debrief-gh-login]')) {
+    triggerGitHubLogin();
+    return;
+  }
   const rowBtn = e.target.closest('button[data-lb-idx]');
   if (!rowBtn) return;
   const idx = Number(rowBtn.dataset.lbIdx);
@@ -7362,7 +7372,15 @@ async function bootGame() {
     }
   }
 
-  initGitHubAuth();
+  initGitHubAuth().then(() => {
+    try {
+      if (sessionStorage.getItem('caveDiverAutoLaunchPostGh') === '1' && !INITIAL_ROOM_CODE) {
+        sessionStorage.removeItem('caveDiverAutoLaunchPostGh');
+        localStorage.setItem(BRIEFED_PREF_KEY, '1');
+        if (mode === 'menu' && !lan.room) launchOpenCoopDive();
+      }
+    } catch {}
+  });
   if (!INITIAL_ROOM_CODE && needsDiverOnboarding()) diverOnboardingCtrl?.open();
   requestAnimationFrame(frame);
 

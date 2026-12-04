@@ -351,9 +351,10 @@ export function createGitHubSyncController({
     if (!github.configured) {
       openLogbookModal();
       showToast('Set GITHUB_CLIENT_ID & GITHUB_CLIENT_SECRET in Vercel to activate GitHub Sign-In.', 3.8);
-      return;
+      return false;
     }
     window.location.href = github.getLoginUrl();
+    return true;
   }
 
   function collectIssueDiagnostics() {

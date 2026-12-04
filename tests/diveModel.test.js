@@ -17534,3 +17534,49 @@ test('v352 Revert Main-Tunnel Enemies & Open-Water Harpoon (Battle Mode Armory P
   assert.ok(mainSrc.includes('alwaysHarpoon: false'), 'main.js must pass alwaysHarpoon: false when starting a dive');
   assert.ok(html.includes('id="btn-hud-spear" class="gear-hud-btn spear" type="button" hidden'), '#btn-hud-spear must be hidden by default');
 });
+
+test('v353 Prominent GitHub Onboarding Step 2 & Post-Dance Debrief Leaderboard Standing', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const { createLeaderboardController } = await import('../public/js/ui/leaderboardController.js');
+
+  // 1. Onboarding modal includes Step 2 GitHub connect + skip CTA
+  assert.ok(html.includes('id="onboard-step-github"') && html.includes('id="btn-onboard-github"') && html.includes('id="btn-onboard-skip-gh"'), 'Onboarding must include GitHub Connect & Skip step');
+
+  // 2. Debrief leaderboard sits directly below Victory Dance & Score hero (ahead of profile chart & replay theater)
+  const danceIdx = html.indexOf('id="debrief-victory-wrap"');
+  const heroIdx = html.indexOf('class="debrief-hero"');
+  const lbIdx = html.indexOf('id="debrief-leaderboard"');
+  const profileIdx = html.indexOf('id="debrief-profile-wrap"');
+  assert.ok(danceIdx > 0 && heroIdx > danceIdx && lbIdx > heroIdx && lbIdx < profileIdx, '#debrief-leaderboard must appear right below Victory Dance & Score hero');
+
+  // 3. renderDebriefLeaderboardHtml shows player rank badge, appends self row when ranked > #5, and includes GitHub verify CTA when signed out
+  const ctrl = createLeaderboardController({
+    leaderboard: { playerId: 'p-me', fetchBoard: async () => ({ entries: [] }) },
+    github: { authenticated: false, user: null, getStatus: () => ({ authenticated: false }) },
+    loadCareerLogbook: () => ({}),
+    renderModeBadgeHtml: () => '',
+    formatRunClock: (s) => `${Math.round(s || 0)}s`,
+    getActiveLevel: () => LEVELS[0],
+    getLbMode: () => 'solo',
+    getLbFilterLevelId: () => LEVELS[0].id,
+    setLbFilterLevelId: () => {},
+    els: {},
+  });
+  const entries = Array.from({ length: 8 }, (_, i) => ({
+    entryKey: i === 6 ? 'key-me' : `key-${i}`,
+    playerId: i === 6 ? 'p-me' : `p-${i}`,
+    displayName: i === 6 ? 'ReefHawk' : `Diver${i + 1}`,
+    score: 5000 - i * 200,
+    grade: 'S',
+    timeSec: 90 + i * 5,
+    exploredPct: 88,
+  }));
+  const rendered = ctrl.renderDebriefLeaderboardHtml(
+    { ok: true, source: 'global', rank: 7, total: 18, entry: entries[6], entries },
+    { subMode: 'solo', levelName: 'Cenote El Abismo' }
+  );
+  assert.ok(rendered.includes('#7 of 18 · Global'), 'Debrief leaderboard must show exact placement badge');
+  assert.ok(rendered.includes('debrief-lb-ellipsis') && rendered.includes('>#7<') && rendered.includes('ReefHawk'), 'Player ranked below Top 5 must still see their own highlighted rank row');
+  assert.ok(rendered.includes('data-debrief-gh-login="1"'), 'Signed-out divers must see 1-click Connect GitHub CTA under debrief leaderboard');
+});

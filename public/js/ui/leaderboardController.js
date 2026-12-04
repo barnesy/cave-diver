@@ -383,10 +383,70 @@ export function createLeaderboardController({
     leaderboardRowsEl.innerHTML = renderLeaderboardRowsHtml(lastMenuLbEntries);
   }
 
+  function renderDebriefLeaderboardHtml(res, { subMode = 'solo', levelName = '' } = {}) {
+    const entries = Array.isArray(res?.entries) ? res.entries : [];
+    const highlightKey = res?.entry?.entryKey || '';
+    const boardLabel = subMode === 'team' ? 'TEAM LEADERBOARD' : 'LEADERBOARD STANDING';
+    const srcTag = res?.source === 'global' ? 'Global' : res?.pendingSync ? 'Saved Offline · Auto-Sync' : 'Local PB';
+    const myGhLogin = github.authenticated && github.user?.login ? github.user.login.toLowerCase() : '';
+    const findMeIndex = (list) =>
+      list.findIndex(
+        (e) =>
+          (highlightKey && e.entryKey === highlightKey) ||
+          (e.playerId && e.playerId === leaderboard.playerId) ||
+          (myGhLogin && e.githubVerified && String(e.githubLogin || '').toLowerCase() === myGhLogin)
+      );
+    const fullMeIdx = findMeIndex(entries);
+    const computedRank = res?.rank || (fullMeIdx >= 0 ? fullMeIdx + 1 : 0);
+    const totalCount = Math.max(computedRank, Number(res?.total) || entries.length);
+    const rankBadge = computedRank
+      ? `🏆 #${computedRank} of ${totalCount} · ${srcTag}`
+      : srcTag;
+
+    const topSlice = entries.slice(0, 5);
+    const visibleEntries = [...topSlice];
+    let appendSelfRank = 0;
+    if (fullMeIdx >= 5 && entries[fullMeIdx]) {
+      visibleEntries.push(entries[fullMeIdx]);
+      appendSelfRank = fullMeIdx + 1;
+    } else if (fullMeIdx < 0 && computedRank > 5 && res?.entry) {
+      visibleEntries.push(res.entry);
+      appendSelfRank = computedRank;
+    }
+    lastDebriefLbEntries = visibleEntries;
+
+    let rowsHtml = renderLeaderboardRowsHtml(topSlice, { highlightKey });
+    if (appendSelfRank > 5) {
+      const selfEntry = visibleEntries[visibleEntries.length - 1];
+      const selfRowHtml = renderLeaderboardRowsHtml([selfEntry], { highlightKey })
+        .replace('>#1<', `>#${appendSelfRank}<`)
+        .replace('data-lb-idx="0"', `data-lb-idx="${visibleEntries.length - 1}"`);
+      rowsHtml += `<div class="debrief-lb-ellipsis" aria-hidden="true">···</div>${selfRowHtml}`;
+    }
+
+    const ghStatus = github.getStatus?.() || { authenticated: false };
+    const ghCtaHtml = !ghStatus.authenticated
+      ? `<div class="debrief-lb-gh-cta">
+          <span>Verify your rank &amp; sync across devices</span>
+          <button type="button" class="btn tiny secondary" data-debrief-gh-login="1">🐙 Connect GitHub</button>
+        </div>`
+      : '';
+
+    return `
+      <div class="debrief-lb-head">
+        <span class="debrief-section-title" style="margin:0">🏆 ${boardLabel} · ${escapeHtml(levelName)}</span>
+        <span class="debrief-lb-rank">${escapeHtml(rankBadge)}</span>
+      </div>
+      ${rowsHtml}
+      ${ghCtaHtml}
+    `;
+  }
+
   return {
     closeLeaderboardStatsModal,
     openLeaderboardStatsModal,
     renderLeaderboardRowsHtml,
+    renderDebriefLeaderboardHtml,
     renderCareerSummary,
     populateLbSiteSelect,
     refreshMenuLeaderboard,

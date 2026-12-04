@@ -66,13 +66,24 @@ export function needsDiverOnboarding(storage = typeof localStorage !== 'undefine
 
 export function createDiverOnboardingController({
   sanitizeCallsign,
+  onProfileSaved,
   onComplete,
+  onConnectGitHub,
+  isGitHubAuthenticated,
   onOpenFullStudio,
   showToast,
 } = {}) {
   const modal = document.getElementById('modal-diver-onboarding');
+  const kickerEl = document.getElementById('onboard-kicker');
+  const titleEl = document.getElementById('onboard-title');
   const canvas = document.getElementById('onboard-avatar-canvas');
   const ctx = canvas?.getContext?.('2d') || null;
+  const previewActionsEl = document.getElementById('onboard-preview-actions');
+  const callsignBadgeEl = document.getElementById('onboard-callsign-badge');
+  const stepAvatarEl = document.getElementById('onboard-step-avatar');
+  const stepGithubEl = document.getElementById('onboard-step-github');
+  const footerStep1El = document.getElementById('onboard-footer-step1');
+  const footerStep2El = document.getElementById('onboard-footer-step2');
   const inputEl = document.getElementById('onboard-callsign-input');
   const btnRandName = document.getElementById('btn-onboard-rand-name');
   const btnGenderF = document.getElementById('btn-onboard-gender-f');
@@ -82,13 +93,49 @@ export function createDiverOnboardingController({
   const swimRow = document.getElementById('onboard-swim-row');
   const btnCycleHair = document.getElementById('btn-onboard-cycle-hair');
   const btnRandAvatar = document.getElementById('btn-onboard-rand-avatar');
+  const btnBack = document.getElementById('btn-onboard-back');
   const btnFullStudio = document.getElementById('btn-onboard-full-studio');
   const btnSubmit = document.getElementById('btn-onboard-submit');
+  const btnConnectGh = document.getElementById('btn-onboard-github');
+  const btnSkipGh = document.getElementById('btn-onboard-skip-gh');
 
   let draftAvatar = normalizePlayerAvatar(loadPlayerAvatar());
   let rafId = 0;
   let pendingCallback = null;
   let isOpen = false;
+  let currentStep = 1;
+  let savedCallsignCache = '';
+  let savedAvatarCache = null;
+
+  function setStep(step) {
+    currentStep = step === 2 ? 2 : 1;
+    const isStep2 = currentStep === 2;
+    const alreadyGh = Boolean(typeof isGitHubAuthenticated === 'function' && isGitHubAuthenticated());
+    if (kickerEl) {
+      kickerEl.textContent = isStep2
+        ? 'Step 2 of 2 · Global Leaderboards & Cloud Save'
+        : alreadyGh
+          ? 'Welcome to Techno Dive'
+          : 'Step 1 of 2 · Welcome to Techno Dive';
+    }
+    if (titleEl) {
+      titleEl.textContent = isStep2 ? 'Connect GitHub Account' : 'Create Your Diver';
+    }
+    if (stepAvatarEl) stepAvatarEl.hidden = isStep2;
+    if (stepGithubEl) stepGithubEl.hidden = !isStep2;
+    if (footerStep1El) footerStep1El.hidden = isStep2;
+    if (footerStep2El) footerStep2El.hidden = !isStep2;
+    if (previewActionsEl) previewActionsEl.hidden = isStep2;
+    if (callsignBadgeEl) {
+      callsignBadgeEl.hidden = !isStep2;
+      if (isStep2 && savedCallsignCache) callsignBadgeEl.textContent = `🤿 ${savedCallsignCache}`;
+    }
+    if (btnBack) btnBack.hidden = !isStep2;
+    if (btnFullStudio) btnFullStudio.hidden = isStep2;
+    if (btnSubmit) {
+      btnSubmit.textContent = alreadyGh ? '🤿 Start Diving →' : 'Next: Leaderboards & GitHub →';
+    }
+  }
 
   const cleanName = (raw) =>
     typeof sanitizeCallsign === 'function'
@@ -199,6 +246,7 @@ export function createDiverOnboardingController({
       inputEl.classList.remove('invalid');
     }
     renderSwatches();
+    setStep(1);
     modal.hidden = false;
     isOpen = true;
     startAnim();
@@ -213,24 +261,38 @@ export function createDiverOnboardingController({
     modal.hidden = true;
   }
 
+  function finishAndDive({ autoLaunch = true } = {}) {
+    const callsign = savedCallsignCache || cleanName(inputEl?.value || '') || pickRandomDiverCallsign();
+    const avatar = savedAvatarCache || savePlayerAvatar({ ...draftAvatar, configured: true });
+    close();
+    const cb = pendingCallback;
+    pendingCallback = null;
+    onComplete?.({ callsign, avatar, autoLaunch });
+    showToast?.(`🤿 Welcome, ${callsign}!`, 2.4);
+    cb?.(callsign, avatar);
+  }
+
   function submit() {
     let callsign = cleanName(inputEl?.value || '');
     if (!callsign) {
-      // Friendly frictionless fallback: auto-roll a fun diver callsign if submitted empty
       callsign = pickRandomDiverCallsign();
       if (inputEl) inputEl.value = callsign;
     }
     const savedAvatar = savePlayerAvatar({ ...draftAvatar, configured: true });
+    savedCallsignCache = callsign;
+    savedAvatarCache = savedAvatar;
     try {
       localStorage.setItem(CALLSIGN_KEY, callsign);
       localStorage.setItem(ONBOARDED_KEY, '1');
     } catch {}
-    close();
-    const cb = pendingCallback;
-    pendingCallback = null;
-    onComplete?.({ callsign, avatar: savedAvatar });
-    showToast?.(`🤿 Welcome, ${callsign}!`, 2.4);
-    cb?.(callsign, savedAvatar);
+    onProfileSaved?.({ callsign, avatar: savedAvatar });
+
+    const alreadyGh = Boolean(typeof isGitHubAuthenticated === 'function' && isGitHubAuthenticated());
+    if (alreadyGh || !stepGithubEl) {
+      finishAndDive({ autoLaunch: true });
+      return;
+    }
+    setStep(2);
   }
 
   btnRandName?.addEventListener('click', () => {
@@ -304,6 +366,18 @@ export function createDiverOnboardingController({
     onOpenFullStudio?.();
   });
 
+  btnBack?.addEventListener('click', () => setStep(1));
+  btnSkipGh?.addEventListener('click', () => finishAndDive({ autoLaunch: true }));
+  btnConnectGh?.addEventListener('click', () => {
+    try {
+      sessionStorage.setItem('caveDiverAutoLaunchPostGh', '1');
+    } catch {}
+    const started = typeof onConnectGitHub === 'function' ? onConnectGitHub() : false;
+    if (started === false) {
+      // Local/unconfigured OAuth fallback: don't block the player, dive right in!
+      finishAndDive({ autoLaunch: true });
+    }
+  });
   btnSubmit?.addEventListener('click', submit);
   inputEl?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -316,6 +390,8 @@ export function createDiverOnboardingController({
     open,
     close,
     submit,
+    setStep,
+    getStep: () => currentStep,
     isOpen: () => isOpen,
   };
 }

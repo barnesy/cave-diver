@@ -18343,3 +18343,110 @@ body:has(#gear-slot-modal:not([hidden])) #livery-modal .livery-modal-card > * {
   border: 1.5px solid rgba(56, 189, 248, 0.85) !important;
   background: rgba(14, 116, 144, 0.24) !important;
 }
+
+
+/* v353 Onboarding Step 2 (GitHub & Global Leaderboards) + Prominent Post-Dance Debrief Leaderboard */
+.onboard-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.onboard-callsign-badge {
+  margin-top: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(14, 116, 144, 0.28);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.onboard-github-col {
+  justify-content: center;
+  gap: 12px;
+}
+.onboard-gh-hero strong {
+  display: block;
+  font-size: 0.96rem;
+  color: #f8fafc;
+  margin-bottom: 4px;
+}
+.onboard-gh-hero p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+.onboard-gh-perks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.onboard-gh-perks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(8, 22, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  font-size: 0.75rem;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+.onboard-gh-perks li span {
+  flex-shrink: 0;
+  color: #38bdf8;
+  font-weight: 800;
+}
+.onboard-gh-perks li strong {
+  color: #f8fafc;
+}
+.onboard-footer-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.onboard-gh-btn {
+  flex: 1 1 190px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.onboard-skip-btn {
+  flex: 1 1 160px;
+}
+
+.debrief-leaderboard.debrief-leaderboard-hero {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(155deg, rgba(10, 26, 48, 0.92), rgba(5, 14, 28, 0.88));
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(186, 230, 253, 0.08);
+}
+.debrief-lb-ellipsis {
+  text-align: center;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.25em;
+  padding: 2px 0;
+}
+.debrief-lb-gh-cta {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
